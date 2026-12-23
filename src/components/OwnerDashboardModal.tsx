@@ -24,7 +24,9 @@ import {
   Copy,
   ArrowLeft,
   Table,
-  List
+  List,
+  LogOut,
+  RefreshCw
 } from 'lucide-react';
 import { Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
@@ -33,6 +35,12 @@ import {
   formatOrderPlainTextSlip,
   formatPaymentLabel
 } from '../lib/deliveryZone';
+import {
+  OWNER_EMAIL,
+  isOwnerEmail,
+  isSupabaseConfigured,
+  supabase
+} from '../lib/supabase';
 
 interface OwnerDashboardModalProps {
   isOpen: boolean;
@@ -41,6 +49,9 @@ interface OwnerDashboardModalProps {
   customProductIds: string[];
   orders: Order[];
   quotes: WeddingQuoteRecord[];
+  ownerEmail?: string | null;
+  cloudReady?: boolean;
+  onRefreshCloud?: () => void;
   storeSettings?: StoreSettings;
   onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
@@ -107,6 +118,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   customProductIds,
   orders,
   quotes,
+  ownerEmail = null,
+  cloudReady = false,
+  onRefreshCloud,
   storeSettings = DEFAULT_STORE_SETTINGS,
   onUpdateStoreSettings,
   onUpdateOrderStatus,
@@ -117,10 +131,17 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   onDeleteCustomProduct,
   onResetCatalog
 }) => {
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [authEmail, setAuthEmail] = useState(OWNER_EMAIL);
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+
+  const isCloudAuthMode = isSupabaseConfigured;
+  const isAuthorizedOwner = isCloudAuthMode ? isOwnerEmail(ownerEmail) : pinUnlocked;
 
   // Orders filter & packing slip view
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -269,13 +290,55 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.trim() === activePin) {
-      setIsUnlocked(true);
+      setPinUnlocked(true);
       setNoticeDraft(storeSettings.noticeBanner || '');
       setPinError('');
       setPinInput('');
     } else {
       setPinError('Incorrect PIN. Try again.');
     }
+  };
+
+  const handleSupabaseLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setAuthError('');
+    const trimmedEmail = authEmail.trim().toLowerCase();
+    if (!trimmedEmail || !authPassword) {
+      setAuthError('Enter both owner email and password.');
+      return;
+    }
+    if (!isOwnerEmail(trimmedEmail)) {
+      setAuthError(`Only the authorized store owner account (${OWNER_EMAIL}) can access this dashboard.`);
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password: authPassword
+      });
+      if (error) {
+        setAuthError(error.message || 'Sign in failed. Check your email and password.');
+      } else {
+        setNoticeDraft(storeSettings.noticeBanner || '');
+        setAuthPassword('');
+        setAuthError('');
+      }
+    } catch {
+      setAuthError('Could not reach sign-in service. Check your internet connection.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (isCloudAuthMode && supabase) {
+      await supabase.auth.signOut();
+    } else {
+      setPinUnlocked(false);
+    }
+    setSelectedSlipOrderId(null);
   };
 
   const handleCopySlip = async (order: Order) => {
@@ -486,17 +549,28 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {isUnlocked && (
+            {isAuthorizedOwner && isCloudAuthMode && onRefreshCloud && (
               <button
                 type="button"
                 onClick={() => {
-                  setIsUnlocked(false);
-                  setSelectedSlipOrderId(null);
+                  onRefreshCloud();
+                  flashFeedback('Synced latest orders');
                 }}
                 className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                title="Refresh orders and quotes"
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Lock</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            )}
+            {isAuthorizedOwner && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                {isCloudAuthMode ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{isCloudAuthMode ? 'Sign Out' : 'Lock'}</span>
               </button>
             )}
             <button
@@ -510,51 +584,122 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
           </div>
         </div>
 
-        {/* PIN Lock Screen */}
-        {!isUnlocked ? (
-          <div className="flex-1 flex items-center justify-center p-6">
-            <form
-              onSubmit={handleUnlock}
-              className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 shadow-lg p-6 sm:p-8 space-y-5 text-center"
-            >
-              <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF3EE] flex items-center justify-center text-[#06281E]">
-                <Lock className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-serif text-xl font-bold text-stone-900">Store Owner Access</h3>
-                <p className="text-xs text-stone-500">
-                  Enter your owner PIN to manage orders, print bills, and edit store rates.
-                </p>
-              </div>
-              <div className="space-y-2 text-left">
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinError('');
-                  }}
-                  placeholder="Enter PIN"
-                  autoFocus
-                  className="w-full px-4 py-3 text-center text-lg font-mono tracking-[0.4em] bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
-                />
-                {pinError && <p className="text-xs text-red-600 text-center font-medium">{pinError}</p>}
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer"
+        {/* Auth / PIN Lock Screen */}
+        {!isAuthorizedOwner ? (
+          isCloudAuthMode ? (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <form
+                onSubmit={handleSupabaseLogin}
+                className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 shadow-lg p-6 sm:p-8 space-y-4"
               >
-                Unlock Dashboard
-              </button>
-              {activePin === DEFAULT_STORE_SETTINGS.ownerPin && (
-                <p className="text-[11px] text-stone-400">
-                  Default PIN: <span className="font-mono font-semibold text-stone-600">1984</span> (change inside Settings)
+                <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF3EE] flex items-center justify-center text-[#06281E]">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div className="space-y-1 text-center">
+                  <h3 className="font-serif text-xl font-bold text-stone-900">Owner Sign In</h3>
+                  <p className="text-xs text-stone-500">
+                    Sign in with your store owner account to view live orders, print bills, and update prices across all phones.
+                  </p>
+                </div>
+
+                {authError && (
+                  <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
+                    {authError}
+                  </p>
+                )}
+
+                <div className="space-y-3 text-xs">
+                  <label className="space-y-1 block">
+                    <span className="font-semibold text-stone-700">Owner Email</span>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={authEmail}
+                      onChange={(e) => {
+                        setAuthEmail(e.target.value);
+                        setAuthError('');
+                      }}
+                      className="w-full px-3 py-2.5 bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    />
+                  </label>
+
+                  <label className="space-y-1 block">
+                    <span className="font-semibold text-stone-700">Password</span>
+                    <input
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      autoFocus
+                      value={authPassword}
+                      onChange={(e) => {
+                        setAuthPassword(e.target.value);
+                        setAuthError('');
+                      }}
+                      placeholder="Enter your password"
+                      className="w-full px-3 py-2.5 bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer"
+                >
+                  {authLoading ? 'Signing in...' : 'Sign In to Dashboard'}
+                </button>
+
+                <p className="text-[11px] text-stone-500 text-center leading-relaxed">
+                  First time? Create <span className="font-mono text-stone-700">{OWNER_EMAIL}</span> under Supabase Authentication → Users.
                 </p>
-              )}
-            </form>
-          </div>
+              </form>
+            </div>
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <form
+                onSubmit={handleUnlock}
+                className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 shadow-lg p-6 sm:p-8 space-y-5 text-center"
+              >
+                <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF3EE] flex items-center justify-center text-[#06281E]">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-serif text-xl font-bold text-stone-900">Store Owner Access</h3>
+                  <p className="text-xs text-stone-500">
+                    Enter your owner PIN to manage orders, print bills, and edit store rates.
+                  </p>
+                </div>
+                <div className="space-y-2 text-left">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={pinInput}
+                    onChange={(e) => {
+                      setPinInput(e.target.value);
+                      setPinError('');
+                    }}
+                    placeholder="Enter PIN"
+                    autoFocus
+                    className="w-full px-4 py-3 text-center text-lg font-mono tracking-[0.4em] bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                  />
+                  {pinError && <p className="text-xs text-red-600 text-center font-medium">{pinError}</p>}
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer"
+                >
+                  Unlock Dashboard
+                </button>
+                {activePin === DEFAULT_STORE_SETTINGS.ownerPin && (
+                  <p className="text-[11px] text-stone-400">
+                    Default PIN: <span className="font-mono font-semibold text-stone-600">1984</span> (change inside Settings)
+                  </p>
+                )}
+              </form>
+            </div>
+          )
         ) : (
           <>
             {/* Navigation Tabs */}
@@ -1696,81 +1841,106 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Change Owner PIN */}
-                  <form onSubmit={handleChangePin} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
-                    <div>
-                      <h3 className="font-serif text-base font-bold text-stone-900">
-                        Change Owner PIN
-                      </h3>
-                      <p className="text-xs text-stone-500 mt-0.5">
-                        Replace the default PIN with your own 4–8 digit passcode.
-                      </p>
-                    </div>
-
-                    {pinChangeMsg && (
-                      <div
-                        className={`text-xs px-3 py-2 rounded-lg border font-medium ${
-                          pinChangeMsg.type === 'ok'
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                            : 'bg-rose-50 border-rose-200 text-rose-800'
-                        }`}
-                      >
-                        {pinChangeMsg.text}
+                  {/* Owner Account / Security */}
+                  {isCloudAuthMode ? (
+                    <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-3">
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900">
+                          Owner Account &amp; Cloud Sync
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Signed in as <strong className="text-stone-800">{ownerEmail}</strong>.
+                        </p>
                       </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <label className="space-y-1">
-                        <span className="font-semibold text-stone-700">Current PIN</span>
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={8}
-                          value={currentPinDraft}
-                          onChange={(e) => {
-                            setCurrentPinDraft(e.target.value.replace(/\D/g, ''));
-                            setPinChangeMsg(null);
-                          }}
-                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-semibold text-stone-700">New PIN</span>
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={8}
-                          value={newPinDraft}
-                          onChange={(e) => {
-                            setNewPinDraft(e.target.value.replace(/\D/g, ''));
-                            setPinChangeMsg(null);
-                          }}
-                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-semibold text-stone-700">Confirm New PIN</span>
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={8}
-                          value={confirmPinDraft}
-                          onChange={(e) => {
-                            setConfirmPinDraft(e.target.value.replace(/\D/g, ''));
-                            setPinChangeMsg(null);
-                          }}
-                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
-                        />
-                      </label>
+                      <p className={`text-xs px-3 py-2 rounded-lg border ${cloudReady ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                        {cloudReady
+                          ? 'Live database connected — orders, quotes, prices, stock, and notices sync across all devices automatically.'
+                          : 'Database tables not detected yet — run the setup script in Supabase SQL Editor once to activate cross-device sync.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="px-4 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-800 cursor-pointer"
+                      >
+                        Sign Out
+                      </button>
                     </div>
+                  ) : (
+                    <form onSubmit={handleChangePin} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900">
+                          Change Owner PIN
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Replace the default PIN with your own 4–8 digit passcode.
+                        </p>
+                      </div>
 
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
-                    >
-                      Update PIN
-                    </button>
-                  </form>
+                      {pinChangeMsg && (
+                        <div
+                          className={`text-xs px-3 py-2 rounded-lg border font-medium ${
+                            pinChangeMsg.type === 'ok'
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                              : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}
+                        >
+                          {pinChangeMsg.text}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Current PIN</span>
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={8}
+                            value={currentPinDraft}
+                            onChange={(e) => {
+                              setCurrentPinDraft(e.target.value.replace(/\D/g, ''));
+                              setPinChangeMsg(null);
+                            }}
+                            className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">New PIN</span>
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={8}
+                            value={newPinDraft}
+                            onChange={(e) => {
+                              setNewPinDraft(e.target.value.replace(/\D/g, ''));
+                              setPinChangeMsg(null);
+                            }}
+                            className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Confirm New PIN</span>
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={8}
+                            value={confirmPinDraft}
+                            onChange={(e) => {
+                              setConfirmPinDraft(e.target.value.replace(/\D/g, ''));
+                              setPinChangeMsg(null);
+                            }}
+                            className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                      >
+                        Update PIN
+                      </button>
+                    </form>
+                  )}
                 </div>
               )}
             </div>

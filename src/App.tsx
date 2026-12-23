@@ -16,6 +16,18 @@ import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
 import { Product, ProductCategory, CartItem, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
 import { DEFAULT_STORE_SETTINGS } from './lib/deliveryZone';
+import {
+  supabase,
+  isSupabaseConfigured,
+  isOwnerEmail,
+  fetchPublicCatalogState,
+  orderToRow,
+  rowToOrder,
+  quoteToRow,
+  rowToQuote,
+  rowToSettingsPatch,
+  PublicStoreSettingsRow
+} from './lib/supabase';
 import { PackageCheck, Check, ShoppingBag, X } from 'lucide-react';
 
 const OrdersModal = lazy(() => import('./components/OrdersModal').then((m) => ({ default: m.OrdersModal })));
@@ -134,6 +146,12 @@ export default function App() {
   });
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
+  // Supabase cloud sync & owner auth state
+  const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudOrders, setCloudOrders] = useState<Order[]>([]);
+  const [cloudQuotes, setCloudQuotes] = useState<WeddingQuoteRecord[]>([]);
+
   // Shared catalog filter & search state
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -215,11 +233,76 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('az_store_settings', JSON.stringify(storeSettings));
-      localStorage.setItem('az_owner_pin', storeSettings.ownerPin);
+      if (!isSupabaseConfigured) {
+        localStorage.setItem('az_owner_pin', storeSettings.ownerPin);
+      }
     } catch (e) {
       console.error('Could not save store settings', e);
     }
   }, [storeSettings]);
+
+  const fetchOwnerCloudData = useCallback(async () => {
+    if (!supabase) return;
+    const [ordRes, qtRes] = await Promise.all([
+      supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(250),
+      supabase.from('quotes').select('*').order('created_at', { ascending: false }).limit(250)
+    ]);
+    if (!ordRes.error && Array.isArray(ordRes.data)) {
+      setCloudOrders(ordRes.data.map((r) => rowToOrder(r as any)));
+      setCloudReady(true);
+    }
+    if (!qtRes.error && Array.isArray(qtRes.data)) {
+      setCloudQuotes(qtRes.data.map((r) => rowToQuote(r as any)));
+    }
+  }, []);
+
+  // Load public catalog overrides, custom items & store settings from Supabase + watch auth
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+
+    fetchPublicCatalogState().then((res) => {
+      if (!active || !res.ready) return;
+      setCloudReady(true);
+      setCatalogOverrides(res.overrides);
+      setCustomProducts(res.customProducts);
+      if (res.settingsPatch) {
+        setStoreSettings((prev) => ({ ...prev, ...res.settingsPatch }));
+      }
+    }).catch(() => {});
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setOwnerEmail(data.session?.user?.email || null);
+    }).catch(() => {});
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setOwnerEmail(session?.user?.email || null);
+    });
+
+    const settingsChannel = supabase
+      .channel('az-public-settings')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'store_settings', filter: 'id=eq.1' },
+        (payload) => {
+          if (payload.new) {
+            setStoreSettings((prev) => ({
+              ...prev,
+              ...rowToSettingsPatch(payload.new as PublicStoreSettingsRow)
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      authSub.subscription.unsubscribe();
+      supabase?.removeChannel(settingsChannel);
+    };
+  }, []);
 
   const allProducts = useMemo(() => {
     const mergedBase = PRODUCTS.map((p) =>
@@ -251,6 +334,63 @@ export default function App() {
       toastTimerRef.current = null;
     }, 2200);
   }, []);
+
+  // Load & subscribe to live orders/quotes when the authorized owner signs in
+  useEffect(() => {
+    if (!supabase || !isOwnerEmail(ownerEmail)) {
+      setCloudOrders([]);
+      setCloudQuotes([]);
+      return;
+    }
+
+    fetchOwnerCloudData().catch(() => {});
+
+    const ownerChannel = supabase
+      .channel('az-owner-live')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'orders' },
+        (payload) => {
+          if (!payload.new) return;
+          const incoming = rowToOrder(payload.new as any);
+          setCloudOrders((prev) => (prev.some((o) => o.id === incoming.id) ? prev : [incoming, ...prev]));
+          showToast(`New order ${incoming.id} (₹${incoming.grandTotal.toLocaleString('en-IN')})`);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders' },
+        (payload) => {
+          if (!payload.new) return;
+          const updated = rowToOrder(payload.new as any);
+          setCloudOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'quotes' },
+        (payload) => {
+          if (!payload.new) return;
+          const incoming = rowToQuote(payload.new as any);
+          setCloudQuotes((prev) => (prev.some((q) => q.id === incoming.id) ? prev : [incoming, ...prev]));
+          showToast(`New event quote ${incoming.id}`);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'quotes' },
+        (payload) => {
+          if (!payload.new) return;
+          const updated = rowToQuote(payload.new as any);
+          setCloudQuotes((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(ownerChannel);
+    };
+  }, [ownerEmail, fetchOwnerCloudData, showToast]);
 
   const handleToggleWishlist = useCallback((productId: string) => {
     setWishlist((prev) => {
@@ -301,11 +441,45 @@ export default function App() {
 
   const handlePlaceOrder = (newOrder: Order) => {
     setOrders((prev) => [newOrder, ...prev]);
+    if (isOwnerEmail(ownerEmail)) {
+      setCloudOrders((prev) => [newOrder, ...prev]);
+    }
+    if (supabase) {
+      supabase
+        .from('orders')
+        .insert(orderToRow(newOrder))
+        .then(({ error }) => {
+          if (!error) {
+            setCloudReady(true);
+            showToast(`Order ${newOrder.id} sent to AZ & Co.!`);
+          } else {
+            showToast(`Order ${newOrder.id} saved on this device`);
+          }
+        });
+      return;
+    }
     showToast(`Order ${newOrder.id} placed directly in app!`);
   };
 
   const handleSaveQuote = (quote: WeddingQuoteRecord) => {
     setQuotes((prev) => [quote, ...prev]);
+    if (isOwnerEmail(ownerEmail)) {
+      setCloudQuotes((prev) => [quote, ...prev]);
+    }
+    if (supabase) {
+      supabase
+        .from('quotes')
+        .insert(quoteToRow(quote))
+        .then(({ error }) => {
+          if (!error) {
+            setCloudReady(true);
+            showToast(`Quote ${quote.id} sent to AZ & Co.!`);
+          } else {
+            showToast(`Quote ${quote.id} saved on this device`);
+          }
+        });
+      return;
+    }
     showToast(`Wedding quote ${quote.id} logged in app!`);
   };
 
@@ -313,6 +487,14 @@ export default function App() {
     setOrders((prev) =>
       prev.map((order) => (order.id === orderId ? { ...order, status } : order))
     );
+    setCloudOrders((prev) =>
+      prev.map((order) => (order.id === orderId ? { ...order, status } : order))
+    );
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase.from('orders').update({ status }).eq('id', orderId).then(({ error }) => {
+        if (error) showToast('Could not sync status update');
+      });
+    }
     showToast(`Order ${orderId} updated to ${status}`);
   };
 
@@ -323,20 +505,46 @@ export default function App() {
     setQuotes((prev) =>
       prev.map((quote) => (quote.id === quoteId ? { ...quote, status } : quote))
     );
+    setCloudQuotes((prev) =>
+      prev.map((quote) => (quote.id === quoteId ? { ...quote, status } : quote))
+    );
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase.from('quotes').update({ status }).eq('id', quoteId).then(({ error }) => {
+        if (error) showToast('Could not sync quote status');
+      });
+    }
     showToast(`Quote ${quoteId} marked ${status}`);
   };
 
   const handleUpdateProduct = (productId: string, patch: Partial<Product>) => {
-    const isCustom = customProducts.some((p) => p.id === productId);
-    if (isCustom) {
+    const customMatch = customProducts.find((p) => p.id === productId);
+    if (customMatch) {
+      const updated = { ...customMatch, ...patch };
       setCustomProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, ...patch } : p))
+        prev.map((p) => (p.id === productId ? updated : p))
       );
+      if (supabase && isOwnerEmail(ownerEmail)) {
+        supabase
+          .from('custom_products')
+          .upsert({ id: productId, data: updated, updated_at: new Date().toISOString() })
+          .then(({ error }) => {
+            if (error) showToast('Could not sync item update');
+          });
+      }
     } else {
+      const mergedPatch = { ...(catalogOverrides[productId] || {}), ...patch };
       setCatalogOverrides((prev) => ({
         ...prev,
-        [productId]: { ...(prev[productId] || {}), ...patch }
+        [productId]: mergedPatch
       }));
+      if (supabase && isOwnerEmail(ownerEmail)) {
+        supabase
+          .from('catalog_overrides')
+          .upsert({ product_id: productId, patch: mergedPatch, updated_at: new Date().toISOString() })
+          .then(({ error }) => {
+            if (error) showToast('Could not sync price update');
+          });
+      }
     }
     showToast('Product updated on storefront');
   };
@@ -344,24 +552,71 @@ export default function App() {
   const handleBatchUpdateProducts = (patches: Record<string, Partial<Product>>) => {
     const ids = Object.keys(patches);
     if (ids.length === 0) return;
-    const customIdSet = new Set(customProducts.map((p) => p.id));
+    const customMap = new Map<string, Product>(customProducts.map((p) => [p.id, p]));
+    const customUpserts: { id: string; data: Product; updated_at: string }[] = [];
+    const overrideUpserts: { product_id: string; patch: Partial<Product>; updated_at: string }[] = [];
+    const nowIso = new Date().toISOString();
+
     setCustomProducts((prev) =>
-      prev.map((p) => (patches[p.id] ? { ...p, ...patches[p.id] } : p))
+      prev.map((p) => {
+        if (!patches[p.id]) return p;
+        const updated = { ...p, ...patches[p.id] };
+        customUpserts.push({ id: p.id, data: updated, updated_at: nowIso });
+        return updated;
+      })
     );
     setCatalogOverrides((prev) => {
       const next = { ...prev };
       for (const id of ids) {
-        if (!customIdSet.has(id)) {
-          next[id] = { ...(next[id] || {}), ...patches[id] };
+        if (!customMap.has(id)) {
+          const merged = { ...(next[id] || {}), ...patches[id] };
+          next[id] = merged;
+          overrideUpserts.push({ product_id: id, patch: merged, updated_at: nowIso });
         }
       }
       return next;
     });
+
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      if (customUpserts.length > 0) {
+        supabase.from('custom_products').upsert(customUpserts).then(({ error }) => {
+          if (error) showToast('Some custom items failed to sync');
+        });
+      }
+      if (overrideUpserts.length > 0) {
+        supabase.from('catalog_overrides').upsert(overrideUpserts).then(({ error }) => {
+          if (error) showToast('Some prices failed to sync');
+        });
+      }
+    }
     showToast(`Updated ${ids.length} item${ids.length === 1 ? '' : 's'} on storefront`);
   };
 
   const handleUpdateStoreSettings = (patch: Partial<StoreSettings>) => {
-    setStoreSettings((prev) => ({ ...prev, ...patch }));
+    setStoreSettings((prev) => {
+      const next = { ...prev, ...patch };
+      if (
+        supabase &&
+        isOwnerEmail(ownerEmail) &&
+        (patch.noticeBanner !== undefined ||
+          patch.sameDayPaused !== undefined ||
+          patch.onlineOrderingPaused !== undefined)
+      ) {
+        supabase
+          .from('store_settings')
+          .upsert({
+            id: 1,
+            notice_banner: next.noticeBanner,
+            same_day_paused: next.sameDayPaused,
+            online_ordering_paused: next.onlineOrderingPaused,
+            updated_at: new Date().toISOString()
+          })
+          .then(({ error }) => {
+            if (error) showToast('Could not sync shop settings');
+          });
+      }
+      return next;
+    });
     if (patch.noticeBanner !== undefined) {
       setNoticeDismissed(false);
     }
@@ -369,6 +624,14 @@ export default function App() {
 
   const handleAddProduct = (product: Product) => {
     setCustomProducts((prev) => [product, ...prev]);
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase
+        .from('custom_products')
+        .upsert({ id: product.id, data: product, updated_at: new Date().toISOString() })
+        .then(({ error }) => {
+          if (error) showToast('Could not sync new item');
+        });
+    }
     showToast(`Added "${product.shortName || product.name}" to catalog`);
   };
 
@@ -382,12 +645,20 @@ export default function App() {
     });
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
     setWishlist((prev) => prev.filter((id) => id !== productId));
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase.from('custom_products').delete().eq('id', productId).then(() => {});
+      supabase.from('catalog_overrides').delete().eq('product_id', productId).then(() => {});
+    }
     showToast('Custom item removed');
   };
 
   const handleResetCatalog = () => {
     setCatalogOverrides({});
     setCustomProducts([]);
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase.from('catalog_overrides').delete().neq('product_id', '').then(() => {});
+      supabase.from('custom_products').delete().neq('id', '').then(() => {});
+    }
     showToast('Catalog reset to default prices & items');
   };
 
@@ -682,8 +953,11 @@ export default function App() {
             onClose={() => setIsOwnerModalOpen(false)}
             products={allProducts}
             customProductIds={customProductIds}
-            orders={orders}
-            quotes={quotes}
+            orders={isOwnerEmail(ownerEmail) ? cloudOrders : orders}
+            quotes={isOwnerEmail(ownerEmail) ? cloudQuotes : quotes}
+            ownerEmail={ownerEmail}
+            cloudReady={cloudReady}
+            onRefreshCloud={fetchOwnerCloudData}
             storeSettings={storeSettings}
             onUpdateStoreSettings={handleUpdateStoreSettings}
             onUpdateOrderStatus={handleUpdateOrderStatus}

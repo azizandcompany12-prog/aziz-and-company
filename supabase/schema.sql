@@ -1,0 +1,185 @@
+-- AZ & Co. Supabase Database Schema & Security Policies
+-- Paste this whole script into Supabase Dashboard -> SQL Editor -> New Query -> Run
+
+-- 1. Orders table (min Rs 2,500 online order & free Rs 0 delivery enforced by DB)
+create table if not exists public.orders (
+  id text primary key,
+  created_at timestamptz not null default now(),
+  items jsonb not null,
+  subtotal integer not null check (subtotal >= 2500),
+  delivery_fee integer not null default 0 check (delivery_fee = 0),
+  grand_total integer not null check (grand_total >= 2500),
+  delivery_mode text not null check (delivery_mode in ('delivery', 'pickup')),
+  customer_name text not null,
+  customer_phone text not null,
+  customer_address text,
+  area_label text,
+  pincode text,
+  delivery_slot text not null,
+  payment_method text not null check (payment_method in ('cod', 'upi', 'credit')),
+  order_notes text,
+  status text not null default 'Confirmed'
+    check (status in ('Confirmed', 'Packing at Godown', 'Out for Delivery', 'Delivered')),
+  estimated_delivery text not null
+);
+
+-- 2. Wedding / Function Quotes table
+create table if not exists public.quotes (
+  id text primary key,
+  created_at timestamptz not null default now(),
+  full_name text not null,
+  phone_number text not null,
+  event_date text,
+  guest_count integer not null default 100 check (guest_count > 0),
+  menu_type text not null,
+  delivery_location text,
+  custom_grocery_list text not null,
+  urgent_dispatch boolean not null default false,
+  status text not null default 'Received'
+    check (status in ('Received', 'Approved', 'Dispatched')),
+  estimated_cost integer not null default 0,
+  attached_list_photo text,
+  source text default 'manual'
+);
+
+-- 3. Catalog price & stock overrides (layered cleanly over base catalog)
+create table if not exists public.catalog_overrides (
+  product_id text primary key,
+  patch jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 4. Owner-added custom items
+create table if not exists public.custom_products (
+  id text primary key,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 5. Public store settings (notice banner & pause toggles - no passwords/PINs stored)
+create table if not exists public.store_settings (
+  id integer primary key check (id = 1),
+  notice_banner text not null default '',
+  same_day_paused boolean not null default false,
+  online_ordering_paused boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.store_settings (id, notice_banner, same_day_paused, online_ordering_paused)
+values (1, '', false, false)
+on conflict (id) do nothing;
+
+-- Helper: checks whether the logged-in user is the AZ & Co. store owner
+create or replace function public.is_az_owner()
+returns boolean
+language sql
+stable
+as $$
+  select lower(coalesce(auth.jwt() ->> 'email', '')) = 'azizandcompany12@gmail.com';
+$$;
+
+-- Enable Row Level Security (RLS) on every table
+alter table public.orders enable row level security;
+alter table public.quotes enable row level security;
+alter table public.catalog_overrides enable row level security;
+alter table public.custom_products enable row level security;
+alter table public.store_settings enable row level security;
+
+-- Orders policies: customers can submit valid orders; ONLY owner can read/update/delete
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= 2500
+    and grand_total >= 2500
+    and delivery_fee = 0
+  );
+
+drop policy if exists "Owner manages orders" on public.orders;
+create policy "Owner manages orders"
+  on public.orders for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+-- Quotes policies: customers can submit quotes; ONLY owner can read/update/delete
+drop policy if exists "Public can submit quotes" on public.quotes;
+create policy "Public can submit quotes"
+  on public.quotes for insert
+  to anon, authenticated
+  with check (status = 'Received');
+
+drop policy if exists "Owner manages quotes" on public.quotes;
+create policy "Owner manages quotes"
+  on public.quotes for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+-- Catalog overrides: everyone can read; ONLY owner can edit
+drop policy if exists "Public reads catalog overrides" on public.catalog_overrides;
+create policy "Public reads catalog overrides"
+  on public.catalog_overrides for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Owner writes catalog overrides" on public.catalog_overrides;
+create policy "Owner writes catalog overrides"
+  on public.catalog_overrides for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+-- Custom products: everyone can read; ONLY owner can edit
+drop policy if exists "Public reads custom products" on public.custom_products;
+create policy "Public reads custom products"
+  on public.custom_products for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Owner writes custom products" on public.custom_products;
+create policy "Owner writes custom products"
+  on public.custom_products for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+-- Store settings: everyone can read; ONLY owner can edit
+drop policy if exists "Public reads store settings" on public.store_settings;
+create policy "Public reads store settings"
+  on public.store_settings for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Owner writes store settings" on public.store_settings;
+create policy "Owner writes store settings"
+  on public.store_settings for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+-- Enable Realtime updates for live order/quote notifications inside Owner Dashboard
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'orders'
+  ) then
+    alter publication supabase_realtime add table public.orders;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'quotes'
+  ) then
+    alter publication supabase_realtime add table public.quotes;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'store_settings'
+  ) then
+    alter publication supabase_realtime add table public.store_settings;
+  end if;
+end $$;
