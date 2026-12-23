@@ -8,13 +8,13 @@ interface FooterProps {
   onOpenOwner?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpenOwner }) => {
+export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopDaily, onOpenOwner }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <footer id="store-contact" className="bg-stone-950 text-stone-300 pt-16 pb-36 lg:pb-24 border-t border-stone-800">
+    <footer id="store-contact" className="cv-auto bg-stone-950 text-stone-300 pt-16 pb-36 lg:pb-24 border-t border-stone-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid */}
@@ -40,7 +40,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
                 <button
                   type="button"
                   onClick={onOpenOrders}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Track In-App Orders &amp; Receipts</span>
                 </button>
@@ -199,4 +199,4 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
       </div>
     </footer>
   );
-};
+});

@@ -35,7 +35,7 @@ const FUNCTION_TABS: { id: FunctionFilter; label: string }[] = [
   { id: 'kitchen', label: 'Kitchen' }
 ];
 
-export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
+export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(({
   products,
   cartQuantities = {},
   storeSettings = DEFAULT_STORE_SETTINGS,
@@ -65,7 +65,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
   return (
     <section
       id="wedding-bulk"
-      className="py-12 sm:py-20 bg-[#052e24] text-white relative overflow-hidden border-b border-emerald-900"
+      className="cv-auto py-12 sm:py-20 bg-[#052e24] text-white relative overflow-hidden border-b border-emerald-900"
       style={{ backgroundImage: 'radial-gradient(circle at 90% 10%, rgba(245,158,11,0.12), transparent 40%), radial-gradient(circle at 10% 90%, rgba(16,185,129,0.10), transparent 40%)' }}
     >
 
@@ -115,7 +115,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
           <button
             type="button"
             onClick={onNavigateToEstimator}
-            className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs sm:text-sm font-bold shadow-md transition-colors active:scale-95 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <span>Open Planner</span>
             <ArrowRight className="w-4 h-4" />
@@ -133,7 +133,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveFilter(tab.id)}
-                className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer flex items-center gap-1.5 border ${
+                className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 border ${
                   active
                     ? 'bg-amber-400 text-stone-950 border-amber-300 shadow-sm'
                     : 'bg-emerald-950/70 text-emerald-100 border-emerald-800 hover:border-amber-400/50'
@@ -165,7 +165,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
             return (
               <React.Fragment key={product.id}>
               <div
-                className="rounded-xl sm:rounded-2xl bg-[#032019] border border-emerald-800/80 overflow-hidden hover:border-amber-400/60 transition-all duration-200 flex flex-col justify-between group shadow-md"
+                className="rounded-xl sm:rounded-2xl bg-[#032019] border border-emerald-800/80 overflow-hidden hover:border-amber-400/60 transition-colors duration-200 flex flex-col justify-between group shadow-md"
               >
                 {/* Visual Image */}
                 <div
@@ -179,7 +179,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
-                    className={`w-full h-full group-hover:scale-103 transition-transform duration-500 ease-out ${
+                    className={`w-full h-full md:group-hover:scale-[1.03] transition-transform duration-200 ease-out ${
                       isEdgeToEdgePhoto
                         ? 'object-cover opacity-95 group-hover:opacity-100'
                         : 'object-contain p-2 sm:p-3'
@@ -280,7 +280,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onAddToCart(product, 1)}
-                              className="flex-1 h-8 sm:h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-all cursor-pointer"
+                              className="flex-1 h-8 sm:h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-colors cursor-pointer"
                             >
                               <ShoppingBag className="w-3.5 h-3.5" />
                               <span>Add</span>
@@ -329,4 +329,4 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = ({
       </div>
     </section>
   );
-};
+});

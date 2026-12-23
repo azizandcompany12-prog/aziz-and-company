@@ -43,6 +43,11 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

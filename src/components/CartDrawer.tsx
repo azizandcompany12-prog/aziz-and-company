@@ -217,7 +217,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       {/* Backdrop */}
       <div 
         onClick={handleCloseAndReset}
-        className="absolute inset-0 bg-stone-950/60 backdrop-blur-xs transition-opacity" 
+        className="absolute inset-0 bg-stone-950/65"
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
@@ -356,7 +356,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       handleCloseAndReset();
                       onViewOrders();
                     }}
-                    className="w-full py-3 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full py-3 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-2"
                   >
                     <span>View &amp; Track in My Orders Ledger</span>
                     <ArrowRight className="w-4 h-4" />
@@ -389,7 +389,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeliveryMode('delivery')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         deliveryMode === 'delivery'
                           ? 'bg-white text-emerald-950 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
@@ -402,7 +402,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeliveryMode('pickup')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         deliveryMode === 'pickup'
                           ? 'bg-white text-emerald-950 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
@@ -538,7 +538,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </label>
                     <div className="grid grid-cols-1 gap-2 text-xs">
                       <label
-                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                           paymentMethod === 'cod'
                             ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
                             : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
@@ -563,7 +563,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </label>
 
                       <div
-                        className={`p-3 rounded-xl border transition-all ${
+                        className={`p-3 rounded-xl border transition-colors ${
                           paymentMethod === 'upi'
                             ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
                             : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
@@ -861,7 +861,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     type="button"
                     disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
                     onClick={handleProceedToCheckout}
-                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm ${
+                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
                         : 'bg-stone-200 text-stone-500 cursor-not-allowed'
@@ -883,7 +883,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     type="submit"
                     form="in-app-checkout-form"
                     disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
-                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm ${
+                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
                         : 'bg-stone-200 text-stone-500 cursor-not-allowed'

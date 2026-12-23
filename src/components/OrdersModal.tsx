@@ -49,7 +49,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/70 flex items-center justify-center p-3 sm:p-6">
       <div className="bg-white rounded-2xl max-w-4xl w-full border border-stone-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Modal Top Bar */}
@@ -151,7 +151,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                         key={o.id}
                         type="button"
                         onClick={() => setSelectedOrderId(o.id)}
-                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                        className={`w-full text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between ${
                           isSelected
                             ? 'bg-emerald-50/80 border-emerald-800 shadow-xs ring-1 ring-emerald-800'
                             : 'bg-stone-50 border-stone-200 hover:bg-white hover:border-stone-300'
@@ -214,7 +214,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                               onRepeatOrder(currentOrder);
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer active:scale-95 transition-all"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer active:scale-95 transition-colors"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Order Again</span>
@@ -425,7 +425,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                   {quotes.map((q) => (
                     <div
                       key={q.id}
-                      className="p-5 rounded-2xl border border-stone-200 bg-stone-50 space-y-3 hover:border-emerald-800 transition-all"
+                      className="p-5 rounded-2xl border border-stone-200 bg-stone-50 space-y-3 hover:border-emerald-800 transition-colors"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-xs font-bold text-emerald-950">

@@ -849,28 +849,35 @@ export default function App() {
     showToast('Catalog reset to default prices & items');
   };
 
-  const scrollToSection = (sectionId: string) => {
+  const scrollToSection = useCallback((sectionId: string) => {
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
-  };
+  }, []);
 
-  const handleApplyEstimateToQuote = (text: string, guests: number, menu: string) => {
+  const handleShopDaily = useCallback(() => scrollToSection('daily-groceries'), [scrollToSection]);
+  const handleShopFunctions = useCallback(() => scrollToSection('wedding-bulk'), [scrollToSection]);
+  const handleScrollToQuote = useCallback(() => scrollToSection('wedding-quote'), [scrollToSection]);
+  const handleOpenPlanner = useCallback(() => scrollToSection('bulk-estimator'), [scrollToSection]);
+  const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
+  const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
+
+  const handleApplyEstimateToQuote = useCallback((text: string, guests: number, menu: string) => {
     setQuotePrefillText(text);
     setQuotePrefillGuests(guests);
     setQuotePrefillMenu(menu);
     showToast('Transferred calculated requirements to in-app quote form!');
-  };
+  }, [showToast]);
 
-  const handleSelectProductForQuote = (productName: string) => {
+  const handleSelectProductForQuote = useCallback((productName: string) => {
     setQuotePrefillText((prev) => {
       const line = `• ${productName}\n`;
       return prev ? `${prev}\n${line}` : line;
     });
     scrollToSection('wedding-quote');
     showToast(`Added ${productName} to your custom quote request!`);
-  };
+  }, [scrollToSection, showToast]);
 
   const handleAddMatchedFromScan = (entries: { product: Product; quantity: number }[]) => {
     if (entries.length === 0) return;
@@ -900,10 +907,13 @@ export default function App() {
     showToast('Scanned list & photo added to your quote form');
   };
 
-  const openOrdersModal = (tab: 'orders' | 'quotes' = 'orders') => {
+  const openOrdersModal = useCallback((tab: 'orders' | 'quotes' = 'orders') => {
     setOrdersModalTab(tab);
     setIsOrdersModalOpen(true);
-  };
+  }, []);
+
+  const handleOpenOrders = useCallback(() => openOrdersModal('orders'), [openOrdersModal]);
+  const handleOpenQuotes = useCallback(() => openOrdersModal('quotes'), [openOrdersModal]);
 
   const handleMobileTabSelect = (tab: MobileTab) => {
     setActiveMobileTab(tab);
@@ -935,7 +945,7 @@ export default function App() {
 
   const totalCartCount = cart.reduce((acc, it) => acc + it.quantity, 0);
 
-  const handleRepeatOrder = (order: Order) => {
+  const handleRepeatOrder = useCallback((order: Order) => {
     if (!order.items.length) return;
     setCart((prev) => {
       const next = [...prev];
@@ -953,7 +963,7 @@ export default function App() {
     });
     showToast(`Added ${order.items.length} items from order ${order.id}!`);
     setIsCartOpen(true);
-  };
+  }, [allProducts, showToast]);
 
   const visibleOrders = currentUser
     ? accountSyncReady
@@ -1027,11 +1037,11 @@ export default function App() {
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={handleAddToCart}
           onUpdateQuantity={handleUpdateQuantity}
-          onShopDaily={() => scrollToSection('daily-groceries')}
-          onShopFunctions={() => scrollToSection('wedding-bulk')}
-          onRequestQuote={() => scrollToSection('wedding-quote')}
-          onOpenPlanner={() => scrollToSection('bulk-estimator')}
-          onOpenScanner={() => setIsScanModalOpen(true)}
+          onShopDaily={handleShopDaily}
+          onShopFunctions={handleShopFunctions}
+          onRequestQuote={handleScrollToQuote}
+          onOpenPlanner={handleOpenPlanner}
+          onOpenScanner={handleOpenScanner}
           lastOrder={visibleOrders[0]}
           onRepeatOrder={handleRepeatOrder}
           deliveryLocation={deliveryLocation}
@@ -1061,13 +1071,13 @@ export default function App() {
           onAddToCart={handleAddToCart}
           onUpdateQuantity={handleUpdateQuantity}
           onSelectForQuote={handleSelectProductForQuote}
-          onNavigateToEstimator={() => scrollToSection('bulk-estimator')}
+          onNavigateToEstimator={handleOpenPlanner}
         />
 
         {/* Bulk Requirement Estimator / Event Order Planner */}
         <BulkEstimator
           onApplyEstimateToQuote={handleApplyEstimateToQuote}
-          onScrollToQuote={() => scrollToSection('wedding-quote')}
+          onScrollToQuote={handleScrollToQuote}
         />
 
         {/* Wedding Quote Form */}
@@ -1078,16 +1088,16 @@ export default function App() {
           initialPhoto={quotePrefillPhoto}
           customerProfile={customerProfile}
           onSubmitQuote={handleSaveQuote}
-          onViewQuotes={() => openOrdersModal('quotes')}
-          onOpenScanner={() => setIsScanModalOpen(true)}
+          onViewQuotes={handleOpenQuotes}
+          onOpenScanner={handleOpenScanner}
         />
       </main>
 
       {/* Footer */}
       <Footer
-        onOpenOrders={() => openOrdersModal('orders')}
-        onShopDaily={() => scrollToSection('daily-groceries')}
-        onOpenOwner={() => setIsOwnerModalOpen(true)}
+        onOpenOrders={handleOpenOrders}
+        onShopDaily={handleShopDaily}
+        onOpenOwner={handleOpenOwner}
       />
 
       {/* Fixed Deep Emerald Bottom Navigation Bar (Mobile / Tablet) */}
@@ -1212,7 +1222,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className={`fixed bottom-[72px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-all lg:min-w-[300px] ${
+          className={`fixed bottom-[72px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-colors lg:min-w-[300px] ${
             cartSubtotal >= 2500
               ? 'bg-[#06281E] hover:bg-[#0b3e2f] text-white border-[#EBC986]/40'
               : 'bg-stone-900 hover:bg-stone-950 text-white border-amber-400/40'
@@ -1246,7 +1256,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => openOrdersModal('orders')}
-            className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-stone-900 hover:bg-stone-950 text-white font-semibold text-xs shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer border border-stone-700"
+            className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-stone-900 hover:bg-stone-950 text-white font-semibold text-xs shadow-lg hover:shadow-xl transition-colors active:scale-95 cursor-pointer border border-stone-700"
           >
             <PackageCheck className="w-4 h-4 text-[#EBC986]" />
             <span>Track Orders ({visibleOrders.length})</span>

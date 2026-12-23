@@ -202,7 +202,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           <button
             type="button"
             onClick={() => onSelectForQuote?.(`${product.name} (${product.packageSize})`)}
-            className="w-full h-8 sm:h-9 rounded-full bg-[#FBF2E4] hover:bg-[#f2e2c8] text-[#05231A] border border-[#E0C7A0] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
+            className="w-full h-8 sm:h-9 rounded-full bg-[#FBF2E4] hover:bg-[#f2e2c8] text-[#05231A] border border-[#E0C7A0] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
           >
             <MessageSquareQuote className="w-3.5 h-3.5 text-[#9A6533]" />
             <span>Ask Rate</span>
@@ -231,7 +231,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           <button
             type="button"
             onClick={() => onQuickAdd(product)}
-            className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
+            className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add</span>
@@ -242,7 +242,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   );
 });
 
-export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
+export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   products,
   wishlist = [],
   cartQuantities = {},
@@ -310,10 +310,20 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
     { label: 'Tea & Pantry', value: 'pantry-snacks' },
   ];
 
+  const groupedByShelf = useMemo(() => {
+    const map: Partial<Record<ProductCategory, Product[]>> = {};
+    for (const p of dailyProducts) {
+      const list = map[p.category];
+      if (list) list.push(p);
+      else map[p.category] = [p];
+    }
+    return map;
+  }, [dailyProducts]);
+
   const isGroupedMode = selectedCategory === 'all' && searchQuery.trim().length === 0;
 
   return (
-    <section id="daily-groceries" className="py-10 sm:py-16 bg-white border-b border-stone-200">
+    <section id="daily-groceries" className="cv-auto py-10 sm:py-16 bg-white border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
 
         {/* Section Header */}
@@ -421,7 +431,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
           /* ALL ITEMS ORGANIZED IN BEST-SELLER STYLE CATEGORY SECTIONS */
           <div className="space-y-10 sm:space-y-12">
             {SHELF_ORDER.map((shelf) => {
-              const shelfItems = dailyProducts.filter(p => p.category === shelf.value);
+              const shelfItems = groupedByShelf[shelf.value] || [];
               if (shelfItems.length === 0) return null;
               const isExpanded = Boolean(expandedShelves[shelf.value]);
               const visibleItems = isExpanded ? shelfItems : shelfItems.slice(0, 10);
@@ -513,4 +523,4 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
       </div>
     </section>
   );
-};
+});

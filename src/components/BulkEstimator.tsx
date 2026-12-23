@@ -7,7 +7,7 @@ interface BulkEstimatorProps {
   onScrollToQuote: () => void;
 }
 
-export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
+export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
   onApplyEstimateToQuote,
   onScrollToQuote
 }) => {
@@ -80,7 +80,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
   ];
 
   return (
-    <section id="bulk-estimator" className="py-16 sm:py-24 bg-white border-b border-stone-200">
+    <section id="bulk-estimator" className="cv-auto py-16 sm:py-24 bg-white border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Title */}
@@ -131,7 +131,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
             {catererPresets.map((preset, i) => (
               <div 
                 key={i}
-                className="p-6 rounded-xl border border-stone-200 bg-stone-50 hover:bg-white hover:border-emerald-700 hover:shadow-md transition-all flex flex-col justify-between"
+                className="p-6 rounded-xl border border-stone-200 bg-stone-50 hover:bg-white hover:border-emerald-700 hover:shadow-md transition-colors flex flex-col justify-between"
               >
                 <div>
                   <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-2 font-mono">
@@ -227,7 +227,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
                       key={menu.id}
                       type="button"
                       onClick={() => setEventType(menu.id as any)}
-                      className={`w-full text-left p-3 rounded-xl border text-xs transition-all cursor-pointer ${
+                      className={`w-full text-left p-3 rounded-xl border text-xs transition-colors cursor-pointer ${
                         eventType === menu.id
                           ? 'bg-emerald-900 text-white border-emerald-950 shadow-xs'
                           : 'bg-white text-stone-800 border-stone-200 hover:border-emerald-700 hover:bg-stone-100/60'
@@ -325,7 +325,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
                 <button
                   type="button"
                   onClick={handleTransferToQuote}
-                  className="flex-1 py-3 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                  className="flex-1 py-3 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   <FileText className="w-4 h-4" />
                   <span>Transfer List to Quote Form</span>
@@ -368,4 +368,4 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
       </div>
     </section>
   );
-};
+});

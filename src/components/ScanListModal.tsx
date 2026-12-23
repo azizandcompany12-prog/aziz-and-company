@@ -304,7 +304,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-stone-950/70 backdrop-blur-xs p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-stone-950/70 p-0 sm:p-4">
       <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
 
       <div className="relative bg-white w-full sm:max-w-4xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 overflow-hidden max-h-[92vh] flex flex-col">
@@ -410,7 +410,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="p-5 rounded-2xl bg-[#06281E] hover:bg-[#0b3e2f] text-white flex flex-col items-center justify-center gap-2.5 shadow-md transition-all active:scale-[0.98] cursor-pointer"
+                  className="p-5 rounded-2xl bg-[#06281E] hover:bg-[#0b3e2f] text-white flex flex-col items-center justify-center gap-2.5 shadow-md transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   <div className="w-12 h-12 rounded-full bg-[#EBC986]/20 flex items-center justify-center">
                     <Camera className="w-6 h-6 text-[#EBC986]" />
@@ -426,7 +426,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 <button
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
-                  className="p-5 rounded-2xl bg-[#FBF2E4] hover:bg-[#f4e6cf] text-stone-900 border border-[#E6D0AF] flex flex-col items-center justify-center gap-2.5 shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                  className="p-5 rounded-2xl bg-[#FBF2E4] hover:bg-[#f4e6cf] text-stone-900 border border-[#E6D0AF] flex flex-col items-center justify-center gap-2.5 shadow-xs transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   <div className="w-12 h-12 rounded-full bg-[#9A6533]/12 flex items-center justify-center">
                     <ImagePlus className="w-6 h-6 text-[#8B5A2B]" />

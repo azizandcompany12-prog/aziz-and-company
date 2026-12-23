@@ -13,7 +13,7 @@ interface WeddingQuoteFormProps {
   onOpenScanner?: () => void;
 }
 
-export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
+export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
   initialText = '',
   initialGuests = 300,
   initialMenu = 'Royal Dum Biryani Feast',
@@ -133,7 +133,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
   };
 
   return (
-    <section id="wedding-quote" className="py-16 sm:py-24 bg-[#FAF9F5] border-b border-stone-200">
+    <section id="wedding-quote" className="cv-auto py-16 sm:py-24 bg-[#FAF9F5] border-b border-stone-200">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
@@ -397,7 +397,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
 
             <button
               type="submit"
-              className="w-full sm:w-auto px-8 py-3.5 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-sm shadow-md hover:shadow-lg transition-colors active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
               <Send className="w-4 h-4 text-amber-300" />
               <span>Submit &amp; Generate Formal Quote</span>
@@ -408,7 +408,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
 
         {/* Modal: Official In-App Quotation Confirmation */}
         {submittedRecord && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/70 backdrop-blur-xs animate-in fade-in">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/70">
             <div className="bg-white rounded-2xl max-w-xl w-full border border-stone-200 shadow-2xl p-6 sm:p-8 space-y-6 relative max-h-[90vh] overflow-y-auto">
               
               <button
@@ -474,7 +474,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
                       setSubmittedRecord(null);
                       onViewQuotes();
                     }}
-                    className="w-full py-3.5 px-4 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                    className="w-full py-3.5 px-4 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md"
                   >
                     <span>View in My In-App Quotes Ledger</span>
                   </button>
@@ -504,4 +504,4 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
       </div>
     </section>
   );
-};
+});

@@ -231,7 +231,7 @@ export const Header: React.FC<HeaderProps> = ({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-stone-950/65 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-950/70"
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
           />
