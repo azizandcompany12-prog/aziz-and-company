@@ -1,0 +1,128 @@
+export type ProductCategory = 
+  | 'all'
+  | 'flour-grains'
+  | 'oils-ghee'
+  | 'spices-masalas'
+  | 'pulses-staples'
+  | 'pantry-snacks'
+  | 'wedding-bulk'
+  | 'dry-fruits';
+
+export interface Product {
+  id: string;
+  name: string;
+  shortName?: string;
+  subtitle?: string;
+  regionalName?: string;
+  category: ProductCategory;
+  packageSize: string;
+  packBadge?: string;
+  unit: string;
+  price: number;
+  mrp: number;
+  pricePending?: boolean;
+  rating: number;
+  reviewCount: number;
+  inStock: boolean;
+  isBulk: boolean;
+  bestSeller?: boolean;
+  bulkTierInfo?: string;
+  image: string;
+  description: string;
+  origin?: string;
+  weddingRecommended?: boolean;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export interface BulkEstimationItem {
+  name: string;
+  category: string;
+  recommendedQty: number;
+  unit: string;
+  approxRate: number;
+  approxTotal: number;
+  packingSpec: string;
+}
+
+export interface BulkEstimationResult {
+  guestCount: number;
+  eventType: string;
+  includeDessert: boolean;
+  items: BulkEstimationItem[];
+  estimatedTotal: number;
+}
+
+export interface QuoteFormData {
+  fullName: string;
+  phoneNumber: string;
+  email: string;
+  eventDate: string;
+  guestCount: number;
+  menuType: string;
+  deliveryLocation: string;
+  customGroceryList: string;
+  preferredCallTime: string;
+  urgentDispatch: boolean;
+}
+
+export type OrderStatus = 'Confirmed' | 'Packing at Godown' | 'Out for Delivery' | 'Delivered';
+
+export interface Order {
+  id: string;
+  createdAt: string;
+  items: CartItem[];
+  subtotal: number;
+  deliveryFee: number;
+  grandTotal: number;
+  deliveryMode: 'delivery' | 'pickup';
+  customerName: string;
+  customerPhone: string;
+  customerAddress?: string;
+  areaLabel?: string;
+  pincode?: string;
+  deliverySlot: string;
+  paymentMethod: 'cod' | 'upi' | 'credit';
+  orderNotes?: string;
+  status: OrderStatus;
+  estimatedDelivery: string;
+}
+
+export interface StoreSettings {
+  ownerPin: string;
+  noticeBanner: string;
+  sameDayPaused: boolean;
+  onlineOrderingPaused: boolean;
+  updatedAt?: string;
+}
+
+export interface WeddingQuoteRecord {
+  id: string;
+  createdAt: string;
+  fullName: string;
+  phoneNumber: string;
+  eventDate: string;
+  guestCount: number;
+  menuType: string;
+  deliveryLocation: string;
+  customGroceryList: string;
+  urgentDispatch: boolean;
+  status: 'Received' | 'Approved' | 'Dispatched';
+  estimatedCost: number;
+  attachedListPhoto?: string;
+  source?: 'manual' | 'scanned-photo';
+}
+
+export interface ScannedListItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  notes?: string;
+  uncertain: boolean;
+  checked: boolean;
+}
+

@@ -1,0 +1,66 @@
+import React from 'react';
+import { Home, LayoutGrid, Sparkles, ShoppingBag, User } from 'lucide-react';
+
+export type MobileTab = 'home' | 'categories' | 'planner' | 'orders' | 'account';
+
+interface MobileBottomNavProps {
+  activeTab: MobileTab;
+  onSelectTab: (tab: MobileTab) => void;
+  ordersCount: number;
+}
+
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+  activeTab,
+  onSelectTab,
+  ordersCount
+}) => {
+  const tabs: { id: MobileTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'categories', label: 'Categories', icon: LayoutGrid },
+    { id: 'planner', label: 'Planner', icon: Sparkles },
+    { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'account', label: 'Account', icon: User }
+  ];
+
+  return (
+    <nav
+      aria-label="Primary mobile navigation"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#041F17] border-t border-emerald-900/70 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.22)]"
+    >
+      <div className="grid grid-cols-5 h-16 items-center">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onSelectTab(tab.id)}
+              className="relative flex flex-col items-center justify-center min-h-[44px] h-full gap-1 cursor-pointer transition-colors focus:outline-none"
+            >
+              <div className="relative">
+                <Icon
+                  className={`w-5 h-5 transition-colors ${
+                    isActive ? 'text-[#EBC986]' : 'text-emerald-100/70'
+                  }`}
+                />
+                {tab.id === 'orders' && ordersCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#EBC986] text-[#041F17] text-[10px] font-bold font-mono flex items-center justify-center leading-none">
+                    {ordersCount}
+                  </span>
+                )}
+              </div>
+              <span
+                className={`text-[10px] font-medium tracking-tight leading-none whitespace-nowrap ${
+                  isActive ? 'text-[#EBC986] font-semibold' : 'text-emerald-100/70'
+                }`}
+              >
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};

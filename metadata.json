@@ -1,0 +1,6 @@
+{
+  "name": "AZ & Co. – Groceries & Wedding Bulk Provisions",
+  "description": "Premier local grocery store and wedding catering grocery partner. Everyday household essentials and massive bulk culinary supplies under one roof.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

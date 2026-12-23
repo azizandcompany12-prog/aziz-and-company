@@ -1,0 +1,1782 @@
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  X,
+  LayoutDashboard,
+  ShoppingBag,
+  FileText,
+  Package,
+  Settings,
+  Search,
+  Plus,
+  Edit3,
+  Check,
+  Lock,
+  TrendingUp,
+  IndianRupee,
+  Clock,
+  Phone,
+  Upload,
+  RotateCcw,
+  Trash2,
+  Eye,
+  EyeOff,
+  Printer,
+  Copy,
+  ArrowLeft,
+  Table,
+  List
+} from 'lucide-react';
+import { Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
+import {
+  DEFAULT_STORE_SETTINGS,
+  SHOP_INFO,
+  formatOrderPlainTextSlip,
+  formatPaymentLabel
+} from '../lib/deliveryZone';
+
+interface OwnerDashboardModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  products: Product[];
+  customProductIds: string[];
+  orders: Order[];
+  quotes: WeddingQuoteRecord[];
+  storeSettings?: StoreSettings;
+  onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
+  onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateQuoteStatus: (quoteId: string, status: WeddingQuoteRecord['status']) => void;
+  onUpdateProduct: (productId: string, patch: Partial<Product>) => void;
+  onBatchUpdateProducts: (patches: Record<string, Partial<Product>>) => void;
+  onAddProduct: (product: Product) => void;
+  onDeleteCustomProduct: (productId: string) => void;
+  onResetCatalog: () => void;
+}
+
+type DashboardTab = 'overview' | 'orders' | 'quotes' | 'catalog' | 'settings';
+type CatalogViewMode = 'list' | 'sheet';
+
+interface RateDraft {
+  price: string;
+  mrp: string;
+  pricePending: boolean;
+  inStock: boolean;
+}
+
+const CATEGORY_OPTIONS: { value: ProductCategory; label: string }[] = [
+  { value: 'dry-fruits', label: 'Dry Fruits' },
+  { value: 'pulses-staples', label: 'Dals & Staples' },
+  { value: 'flour-grains', label: 'Atta, Rawa & Rice' },
+  { value: 'oils-ghee', label: 'Oils & Ghee' },
+  { value: 'spices-masalas', label: 'Spices & Masalas' },
+  { value: 'pantry-snacks', label: 'Tea & Pantry' },
+  { value: 'wedding-bulk', label: 'Function Essentials' }
+];
+
+const ORDER_STATUSES: OrderStatus[] = [
+  'Confirmed',
+  'Packing at Godown',
+  'Out for Delivery',
+  'Delivered'
+];
+
+const QUOTE_STATUSES: WeddingQuoteRecord['status'][] = [
+  'Received',
+  'Approved',
+  'Dispatched'
+];
+
+function getStatusBadgeClass(status: string): string {
+  switch (status) {
+    case 'Delivered':
+    case 'Dispatched':
+      return 'bg-emerald-50 text-emerald-900 border-emerald-200';
+    case 'Out for Delivery':
+    case 'Approved':
+      return 'bg-sky-50 text-sky-900 border-sky-200';
+    case 'Packing at Godown':
+      return 'bg-amber-50 text-amber-900 border-amber-200';
+    default:
+      return 'bg-stone-100 text-stone-800 border-stone-200';
+  }
+}
+
+export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
+  isOpen,
+  onClose,
+  products,
+  customProductIds,
+  orders,
+  quotes,
+  storeSettings = DEFAULT_STORE_SETTINGS,
+  onUpdateStoreSettings,
+  onUpdateOrderStatus,
+  onUpdateQuoteStatus,
+  onUpdateProduct,
+  onBatchUpdateProducts,
+  onAddProduct,
+  onDeleteCustomProduct,
+  onResetCatalog
+}) => {
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+
+  // Orders filter & packing slip view
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [selectedSlipOrderId, setSelectedSlipOrderId] = useState<string | null>(null);
+  const [copiedSlip, setCopiedSlip] = useState(false);
+
+  // Catalog filter, inline edit, and Quick Rate Sheet batch drafts
+  const [catalogView, setCatalogView] = useState<CatalogViewMode>('list');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState<'all' | 'pending' | ProductCategory>('all');
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<Partial<Product>>({});
+  const [rateDrafts, setRateDrafts] = useState<Record<string, RateDraft>>({});
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Add new item form
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newRegional, setNewRegional] = useState('');
+  const [newCategory, setNewCategory] = useState<ProductCategory>('pulses-staples');
+  const [newSize, setNewSize] = useState('1 kg');
+  const [newUnit, setNewUnit] = useState('kg');
+  const [newPrice, setNewPrice] = useState('');
+  const [newMrp, setNewMrp] = useState('');
+  const [newPending, setNewPending] = useState(false);
+  const [newImage, setNewImage] = useState<string>('/images/hero_grocery_store.jpg');
+  const [newFormError, setNewFormError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Settings form state
+  const [noticeDraft, setNoticeDraft] = useState(storeSettings.noticeBanner || '');
+  const [currentPinDraft, setCurrentPinDraft] = useState('');
+  const [newPinDraft, setNewPinDraft] = useState('');
+  const [confirmPinDraft, setConfirmPinDraft] = useState('');
+  const [pinChangeMsg, setPinChangeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  const activePin = storeSettings.ownerPin || DEFAULT_STORE_SETTINGS.ownerPin;
+
+  const flashFeedback = (msg: string) => {
+    setFeedback(msg);
+    if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 2400);
+  };
+
+  // KPI & Analytics
+  const metrics = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let totalSales = 0;
+    let todaySales = 0;
+    let deliveredCount = 0;
+    const statusCounts: Record<OrderStatus, number> = {
+      Confirmed: 0,
+      'Packing at Godown': 0,
+      'Out for Delivery': 0,
+      Delivered: 0
+    };
+    const itemMap: Record<string, { name: string; qty: number; revenue: number }> = {};
+
+    for (const o of orders) {
+      totalSales += o.grandTotal;
+      if (o.createdAt.slice(0, 10) === todayKey) todaySales += o.grandTotal;
+      if (o.status === 'Delivered') deliveredCount += 1;
+      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
+      for (const it of o.items) {
+        const key = it.product.id;
+        if (!itemMap[key]) {
+          itemMap[key] = {
+            name: it.product.shortName || it.product.name,
+            qty: 0,
+            revenue: 0
+          };
+        }
+        itemMap[key].qty += it.quantity;
+        itemMap[key].revenue += it.quantity * it.product.price;
+      }
+    }
+
+    const topItems = Object.values(itemMap)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 5);
+
+    const pendingQuotes = quotes.filter((q) => q.status === 'Received').length;
+    const pendingPriceItems = products.filter((p) => p.pricePending).length;
+    const outOfStockCount = products.filter((p) => !p.inStock).length;
+
+    return {
+      totalSales,
+      todaySales,
+      deliveredCount,
+      statusCounts,
+      topItems,
+      pendingQuotes,
+      pendingPriceItems,
+      outOfStockCount
+    };
+  }, [orders, quotes, products]);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return orders.filter((o) => {
+      const matchStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
+      if (!q) return matchStatus;
+      return (
+        matchStatus &&
+        (o.id.toLowerCase().includes(q) ||
+          o.customerName.toLowerCase().includes(q) ||
+          o.customerPhone.toLowerCase().includes(q) ||
+          (o.areaLabel && o.areaLabel.toLowerCase().includes(q)) ||
+          (o.pincode && o.pincode.includes(q)))
+      );
+    });
+  }, [orders, orderStatusFilter, orderSearch]);
+
+  const selectedSlipOrder = useMemo(
+    () => (selectedSlipOrderId ? orders.find((o) => o.id === selectedSlipOrderId) || null : null),
+    [orders, selectedSlipOrderId]
+  );
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      const matchCat =
+        catalogCategory === 'all'
+          ? true
+          : catalogCategory === 'pending'
+          ? Boolean(p.pricePending)
+          : p.category === catalogCategory;
+      if (!q) return matchCat;
+      return (
+        matchCat &&
+        (p.name.toLowerCase().includes(q) ||
+          (p.regionalName && p.regionalName.toLowerCase().includes(q)) ||
+          p.packageSize.toLowerCase().includes(q))
+      );
+    });
+  }, [products, catalogSearch, catalogCategory]);
+
+  const dirtyDraftCount = Object.keys(rateDrafts).length;
+
+  if (!isOpen) return null;
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === activePin) {
+      setIsUnlocked(true);
+      setNoticeDraft(storeSettings.noticeBanner || '');
+      setPinError('');
+      setPinInput('');
+    } else {
+      setPinError('Incorrect PIN. Try again.');
+    }
+  };
+
+  const handleCopySlip = async (order: Order) => {
+    const text = formatOrderPlainTextSlip(order);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedSlip(true);
+      flashFeedback('Packing slip copied');
+      window.setTimeout(() => setCopiedSlip(false), 1800);
+    } catch {
+      flashFeedback('Copy unavailable on this browser');
+    }
+  };
+
+  const startEdit = (product: Product) => {
+    setEditingProductId(product.id);
+    setEditDraft({
+      name: product.name,
+      regionalName: product.regionalName || '',
+      packageSize: product.packageSize,
+      price: product.price,
+      mrp: product.mrp,
+      pricePending: Boolean(product.pricePending),
+      inStock: product.inStock
+    });
+  };
+
+  const saveEdit = (productId: string) => {
+    const numericPrice = Number(editDraft.price ?? 0);
+    const numericMrp = Number(editDraft.mrp ?? numericPrice);
+    const isPending = Boolean(editDraft.pricePending || numericPrice <= 0);
+    onUpdateProduct(productId, {
+      name: (editDraft.name || '').trim() || undefined,
+      regionalName: (editDraft.regionalName || '').trim() || undefined,
+      packageSize: (editDraft.packageSize || '').trim() || undefined,
+      price: isPending ? 0 : Math.max(0, Math.round(numericPrice)),
+      mrp: isPending ? 0 : Math.max(Math.round(numericPrice), Math.round(numericMrp)),
+      pricePending: isPending || undefined,
+      inStock: editDraft.inStock ?? true
+    });
+    setEditingProductId(null);
+    setEditDraft({});
+    flashFeedback('Item updated on storefront');
+  };
+
+  const updateRateDraftField = (product: Product, patch: Partial<RateDraft>) => {
+    setRateDrafts((prev) => {
+      const current: RateDraft = prev[product.id] || {
+        price: product.price > 0 ? String(product.price) : '',
+        mrp: product.mrp > 0 ? String(product.mrp) : '',
+        pricePending: Boolean(product.pricePending),
+        inStock: product.inStock
+      };
+      return {
+        ...prev,
+        [product.id]: { ...current, ...patch }
+      };
+    });
+  };
+
+  const handleSaveBatchRates = () => {
+    const patches: Record<string, Partial<Product>> = {};
+    for (const [id, draft] of Object.entries(rateDrafts)) {
+      const parsedPrice = Number(draft.price);
+      const isPending = draft.pricePending || !draft.price.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0;
+      const cleanPrice = isPending ? 0 : Math.round(parsedPrice);
+      const parsedMrp = Number(draft.mrp);
+      const cleanMrp = isPending
+        ? 0
+        : Number.isNaN(parsedMrp) || parsedMrp < cleanPrice
+        ? cleanPrice
+        : Math.round(parsedMrp);
+      patches[id] = {
+        price: cleanPrice,
+        mrp: cleanMrp,
+        pricePending: isPending || undefined,
+        inStock: draft.inStock
+      };
+    }
+    const count = Object.keys(patches).length;
+    if (count === 0) return;
+    onBatchUpdateProducts(patches);
+    setRateDrafts({});
+    flashFeedback(`Saved ${count} rate update${count === 1 ? '' : 's'}`);
+  };
+
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setNewImage(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
+      setNewFormError('Please enter an item name.');
+      return;
+    }
+    const priceNum = Number(newPrice);
+    if (!newPending && (!newPrice || Number.isNaN(priceNum) || priceNum <= 0)) {
+      setNewFormError('Enter a valid price or tick "Rate on request".');
+      return;
+    }
+    const mrpNum = newMrp ? Math.max(priceNum, Number(newMrp)) : priceNum;
+    const newItem: Product = {
+      id: `custom-${Date.now()}`,
+      name: trimmedName,
+      shortName: trimmedName,
+      regionalName: newRegional.trim() || undefined,
+      category: newCategory,
+      packageSize: newSize.trim() || '1 pack',
+      unit: newUnit.trim() || 'pack',
+      price: newPending ? 0 : Math.round(priceNum),
+      mrp: newPending ? 0 : Math.round(mrpNum),
+      pricePending: newPending || undefined,
+      rating: 4.8,
+      reviewCount: 1,
+      inStock: true,
+      isBulk: newCategory === 'wedding-bulk',
+      image: newImage,
+      description: 'Added by AZ & Co. store owner.',
+      origin: 'AZ & Co. Direct Stock'
+    };
+    onAddProduct(newItem);
+    setNewName('');
+    setNewRegional('');
+    setNewSize('1 kg');
+    setNewUnit('kg');
+    setNewPrice('');
+    setNewMrp('');
+    setNewPending(false);
+    setNewImage('/images/hero_grocery_store.jpg');
+    setNewFormError('');
+    setShowAddForm(false);
+    flashFeedback(`Added "${trimmedName}" to store`);
+  };
+
+  const handleSaveNotice = () => {
+    onUpdateStoreSettings({
+      noticeBanner: noticeDraft.trim(),
+      updatedAt: new Date().toISOString()
+    });
+    flashFeedback(noticeDraft.trim() ? 'Shop notice updated' : 'Shop notice cleared');
+  };
+
+  const handleChangePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (currentPinDraft.trim() !== activePin) {
+      setPinChangeMsg({ type: 'err', text: 'Current PIN is incorrect.' });
+      return;
+    }
+    if (!/^\d{4,8}$/.test(newPinDraft.trim())) {
+      setPinChangeMsg({ type: 'err', text: 'New PIN must be 4 to 8 digits.' });
+      return;
+    }
+    if (newPinDraft.trim() !== confirmPinDraft.trim()) {
+      setPinChangeMsg({ type: 'err', text: 'New PIN and confirmation do not match.' });
+      return;
+    }
+    onUpdateStoreSettings({
+      ownerPin: newPinDraft.trim(),
+      updatedAt: new Date().toISOString()
+    });
+    setCurrentPinDraft('');
+    setNewPinDraft('');
+    setConfirmPinDraft('');
+    setPinChangeMsg({ type: 'ok', text: 'Owner PIN updated successfully.' });
+    flashFeedback('Owner PIN updated');
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-0 sm:p-4">
+      <div className="relative bg-[#FAF9F5] w-full sm:max-w-5xl h-full sm:h-[90vh] sm:rounded-2xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden">
+        {/* Top Bar */}
+        <div className="no-print px-4 sm:px-6 py-3.5 bg-[#05231A] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/images/az_logo_green_gold.png"
+              alt="AZ & Co."
+              className="w-9 h-9 rounded-full ring-1 ring-[#EBC986]/40 shrink-0 object-contain"
+            />
+            <div className="min-w-0">
+              <h2 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
+                Owner Dashboard
+              </h2>
+              <p className="text-[11px] text-emerald-100/75 truncate">
+                Orders, packing slips, daily rate sheet &amp; shop controls
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isUnlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsUnlocked(false);
+                  setSelectedSlipOrderId(null);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Lock</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-lg text-emerald-100 hover:bg-white/10 cursor-pointer"
+              aria-label="Close owner dashboard"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* PIN Lock Screen */}
+        {!isUnlocked ? (
+          <div className="flex-1 flex items-center justify-center p-6">
+            <form
+              onSubmit={handleUnlock}
+              className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 shadow-lg p-6 sm:p-8 space-y-5 text-center"
+            >
+              <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF3EE] flex items-center justify-center text-[#06281E]">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-serif text-xl font-bold text-stone-900">Store Owner Access</h3>
+                <p className="text-xs text-stone-500">
+                  Enter your owner PIN to manage orders, print bills, and edit store rates.
+                </p>
+              </div>
+              <div className="space-y-2 text-left">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value);
+                    setPinError('');
+                  }}
+                  placeholder="Enter PIN"
+                  autoFocus
+                  className="w-full px-4 py-3 text-center text-lg font-mono tracking-[0.4em] bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                />
+                {pinError && <p className="text-xs text-red-600 text-center font-medium">{pinError}</p>}
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer"
+              >
+                Unlock Dashboard
+              </button>
+              {activePin === DEFAULT_STORE_SETTINGS.ownerPin && (
+                <p className="text-[11px] text-stone-400">
+                  Default PIN: <span className="font-mono font-semibold text-stone-600">1984</span> (change inside Settings)
+                </p>
+              )}
+            </form>
+          </div>
+        ) : (
+          <>
+            {/* Navigation Tabs */}
+            <div className="no-print bg-white border-b border-stone-200 px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                    { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
+                    { id: 'quotes', label: `Quotes (${quotes.length})`, icon: FileText },
+                    { id: 'catalog', label: `Rates (${products.length})`, icon: Package },
+                    { id: 'settings', label: 'Settings', icon: Settings }
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        if (tab.id !== 'orders') setSelectedSlipOrderId(null);
+                      }}
+                      className={`px-3 sm:px-3.5 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#06281E] text-[#06281E]'
+                          : 'border-transparent text-stone-500 hover:text-stone-900'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {feedback && (
+                <div className="hidden sm:inline-flex items-center gap-1.5 text-emerald-800 text-xs font-semibold shrink-0">
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{feedback}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Tab Content */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+              {/* OVERVIEW TAB */}
+              {activeTab === 'overview' && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span>Total Sales</span>
+                        <IndianRupee className="w-4 h-4 text-[#06281E]" />
+                      </div>
+                      <div className="text-xl sm:text-2xl font-bold font-mono text-[#06281E] tabular-nums">
+                        ₹{metrics.totalSales.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[11px] text-emerald-700 font-medium tabular-nums">
+                        Today: ₹{metrics.todaySales.toLocaleString('en-IN')}
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span>Total Orders</span>
+                        <ShoppingBag className="w-4 h-4 text-[#9A6533]" />
+                      </div>
+                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                        {orders.length}
+                      </div>
+                      <div className="text-[11px] text-stone-500 tabular-nums">
+                        {metrics.deliveredCount} delivered
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span>Event Quotes</span>
+                        <Clock className="w-4 h-4 text-amber-700" />
+                      </div>
+                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                        {quotes.length}
+                      </div>
+                      <div className="text-[11px] text-amber-800 font-medium tabular-nums">
+                        {metrics.pendingQuotes} awaiting reply
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-stone-500">
+                        <span>Store Catalog</span>
+                        <Package className="w-4 h-4 text-emerald-800" />
+                      </div>
+                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                        {products.length}
+                      </div>
+                      <div className="text-[11px] text-stone-500 tabular-nums">
+                        {metrics.pendingPriceItems} rate pending · {metrics.outOfStockCount} out
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Store Status Strip */}
+                  {(storeSettings.onlineOrderingPaused || storeSettings.sameDayPaused || storeSettings.noticeBanner) && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950">
+                      <div className="space-y-0.5">
+                        <div className="font-semibold">
+                          {[
+                            storeSettings.onlineOrderingPaused && 'Online ordering paused',
+                            storeSettings.sameDayPaused && 'Same-day delivery paused',
+                            storeSettings.noticeBanner && `Notice: "${storeSettings.noticeBanner}"`
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('settings')}
+                        className="text-xs font-bold text-[#06281E] hover:underline whitespace-nowrap cursor-pointer self-start sm:self-auto"
+                      >
+                        Edit in Settings
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Order Pipeline + Top Sellers */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3">
+                      <h3 className="font-serif text-base font-bold text-stone-900">
+                        Order Pipeline
+                      </h3>
+                      <div className="space-y-2.5">
+                        {ORDER_STATUSES.map((st) => {
+                          const count = metrics.statusCounts[st] || 0;
+                          const pct = orders.length ? Math.round((count / orders.length) * 100) : 0;
+                          return (
+                            <div key={st} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-medium text-stone-700">{st}</span>
+                                <span className="font-mono font-bold text-stone-900 tabular-nums">{count}</span>
+                              </div>
+                              <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[#06281E]"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3">
+                      <h3 className="font-serif text-base font-bold text-stone-900 flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-[#06281E]" />
+                        <span>Top Selling Items</span>
+                      </h3>
+                      {metrics.topItems.length === 0 ? (
+                        <p className="text-xs text-stone-500 py-6 text-center">
+                          Orders placed in the store will appear here automatically.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-stone-100">
+                          {metrics.topItems.map((item, idx) => (
+                            <div key={idx} className="py-2 flex items-center justify-between gap-3 text-xs">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="text-stone-400 font-mono text-[11px] tabular-nums w-4 shrink-0">
+                                  {idx + 1}.
+                                </span>
+                                <span className="font-semibold text-stone-800 truncate">{item.name}</span>
+                              </div>
+                              <div className="text-right shrink-0 font-mono tabular-nums">
+                                <span className="text-stone-500 mr-2">{item.qty} sold</span>
+                                <span className="font-bold text-[#06281E]">₹{item.revenue.toLocaleString('en-IN')}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick Owner Actions */}
+                  <div className="bg-[#EBF3EE] rounded-xl border border-emerald-900/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#06281E]">
+                        Daily Market Rate Updates
+                      </div>
+                      <p className="text-xs text-stone-700 mt-0.5">
+                        {metrics.pendingPriceItems > 0
+                          ? `${metrics.pendingPriceItems} items are marked "Rate on request". Open the Quick Rate Sheet to update multiple rates at once.`
+                          : 'Switch to the Quick Rate Sheet to adjust oil, rice, dry fruits, and spice prices together.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('catalog');
+                        setCatalogView('sheet');
+                        if (metrics.pendingPriceItems > 0) setCatalogCategory('pending');
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      Open Rate Sheet
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ORDERS TAB (List or Packing Slip View) */}
+              {activeTab === 'orders' && selectedSlipOrder ? (
+                <div className="space-y-4">
+                  {/* Slip Actions Toolbar */}
+                  <div className="no-print flex flex-wrap items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSlipOrderId(null)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700 hover:text-stone-950 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      <span>Back to Orders</span>
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopySlip(selectedSlipOrder)}
+                        className="px-3.5 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        {copiedSlip ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedSlip ? 'Copied' : 'Copy Bill Text'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print Packing Slip</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Print-Ready Packing Slip Sheet */}
+                  <div
+                    id="az-packing-slip-print"
+                    className="bg-white rounded-xl border border-stone-300 p-5 sm:p-8 max-w-3xl mx-auto space-y-5 text-stone-900"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-stone-300">
+                      <div className="space-y-0.5">
+                        <h3 className="font-serif text-2xl font-bold text-stone-900">
+                          {SHOP_INFO.name}
+                        </h3>
+                        <p className="text-xs text-stone-600">{SHOP_INFO.address}</p>
+                        <p className="text-xs text-stone-600 font-mono tabular-nums">
+                          {SHOP_INFO.phones.join(' · ')} · {SHOP_INFO.email}
+                        </p>
+                      </div>
+                      <div className="sm:text-right text-xs space-y-0.5">
+                        <div className="font-semibold text-stone-500">Packing Slip &amp; Bill</div>
+                        <div className="font-mono text-base font-bold text-stone-900 tabular-nums">
+                          {selectedSlipOrder.id}
+                        </div>
+                        <div className="text-stone-600">
+                          {new Date(selectedSlipOrder.createdAt).toLocaleString('en-IN', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short'
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Customer & Delivery Details */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pb-4 border-b border-stone-200">
+                      <div className="space-y-1">
+                        <div className="font-semibold text-stone-500">Customer</div>
+                        <div className="text-sm font-bold text-stone-900">{selectedSlipOrder.customerName}</div>
+                        <div className="font-mono text-stone-700 tabular-nums">{selectedSlipOrder.customerPhone}</div>
+                        {selectedSlipOrder.customerAddress && (
+                          <div className="text-stone-700 leading-relaxed">{selectedSlipOrder.customerAddress}</div>
+                        )}
+                        {!selectedSlipOrder.customerAddress && selectedSlipOrder.areaLabel && (
+                          <div className="text-stone-700">
+                            {selectedSlipOrder.areaLabel}
+                            {selectedSlipOrder.pincode ? ` – ${selectedSlipOrder.pincode}` : ''}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1 sm:text-right">
+                        <div className="font-semibold text-stone-500">Fulfillment &amp; Payment</div>
+                        <div className="font-bold text-stone-900">
+                          {selectedSlipOrder.deliveryMode === 'pickup' ? 'Store Pickup (Free)' : 'Free Delivery (≤5 km)'}
+                        </div>
+                        <div className="text-stone-700">{selectedSlipOrder.deliverySlot}</div>
+                        <div className="text-stone-800 font-semibold">
+                          {formatPaymentLabel(selectedSlipOrder.paymentMethod)}
+                        </div>
+                        <div className="text-stone-600">Status: {selectedSlipOrder.status}</div>
+                      </div>
+                    </div>
+
+                    {selectedSlipOrder.orderNotes && (
+                      <div className="text-xs text-stone-700 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+                        <strong className="text-stone-900">Notes:</strong> {selectedSlipOrder.orderNotes}
+                      </div>
+                    )}
+
+                    {/* Item Table */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-stone-300 text-left text-stone-500">
+                            <th className="py-2 pr-2 font-semibold w-8">Chk</th>
+                            <th className="py-2 pr-3 font-semibold">Item &amp; Pack Size</th>
+                            <th className="py-2 px-2 font-semibold text-right w-14">Qty</th>
+                            <th className="py-2 px-2 font-semibold text-right w-20">Rate</th>
+                            <th className="py-2 pl-2 font-semibold text-right w-24">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {selectedSlipOrder.items.map((it) => {
+                            const amount = it.product.price * it.quantity;
+                            return (
+                              <tr key={it.product.id}>
+                                <td className="py-2.5 pr-2 align-top">
+                                  <span className="inline-block w-3.5 h-3.5 border border-stone-400 rounded-xs mt-0.5" />
+                                </td>
+                                <td className="py-2.5 pr-3 align-top">
+                                  <div className="font-semibold text-stone-900">{it.product.name}</div>
+                                  <div className="text-[11px] text-stone-500">
+                                    {it.product.packageSize}
+                                    {it.product.regionalName ? ` · ${it.product.regionalName}` : ''}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums align-top">
+                                  {it.quantity}
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono text-stone-600 tabular-nums align-top">
+                                  ₹{it.product.price.toLocaleString('en-IN')}
+                                </td>
+                                <td className="py-2.5 pl-2 text-right font-mono font-bold text-stone-900 tabular-nums align-top">
+                                  ₹{amount.toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Totals */}
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-3 border-t border-stone-300">
+                      <div className="text-[11px] text-stone-500 space-y-4">
+                        <p>{selectedSlipOrder.items.length} line item(s) · {selectedSlipOrder.items.reduce((s, it) => s + it.quantity, 0)} total units</p>
+                        <div className="pt-2 border-t border-dashed border-stone-300 w-48">
+                          Packed / Checked By
+                        </div>
+                      </div>
+
+                      <div className="w-full sm:w-60 space-y-1.5 text-xs">
+                        <div className="flex justify-between text-stone-600">
+                          <span>Subtotal</span>
+                          <span className="font-mono tabular-nums">₹{selectedSlipOrder.subtotal.toLocaleString('en-IN')}</span>
+                        </div>
+                        <div className="flex justify-between text-stone-600">
+                          <span>Delivery</span>
+                          <span className="font-mono">
+                            {selectedSlipOrder.deliveryFee === 0 ? 'FREE' : `₹${selectedSlipOrder.deliveryFee.toLocaleString('en-IN')}`}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-base font-bold text-stone-900 pt-1.5 border-t border-stone-300">
+                          <span>Total</span>
+                          <span className="font-mono tabular-nums">₹{selectedSlipOrder.grandTotal.toLocaleString('en-IN')}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : activeTab === 'orders' ? (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Search order ID, customer, phone, or pincode..."
+                        value={orderSearch}
+                        onChange={(e) => setOrderSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                      />
+                    </div>
+                    <select
+                      value={orderStatusFilter}
+                      onChange={(e) => setOrderStatusFilter(e.target.value as 'all' | OrderStatus)}
+                      className="px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    >
+                      <option value="all">All Statuses</option>
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {filteredOrders.length === 0 ? (
+                    <div className="bg-white rounded-xl border border-dashed border-stone-300 p-10 text-center text-sm text-stone-500">
+                      No orders match your filter.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredOrders.map((order) => (
+                        <div key={order.id} className="bg-white rounded-xl border border-stone-200 p-4 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap text-xs">
+                                <span className="font-mono text-sm font-bold text-[#06281E] tabular-nums">{order.id}</span>
+                                <span aria-hidden="true" className="text-stone-300">·</span>
+                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${getStatusBadgeClass(order.status)}`}>
+                                  {order.status}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-stone-500 mt-0.5">
+                                {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {order.paymentMethod.toUpperCase()}
+                                {order.deliveryMode === 'pickup' ? ' · Store Pickup' : ' · Free ≤5 km'}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-sm sm:text-base font-bold text-[#D91F26] tabular-nums mr-1">
+                                ₹{order.grandTotal.toLocaleString('en-IN')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSlipOrderId(order.id)}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              >
+                                <Printer className="w-3.5 h-3.5 text-[#06281E]" />
+                                <span>Packing Slip</span>
+                              </button>
+                              <select
+                                value={order.status}
+                                onChange={(e) => {
+                                  onUpdateOrderStatus(order.id, e.target.value as OrderStatus);
+                                  flashFeedback(`Order ${order.id} → ${e.target.value}`);
+                                }}
+                                aria-label={`Update status for ${order.id}`}
+                                className="px-2.5 py-1.5 text-xs font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] cursor-pointer"
+                              >
+                                {ORDER_STATUSES.map((s) => (
+                                  <option key={s} value={s}>{s}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div className="space-y-0.5 text-stone-600">
+                              <div className="font-bold text-stone-900">{order.customerName}</div>
+                              <a href={`tel:${order.customerPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 text-[#06281E] font-mono hover:underline tabular-nums">
+                                <Phone className="w-3 h-3" />
+                                {order.customerPhone}
+                              </a>
+                              {order.customerAddress && <div className="text-stone-600">{order.customerAddress}</div>}
+                              <div className="text-[11px] text-stone-500">{order.deliverySlot}</div>
+                            </div>
+
+                            <div className="bg-stone-50 rounded-lg p-2.5 space-y-1 text-[11px]">
+                              {order.items.map((it) => (
+                                <div key={it.product.id} className="flex justify-between gap-2">
+                                  <span className="text-stone-700">
+                                    {it.quantity}× {it.product.shortName || it.product.name}
+                                  </span>
+                                  <span className="font-mono font-semibold text-stone-900 shrink-0 tabular-nums">
+                                    ₹{(it.product.price * it.quantity).toLocaleString('en-IN')}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {/* QUOTES TAB */}
+              {activeTab === 'quotes' && (
+                <div className="space-y-3">
+                  {quotes.length === 0 ? (
+                    <div className="bg-white rounded-xl border border-dashed border-stone-300 p-10 text-center text-sm text-stone-500">
+                      No event or paper-list quotes submitted yet.
+                    </div>
+                  ) : (
+                    quotes.map((q) => (
+                      <div key={q.id} className="bg-white rounded-xl border border-stone-200 p-4 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-xs sm:text-sm font-bold text-[#06281E] tabular-nums">{q.id}</span>
+                              <span aria-hidden="true" className="text-stone-300">·</span>
+                              <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${getStatusBadgeClass(q.status)}`}>
+                                {q.status}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
+                              {q.guestCount} guests · {q.menuType} · Event {q.eventDate || 'TBD'}
+                            </div>
+                          </div>
+                          <select
+                            value={q.status}
+                            onChange={(e) => {
+                              onUpdateQuoteStatus(q.id, e.target.value as WeddingQuoteRecord['status']);
+                              flashFeedback(`Quote ${q.id} → ${e.target.value}`);
+                            }}
+                            aria-label={`Update status for quote ${q.id}`}
+                            className="px-2.5 py-1.5 text-xs font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] cursor-pointer"
+                          >
+                            {QUOTE_STATUSES.map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-3 text-xs">
+                          {q.attachedListPhoto && (
+                            <img
+                              src={q.attachedListPhoto}
+                              alt="Attached written slip"
+                              className="w-20 h-20 rounded-lg object-cover border border-stone-200 shrink-0"
+                            />
+                          )}
+                          <div className="flex-1 space-y-1.5 min-w-0">
+                            <div className="text-stone-700">
+                              <strong className="text-stone-900">{q.fullName}</strong> ·{' '}
+                              <a href={`tel:${q.phoneNumber.replace(/\s+/g, '')}`} className="font-mono text-[#06281E] hover:underline tabular-nums">
+                                {q.phoneNumber}
+                              </a>
+                            </div>
+                            <pre className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 font-mono text-[11px] text-stone-700 whitespace-pre-wrap max-h-36 overflow-y-auto">
+                              {q.customGroceryList}
+                            </pre>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* CATALOG & QUICK RATE SHEET TAB */}
+              {activeTab === 'catalog' && (
+                <div className="space-y-4">
+                  {/* Toolbar */}
+                  <div className="flex flex-col md:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Search English, Hindi, or Urdu name..."
+                        value={catalogSearch}
+                        onChange={(e) => setCatalogSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                      />
+                    </div>
+                    <select
+                      value={catalogCategory}
+                      onChange={(e) => setCatalogCategory(e.target.value as 'all' | 'pending' | ProductCategory)}
+                      className="px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    >
+                      <option value="all">All Categories</option>
+                      <option value="pending">Rate on Request ({metrics.pendingPriceItems})</option>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <option key={c.value} value={c.value}>{c.label}</option>
+                      ))}
+                    </select>
+
+                    {/* Segmented View Toggle */}
+                    <div className="inline-flex items-center bg-stone-200/80 p-1 rounded-lg shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setCatalogView('list')}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          catalogView === 'list' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                        <span>Cards</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatalogView('sheet')}
+                        className={`px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          catalogView === 'sheet' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                        }`}
+                      >
+                        <Table className="w-3.5 h-3.5" />
+                        <span>Rate Sheet</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAddForm((prev) => !prev)}
+                      className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Item</span>
+                    </button>
+                  </div>
+
+                  {/* Unsaved Rate Sheet Bar */}
+                  {catalogView === 'sheet' && dirtyDraftCount > 0 && (
+                    <div className="sticky top-0 z-10 bg-[#06281E] text-white rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+                      <span className="text-xs font-semibold tabular-nums">
+                        {dirtyDraftCount} item{dirtyDraftCount === 1 ? '' : 's'} edited — not saved yet
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setRateDrafts({})}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-100 hover:bg-white/10 cursor-pointer"
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveBatchRates}
+                          className="px-4 py-1.5 rounded-lg bg-[#EBC986] hover:bg-[#f5e1b5] text-[#05231A] text-xs font-bold cursor-pointer"
+                        >
+                          Save All Changes
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Add New Item Panel */}
+                  {showAddForm && (
+                    <form
+                      onSubmit={handleCreateProduct}
+                      className="bg-white rounded-xl border border-[#06281E]/30 p-4 sm:p-5 space-y-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-serif text-base font-bold text-[#06281E]">Add New Store Item</h3>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddForm(false)}
+                          className="text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+
+                      {newFormError && (
+                        <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                          {newFormError}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Item Name *</span>
+                          <input
+                            type="text"
+                            value={newName}
+                            onChange={(e) => setNewName(e.target.value)}
+                            placeholder="e.g. Organic Honey"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Hindi / Urdu Name</span>
+                          <input
+                            type="text"
+                            value={newRegional}
+                            onChange={(e) => setNewRegional(e.target.value)}
+                            placeholder="Optional"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Category</span>
+                          <select
+                            value={newCategory}
+                            onChange={(e) => setNewCategory(e.target.value as ProductCategory)}
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          >
+                            {CATEGORY_OPTIONS.map((c) => (
+                              <option key={c.value} value={c.value}>{c.label}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Pack Size</span>
+                          <input
+                            type="text"
+                            value={newSize}
+                            onChange={(e) => setNewSize(e.target.value)}
+                            placeholder="e.g. 500 g jar"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Selling Price (₹)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={newPending}
+                            value={newPrice}
+                            onChange={(e) => setNewPrice(e.target.value)}
+                            placeholder="e.g. 240"
+                            className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] disabled:opacity-50"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">MRP (₹, optional)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={newPending}
+                            value={newMrp}
+                            onChange={(e) => setNewMrp(e.target.value)}
+                            placeholder="Optional strikethrough"
+                            className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] disabled:opacity-50"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-4 text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={newPending}
+                              onChange={(e) => setNewPending(e.target.checked)}
+                              className="w-4 h-4 accent-[#06281E]"
+                            />
+                            <span className="font-medium text-stone-700">Rate on request</span>
+                          </label>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImagePick}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700 font-semibold cursor-pointer"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload Photo</span>
+                          </button>
+                          <img src={newImage} alt="Preview" className="w-8 h-8 rounded object-cover border border-stone-200" />
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="px-5 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Save to Store
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* QUICK RATE SHEET VIEW */}
+                  {catalogView === 'sheet' ? (
+                    <div className="bg-white rounded-xl border border-stone-200 overflow-x-auto">
+                      <table className="w-full text-xs border-collapse min-w-[600px]">
+                        <thead>
+                          <tr className="bg-stone-50 border-b border-stone-200 text-left text-stone-500">
+                            <th className="py-2.5 px-3 font-semibold">Item</th>
+                            <th className="py-2.5 px-2 font-semibold w-28 text-right">Price (₹)</th>
+                            <th className="py-2.5 px-2 font-semibold w-28 text-right">MRP (₹)</th>
+                            <th className="py-2.5 px-2 font-semibold w-20 text-center">Ask Rate</th>
+                            <th className="py-2.5 px-3 font-semibold w-24 text-center">Stock</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {filteredCatalog.slice(0, 120).map((product) => {
+                            const draft = rateDrafts[product.id];
+                            const priceVal = draft ? draft.price : product.price > 0 ? String(product.price) : '';
+                            const mrpVal = draft ? draft.mrp : product.mrp > 0 ? String(product.mrp) : '';
+                            const pendingVal = draft ? draft.pricePending : Boolean(product.pricePending);
+                            const stockVal = draft ? draft.inStock : product.inStock;
+                            const isDirty = Boolean(draft);
+                            return (
+                              <tr key={product.id} className={isDirty ? 'bg-amber-50/60' : 'hover:bg-stone-50/70'}>
+                                <td className="py-2 px-3">
+                                  <div className="font-semibold text-stone-900 truncate max-w-[260px]">
+                                    {product.name}
+                                  </div>
+                                  <div className="text-[11px] text-stone-500 truncate max-w-[260px]">
+                                    {product.packageSize}
+                                    {product.regionalName ? ` · ${product.regionalName}` : ''}
+                                  </div>
+                                </td>
+                                <td className="py-2 px-2 text-right">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    disabled={pendingVal}
+                                    value={priceVal}
+                                    placeholder="—"
+                                    onChange={(e) => updateRateDraftField(product, { price: e.target.value })}
+                                    className="w-24 px-2 py-1.5 text-right font-mono tabular-nums bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#06281E] disabled:bg-stone-100 disabled:text-stone-400"
+                                  />
+                                </td>
+                                <td className="py-2 px-2 text-right">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    disabled={pendingVal}
+                                    value={mrpVal}
+                                    placeholder="—"
+                                    onChange={(e) => updateRateDraftField(product, { mrp: e.target.value })}
+                                    className="w-24 px-2 py-1.5 text-right font-mono tabular-nums bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#06281E] disabled:bg-stone-100 disabled:text-stone-400"
+                                  />
+                                </td>
+                                <td className="py-2 px-2 text-center">
+                                  <input
+                                    type="checkbox"
+                                    checked={pendingVal}
+                                    onChange={(e) => updateRateDraftField(product, { pricePending: e.target.checked })}
+                                    className="w-4 h-4 accent-[#06281E] cursor-pointer"
+                                    aria-label={`Ask rate for ${product.name}`}
+                                  />
+                                </td>
+                                <td className="py-2 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateRateDraftField(product, { inStock: !stockVal })}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                                      stockVal
+                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    }`}
+                                  >
+                                    {stockVal ? 'In Stock' : 'Out'}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {filteredCatalog.length === 0 && (
+                        <div className="p-8 text-center text-xs text-stone-500">No items found.</div>
+                      )}
+                    </div>
+                  ) : (
+                    /* CARDS VIEW */
+                    <div className="bg-white rounded-xl border border-stone-200 divide-y divide-stone-100 overflow-hidden">
+                      {filteredCatalog.slice(0, 120).map((product) => {
+                        const isEditing = editingProductId === product.id;
+                        const isCustom = customProductIds.includes(product.id);
+                        return (
+                          <div key={product.id} className="p-3 sm:p-3.5">
+                            {isEditing ? (
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end text-xs">
+                                <label className="sm:col-span-4 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Name</span>
+                                  <input
+                                    type="text"
+                                    value={editDraft.name ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md"
+                                  />
+                                </label>
+                                <label className="sm:col-span-2 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Pack Size</span>
+                                  <input
+                                    type="text"
+                                    value={editDraft.packageSize ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, packageSize: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md"
+                                  />
+                                </label>
+                                <label className="sm:col-span-2 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Price (₹)</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    disabled={Boolean(editDraft.pricePending)}
+                                    value={editDraft.price ?? 0}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, price: Number(e.target.value) }))}
+                                    className="w-full px-2.5 py-1.5 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-md disabled:opacity-50"
+                                  />
+                                </label>
+                                <label className="sm:col-span-2 flex items-center gap-1.5 pb-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(editDraft.pricePending)}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, pricePending: e.target.checked }))}
+                                    className="accent-[#06281E]"
+                                  />
+                                  <span className="text-[11px] font-medium text-stone-700">Ask rate</span>
+                                </label>
+                                <div className="sm:col-span-2 flex items-center gap-1.5 justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => saveEdit(product.id)}
+                                    className="px-3 py-1.5 rounded-md bg-[#06281E] text-white font-bold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingProductId(null)}
+                                    className="px-2 py-1.5 rounded-md border border-stone-300 text-stone-600 cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <img
+                                    src={product.image}
+                                    alt={product.name}
+                                    className="w-10 h-10 rounded-lg object-contain bg-stone-50 border border-stone-200 shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className={`text-xs sm:text-sm font-bold truncate ${product.inStock ? 'text-stone-900' : 'text-stone-400 line-through'}`}>
+                                        {product.name}
+                                      </span>
+                                      {!product.inStock && (
+                                        <span className="text-[10px] font-semibold text-rose-700 shrink-0">
+                                          · Out
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-stone-500 truncate">
+                                      {product.packageSize}
+                                      {product.regionalName ? ` · ${product.regionalName}` : ''}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                  {product.pricePending ? (
+                                    <span className="text-[11px] font-bold text-amber-800">Rate pending</span>
+                                  ) : (
+                                    <span className="font-mono text-xs sm:text-sm font-bold text-[#D91F26] tabular-nums">
+                                      ₹{product.price.toLocaleString('en-IN')}
+                                    </span>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onUpdateProduct(product.id, { inStock: !product.inStock });
+                                      flashFeedback(product.inStock ? 'Marked Out of Stock' : 'Marked In Stock');
+                                    }}
+                                    title={product.inStock ? 'Mark out of stock' : 'Mark in stock'}
+                                    className="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-stone-600 cursor-pointer"
+                                  >
+                                    {product.inStock ? <Eye className="w-3.5 h-3.5 text-emerald-700" /> : <EyeOff className="w-3.5 h-3.5 text-rose-600" />}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => startEdit(product)}
+                                    title="Edit name or price"
+                                    className="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-stone-700 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  {isCustom && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onDeleteCustomProduct(product.id);
+                                        flashFeedback('Custom item removed');
+                                      }}
+                                      title="Delete custom item"
+                                      className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {filteredCatalog.length === 0 && (
+                        <div className="p-8 text-center text-xs text-stone-500">No items found.</div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Reset Defaults */}
+                  <div className="flex items-center justify-between pt-2 text-[11px] text-stone-500">
+                    <span className="tabular-nums">Showing {Math.min(filteredCatalog.length, 120)} of {filteredCatalog.length} items</span>
+                    {confirmReset ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-rose-700 font-semibold">Reset all price edits?</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onResetCatalog();
+                            setRateDrafts({});
+                            setConfirmReset(false);
+                            flashFeedback('Catalog reset to defaults');
+                          }}
+                          className="px-2.5 py-1 rounded bg-rose-600 text-white font-bold cursor-pointer"
+                        >
+                          Yes, Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(false)}
+                          className="px-2.5 py-1 rounded border border-stone-300 text-stone-700 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(true)}
+                        className="inline-flex items-center gap-1 hover:text-stone-900 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset Catalog Defaults</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* SETTINGS TAB */}
+              {activeTab === 'settings' && (
+                <div className="max-w-2xl space-y-5">
+                  {/* Shop Notice & Delivery Toggles */}
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div>
+                      <h3 className="font-serif text-base font-bold text-stone-900">
+                        Store Notice &amp; Delivery Controls
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Show a quick note to shoppers or pause same-day delivery when the counter is busy.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-semibold text-stone-700 block">
+                        Today&apos;s Shop Notice (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={140}
+                        value={noticeDraft}
+                        onChange={(e) => setNoticeDraft(e.target.value)}
+                        placeholder="e.g. Closed 1:00–2:30 PM for Jumma · Orders resume after"
+                        className="w-full px-3 py-2 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveNotice}
+                          className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                        >
+                          Save Notice
+                        </button>
+                        {storeSettings.noticeBanner && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNoticeDraft('');
+                              onUpdateStoreSettings({ noticeBanner: '', updatedAt: new Date().toISOString() });
+                              flashFeedback('Shop notice cleared');
+                            }}
+                            className="px-3 py-2 rounded-lg border border-stone-300 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-stone-100 space-y-3">
+                      <label className="flex items-start justify-between gap-4 cursor-pointer">
+                        <div>
+                          <span className="text-xs sm:text-sm font-semibold text-stone-900 block">
+                            Pause Same-Day Delivery Slots
+                          </span>
+                          <span className="text-[11px] text-stone-500 block">
+                            Hides &quot;Today&quot; delivery slots at checkout and sets earliest slot to Tomorrow Morning.
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={storeSettings.sameDayPaused}
+                          onChange={(e) => {
+                            onUpdateStoreSettings({
+                              sameDayPaused: e.target.checked,
+                              updatedAt: new Date().toISOString()
+                            });
+                            flashFeedback(e.target.checked ? 'Same-day delivery paused' : 'Same-day delivery active');
+                          }}
+                          className="mt-1 w-4 h-4 accent-[#06281E] shrink-0"
+                        />
+                      </label>
+
+                      <label className="flex items-start justify-between gap-4 cursor-pointer pt-2 border-t border-stone-100">
+                        <div>
+                          <span className="text-xs sm:text-sm font-semibold text-stone-900 block">
+                            Pause Online Ordering Temporarily
+                          </span>
+                          <span className="text-[11px] text-stone-500 block">
+                            Shoppers can still browse items and rates, but checkout asks them to call or visit the store.
+                          </span>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={storeSettings.onlineOrderingPaused}
+                          onChange={(e) => {
+                            onUpdateStoreSettings({
+                              onlineOrderingPaused: e.target.checked,
+                              updatedAt: new Date().toISOString()
+                            });
+                            flashFeedback(e.target.checked ? 'Online ordering paused' : 'Online ordering resumed');
+                          }}
+                          className="mt-1 w-4 h-4 accent-rose-600 shrink-0"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Change Owner PIN */}
+                  <form onSubmit={handleChangePin} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div>
+                      <h3 className="font-serif text-base font-bold text-stone-900">
+                        Change Owner PIN
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Replace the default PIN with your own 4–8 digit passcode.
+                      </p>
+                    </div>
+
+                    {pinChangeMsg && (
+                      <div
+                        className={`text-xs px-3 py-2 rounded-lg border font-medium ${
+                          pinChangeMsg.type === 'ok'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}
+                      >
+                        {pinChangeMsg.text}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">Current PIN</span>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={currentPinDraft}
+                          onChange={(e) => {
+                            setCurrentPinDraft(e.target.value.replace(/\D/g, ''));
+                            setPinChangeMsg(null);
+                          }}
+                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">New PIN</span>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={newPinDraft}
+                          onChange={(e) => {
+                            setNewPinDraft(e.target.value.replace(/\D/g, ''));
+                            setPinChangeMsg(null);
+                          }}
+                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">Confirm New PIN</span>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={confirmPinDraft}
+                          onChange={(e) => {
+                            setConfirmPinDraft(e.target.value.replace(/\D/g, ''));
+                            setPinChangeMsg(null);
+                          }}
+                          className="w-full px-3 py-2 font-mono bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                    >
+                      Update PIN
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

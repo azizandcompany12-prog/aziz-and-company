@@ -1,0 +1,380 @@
+import React, { useState } from 'react';
+import {
+  ShoppingCart,
+  Menu,
+  X,
+  Search,
+  MapPin,
+  ChevronDown,
+  PackageCheck,
+  Sparkles,
+  ShoppingBag,
+  UtensilsCrossed,
+  User,
+  Camera
+} from 'lucide-react';
+import { CartItem, ProductCategory } from '../types';
+
+interface HeaderProps {
+  cart: CartItem[];
+  onOpenCart: () => void;
+  onNavigate: (sectionId: string) => void;
+  onSelectCategory: (cat: ProductCategory) => void;
+  ordersCount: number;
+  onOpenOrders: () => void;
+  onOpenAccount: () => void;
+  searchQuery: string;
+  onSearchChange: (val: string) => void;
+  deliveryLocation: string;
+  onOpenLocation: () => void;
+  onOpenScanner: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  cart,
+  onOpenCart,
+  onNavigate,
+  onSelectCategory,
+  ordersCount,
+  onOpenOrders,
+  onOpenAccount,
+  searchQuery,
+  onSearchChange,
+  deliveryLocation,
+  onOpenLocation,
+  onOpenScanner
+}) => {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+
+  const handleNavClick = (id: string) => {
+    onNavigate(id);
+    setDrawerOpen(false);
+  };
+
+  const handleCategoryJump = (cat: ProductCategory) => {
+    onSelectCategory(cat);
+    onNavigate('daily-groceries');
+    setDrawerOpen(false);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      onNavigate('daily-groceries');
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-40 bg-[#05231A] text-white shadow-md">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        {/* Top Row: Hamburger | Gold Monogram Brand | Desktop Nav | Cart */}
+        <div className="h-14 lg:h-16 flex items-center justify-between gap-4">
+          {/* Left: Hamburger (mobile) / Brand (desktop) */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="lg:hidden -ml-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-emerald-50 hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Open menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavClick('hero')}
+              className="hidden lg:flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
+              aria-label="AZ & Co. Home"
+            >
+              <BrandMonogram />
+              <span className="font-serif text-2xl font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors">
+                AZ &amp; CO.
+              </span>
+            </button>
+          </div>
+
+          {/* Center: Mobile Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => handleNavClick('hero')}
+            className="lg:hidden flex items-center gap-2 focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
+            aria-label="AZ & Co. Home"
+          >
+            <BrandMonogram compact />
+            <span className="font-serif text-xl font-bold tracking-[0.06em] text-white">
+              AZ &amp; CO.
+            </span>
+          </button>
+
+          {/* Center: Desktop Nav Links */}
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-emerald-50/90">
+            <button
+              type="button"
+              onClick={() => handleNavClick('daily-groceries')}
+              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Retail
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('bulk-estimator')}
+              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Order Planner
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('wedding-quote')}
+              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Event Quote
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('store-contact')}
+              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Contact
+            </button>
+          </nav>
+
+          {/* Right: Orders (desktop) + Account (desktop) + Cart */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenOrders}
+              className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <PackageCheck className="w-4 h-4 text-[#EBC986]" />
+              <span>Orders{ordersCount > 0 ? ` (${ordersCount})` : ''}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+              aria-label="Account and saved items"
+            >
+              <User className="w-4 h-4 text-emerald-100/90" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label={`Open shopping cart with ${totalItems} items`}
+            >
+              <ShoppingCart className="w-6 h-6" />
+              {totalItems > 0 && (
+                <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EBC986] text-[#05231A] text-[10px] font-bold font-mono flex items-center justify-center shadow-xs">
+                  {totalItems}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Search Bar + Location Selector Row */}
+        <div className="pb-2.5 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1">
+            <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search for products, dry fruits, or categories..."
+              className="w-full h-10 pl-10 pr-24 rounded-full bg-white text-stone-900 placeholder:text-stone-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner"
+            />
+            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="text-[11px] font-semibold text-stone-500 hover:text-stone-900 px-1.5 py-1 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenScanner}
+                title="Scan handwritten grocery list photo"
+                aria-label="Scan handwritten grocery list photo"
+                className="h-7 px-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#EBC986] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Scan List</span>
+              </button>
+            </div>
+          </form>
+
+          <button
+            type="button"
+            onClick={onOpenLocation}
+            className="flex items-center justify-center lg:justify-end gap-1.5 text-xs text-emerald-50/90 hover:text-[#EBC986] transition-colors cursor-pointer shrink-0 whitespace-nowrap py-0.5"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
+            <span>Deliver to <strong className="font-semibold text-white">{deliveryLocation}</strong></span>
+            <ChevronDown className="w-3.5 h-3.5 text-emerald-200" />
+          </button>
+        </div>
+      </div>
+
+      {/* Left Slide-Over Navigation Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-stone-950/65 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative w-80 max-w-[85vw] bg-white text-stone-900 h-full shadow-2xl flex flex-col justify-between overflow-y-auto">
+            <div>
+              <div className="px-5 py-4 bg-[#05231A] text-white flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BrandMonogram compact />
+                  <span className="font-serif text-xl font-bold tracking-wide">AZ &amp; CO.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="p-2 rounded-lg text-emerald-100 hover:bg-white/10 cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-5">
+                {/* Shop Modes */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 px-2">
+                    Shop By Mode
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('daily-groceries')}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-sm font-semibold text-[#06281E] cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4 text-[#06281E]" />
+                    <span>Retail Shopping</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('wedding-quote')}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-rose-50 text-sm font-semibold text-[#6B0F1A] cursor-pointer"
+                  >
+                    <UtensilsCrossed className="w-4 h-4 text-[#6B0F1A]" />
+                    <span>Functions &amp; Events</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onOpenScanner();
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#EBF3EE] text-sm font-semibold text-[#06281E] cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 text-[#06281E]" />
+                    <span>Scan Written List</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('bulk-estimator')}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-sm font-semibold text-stone-900 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#C6923A]" />
+                    <span>Event Order Planner</span>
+                  </button>
+                </div>
+
+                {/* Categories */}
+                <div className="space-y-1 pt-3 border-t border-stone-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 px-2">
+                    Categories
+                  </p>
+                  {[
+                    { label: 'All Daily Essentials', value: 'all' as ProductCategory },
+                    { label: 'Dry Fruits & Nuts', value: 'dry-fruits' as ProductCategory },
+                    { label: 'Flour & Grains', value: 'flour-grains' as ProductCategory },
+                    { label: 'Oils & Desi Ghee', value: 'oils-ghee' as ProductCategory },
+                    { label: 'Spices & Saffron', value: 'spices-masalas' as ProductCategory },
+                    { label: 'Pulses & Staples', value: 'pulses-staples' as ProductCategory }
+                  ].map((cat) => (
+                    <button
+                      key={cat.value}
+                      type="button"
+                      onClick={() => handleCategoryJump(cat.value)}
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Account & Orders */}
+                <div className="space-y-1.5 pt-3 border-t border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onOpenOrders();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-900 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <PackageCheck className="w-4 h-4 text-[#06281E]" />
+                      <span>My Orders &amp; Quotes</span>
+                    </span>
+                    <span className="font-mono text-[#06281E]">{ordersCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onOpenAccount();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  >
+                    <User className="w-4 h-4 text-stone-500" />
+                    <span>Account &amp; Saved Items</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-stone-100 bg-stone-50 text-[11px] text-stone-500 space-y-1">
+              <div>AZ &amp; Co. Provisions · Est. 1984 · 7 AM – 10 PM Daily</div>
+              <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-stone-700">
+                <a href="tel:+917416188179" className="hover:text-[#06281E]">+91 74161 88179</a>
+                <span>·</span>
+                <a href="tel:+919704379729" className="hover:text-[#06281E]">+91 97043 79729</a>
+              </div>
+              <div>
+                <a href="mailto:azizandcompany12@gmail.com" className="hover:text-[#06281E] break-all">
+                  azizandcompany12@gmail.com
+                </a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+    </header>
+  );
+};
+
+const BrandMonogram: React.FC<{ compact?: boolean }> = ({ compact }) => (
+  <span
+    className={`relative inline-flex items-center justify-center rounded-full overflow-hidden ring-1 ring-[#EBC986]/40 shadow-xs shrink-0 ${
+      compact ? 'w-8 h-8' : 'w-10 h-10'
+    }`}
+  >
+    <img
+      src="/images/az_logo_green_gold.png"
+      alt="AZ & Co. Logo"
+      className="w-full h-full object-contain"
+    />
+  </span>
+);

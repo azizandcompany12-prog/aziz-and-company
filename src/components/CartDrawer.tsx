@@ -1,0 +1,749 @@
+import React, { useState, useEffect } from 'react';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle } from 'lucide-react';
+import { CartItem, Order, StoreSettings } from '../types';
+import { DEFAULT_STORE_SETTINGS, SHOP_INFO, parseLocationLabel, isPincodeWithinFiveKm } from '../lib/deliveryZone';
+
+interface CartDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  cart: CartItem[];
+  deliveryLocation?: string;
+  storeSettings?: StoreSettings;
+  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onRemoveItem: (productId: string) => void;
+  onClearCart: () => void;
+  onPlaceOrder: (order: Order) => void;
+  onViewOrders: () => void;
+}
+
+const SAME_DAY_SLOTS = [
+  'Today (Morning 8:00 AM – 12:00 PM)',
+  'Today (Afternoon 12:00 PM – 4:00 PM)',
+  'Today (Evening 4:00 PM – 8:00 PM)',
+];
+
+const NEXT_DAY_SLOTS = [
+  'Tomorrow Morning (8:00 AM – 12:00 PM)',
+  'Tomorrow Afternoon (12:00 PM – 4:00 PM)',
+  'Scheduled for Event Date (Will specify in notes)',
+];
+
+export const CartDrawer: React.FC<CartDrawerProps> = ({
+  isOpen,
+  onClose,
+  cart,
+  deliveryLocation = 'Alinagar, Jahanuma Rd – 500053',
+  storeSettings = DEFAULT_STORE_SETTINGS,
+  onUpdateQuantity,
+  onRemoveItem,
+  onClearCart,
+  onPlaceOrder,
+  onViewOrders
+}) => {
+  const savedCustomer = (() => {
+    try {
+      const raw = localStorage.getItem('az_last_customer');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'success'>('cart');
+  const [deliveryMode, setDeliveryMode] = useState<'delivery' | 'pickup'>('delivery');
+  const [customerName, setCustomerName] = useState<string>(savedCustomer?.name || '');
+  const [customerPhone, setCustomerPhone] = useState<string>(savedCustomer?.phone || '');
+  const [customerAddress, setCustomerAddress] = useState<string>(savedCustomer?.address || '');
+  const [deliverySlot, setDeliverySlot] = useState('Today (Morning 8:00 AM – 12:00 PM)');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi' | 'credit'>('cod');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [withinFiveKm, setWithinFiveKm] = useState<boolean>(Boolean(savedCustomer?.withinFiveKm));
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
+
+  const { areaLabel, pincode } = parseLocationLabel(deliveryLocation);
+  const pincodeChecked = Boolean(pincode);
+  const pincodeInZone = pincode ? isPincodeWithinFiveKm(pincode) : true;
+  const availableSlots = storeSettings.sameDayPaused
+    ? NEXT_DAY_SLOTS
+    : [...SAME_DAY_SLOTS, ...NEXT_DAY_SLOTS];
+
+  useEffect(() => {
+    if (storeSettings.sameDayPaused && SAME_DAY_SLOTS.includes(deliverySlot)) {
+      setDeliverySlot(NEXT_DAY_SLOTS[0]);
+    }
+  }, [storeSettings.sameDayPaused, deliverySlot]);
+
+  useEffect(() => {
+    if (isOpen && !customerAddress.trim() && areaLabel) {
+      setCustomerAddress(`${areaLabel}${pincode ? ` – ${pincode}` : ''}`);
+    }
+  }, [isOpen, areaLabel, pincode]);
+
+  if (!isOpen) return null;
+
+  const MIN_ONLINE_ORDER = SHOP_INFO.minOnlineOrder;
+  const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const containsBulk = cart.some(item => item.product.isBulk);
+  const meetsMinimum = subtotal >= MIN_ONLINE_ORDER;
+  const remainingForMin = Math.max(0, MIN_ONLINE_ORDER - subtotal);
+  const minProgressPct = Math.min(100, Math.round((subtotal / MIN_ONLINE_ORDER) * 100));
+
+  // Delivery is strictly within 5 km of the shop and always FREE (no delivery outside 5 km even paid)
+  const deliveryFee = 0;
+  const grandTotal = subtotal + deliveryFee;
+
+  const handleProceedToCheckout = () => {
+    if (storeSettings.onlineOrderingPaused) {
+      setValidationError(`Online ordering is temporarily paused. Please call ${SHOP_INFO.phones[0]} or visit our store at ${SHOP_INFO.address}.`);
+      return;
+    }
+    if (!meetsMinimum) {
+      setValidationError(`No online order or delivery below ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}. Please visit our store at ${SHOP_INFO.address}, or add ₹${remainingForMin.toLocaleString('en-IN')} more.`);
+      return;
+    }
+    if (pincodeChecked && !pincodeInZone) {
+      setDeliveryMode('pickup');
+    }
+    setValidationError(null);
+    setCheckoutStep('checkout');
+  };
+
+  const handleConfirmOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!meetsMinimum) {
+      setValidationError(`Orders below ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')} cannot be placed online. Please visit our store directly.`);
+      return;
+    }
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setValidationError('Please enter your name and contact phone number.');
+      return;
+    }
+    if (deliveryMode === 'delivery' && !customerAddress.trim()) {
+      setValidationError('Please enter your delivery street / venue address.');
+      return;
+    }
+    if (deliveryMode === 'delivery' && !withinFiveKm) {
+      setValidationError('There is no delivery outside 5 km (even paid). Please confirm your address is within 5 km of Alinagar, Jahanuma Road, or choose Store Pickup.');
+      return;
+    }
+
+    const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    const newOrder: Order = {
+      id: orderId,
+      createdAt: new Date().toISOString(),
+      items: [...cart],
+      subtotal,
+      deliveryFee,
+      grandTotal,
+      deliveryMode,
+      customerName,
+      customerPhone,
+      customerAddress: deliveryMode === 'delivery' ? customerAddress : undefined,
+      areaLabel,
+      pincode: pincode || undefined,
+      deliverySlot,
+      paymentMethod,
+      orderNotes: orderNotes || undefined,
+      status: 'Confirmed',
+      estimatedDelivery: deliveryMode === 'pickup'
+        ? `Ready in 30 mins at ${SHOP_INFO.address}`
+        : `${deliverySlot} · Free within 5 km`
+    };
+
+    try {
+      localStorage.setItem(
+        'az_last_customer',
+        JSON.stringify({ name: customerName, phone: customerPhone, address: customerAddress, withinFiveKm })
+      );
+    } catch {
+      // ignore storage errors
+    }
+
+    onPlaceOrder(newOrder);
+    setLastPlacedOrder(newOrder);
+    setCheckoutStep('success');
+    onClearCart();
+  };
+
+  const handleCloseAndReset = () => {
+    setCheckoutStep('cart');
+    setValidationError(null);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      {/* Backdrop */}
+      <div 
+        onClick={handleCloseAndReset}
+        className="absolute inset-0 bg-stone-950/60 backdrop-blur-xs transition-opacity" 
+      />
+
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+        <div className="w-screen max-w-md bg-white border-l border-stone-200 shadow-2xl flex flex-col justify-between">
+          
+          {/* Header */}
+          <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between bg-[#FAF9F5]">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-emerald-900" />
+              <h2 className="font-serif text-lg font-bold text-stone-900">
+                {checkoutStep === 'checkout' ? 'In-App Checkout' : checkoutStep === 'success' ? 'Order Confirmed' : 'Grocery Basket'}
+              </h2>
+              {checkoutStep === 'cart' && (
+                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                  {totalItems} items
+                </span>
+              )}
+            </div>
+
+            <button
+              onClick={handleCloseAndReset}
+              className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200 transition-colors cursor-pointer"
+              aria-label="Close cart"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Body Content based on Step */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            
+            {/* STEP 3: SUCCESS CONFIRMATION */}
+            {checkoutStep === 'success' && lastPlacedOrder ? (
+              <div className="py-6 text-center space-y-5 animate-in fade-in">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-800 mx-auto flex items-center justify-center">
+                  <CheckCircle2 className="w-10 h-10" />
+                </div>
+
+                <div>
+                  <h3 className="font-serif text-2xl font-bold text-stone-900">
+                    Order Placed in App!
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-1">
+                    Your order has been recorded directly in our Mandi Godown dispatch system.
+                  </p>
+                </div>
+
+                {/* Digital Receipt Card */}
+                <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-left text-xs space-y-2.5 font-sans">
+                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                    <span className="text-stone-500">Order ID:</span>
+                    <span className="font-mono font-bold text-emerald-950">{lastPlacedOrder.id}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                    <span className="text-stone-500">Recipient:</span>
+                    <span className="font-semibold text-stone-900">{lastPlacedOrder.customerName}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                    <span className="text-stone-500">Phone:</span>
+                    <span className="font-mono text-stone-900">{lastPlacedOrder.customerPhone}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                    <span className="text-stone-500">Delivery Window:</span>
+                    <span className="font-medium text-stone-800">{lastPlacedOrder.estimatedDelivery}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                    <span className="text-stone-500">Payment Due:</span>
+                    <span className="font-bold font-mono text-stone-900">
+                      ₹{lastPlacedOrder.grandTotal.toLocaleString('en-IN')} ({lastPlacedOrder.paymentMethod.toUpperCase()})
+                    </span>
+                  </div>
+                  <div className="pt-1">
+                    <span className="text-stone-500 block mb-1">Items ({lastPlacedOrder.items.length}):</span>
+                    <ul className="text-[11px] text-stone-700 space-y-1 font-mono">
+                      {lastPlacedOrder.items.slice(0, 4).map((it, i) => (
+                        <li key={i} className="truncate">
+                          • {it.quantity}x {it.product.name} ({it.product.packageSize})
+                        </li>
+                      ))}
+                      {lastPlacedOrder.items.length > 4 && (
+                        <li className="text-stone-500 italic">
+                          + {lastPlacedOrder.items.length - 4} more items...
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCloseAndReset();
+                      onViewOrders();
+                    }}
+                    className="w-full py-3 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <span>View &amp; Track in My Orders Ledger</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCloseAndReset}
+                    className="w-full py-2.5 text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer"
+                  >
+                    Continue Shopping
+                  </button>
+                </div>
+              </div>
+            ) : checkoutStep === 'checkout' ? (
+              /* STEP 2: IN-APP CHECKOUT FORM */
+              <form id="in-app-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
+                {validationError && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
+                    {validationError}
+                  </div>
+                )}
+
+                {/* Delivery Mode Toggle */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-stone-800 block">
+                    Fulfillment Method
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 bg-stone-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMode('delivery')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        deliveryMode === 'delivery'
+                          ? 'bg-white text-emerald-950 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>Free Delivery (≤5 km)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMode('pickup')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        deliveryMode === 'pickup'
+                          ? 'bg-white text-emerald-950 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Store Pickup (Free)</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Optional Owner Notice Banner */}
+                {storeSettings.noticeBanner.trim() && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium leading-snug">
+                    {storeSettings.noticeBanner}
+                  </div>
+                )}
+
+                {/* Out-of-zone Pincode Warning */}
+                {pincodeChecked && !pincodeInZone && (
+                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 leading-snug flex items-start gap-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                    <span>
+                      Selected pincode <strong>{pincode}</strong> appears outside our 5 km delivery zone. We recommend <strong>Store Pickup</strong> (no delivery beyond 5 km, even paid).
+                    </span>
+                  </div>
+                )}
+
+                {/* 5 km Radius / Store Address Notice */}
+                <div className="p-2.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-950 leading-relaxed flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-800 shrink-0 mt-0.5" />
+                  <div>
+                    {deliveryMode === 'delivery' ? (
+                      <>
+                        <strong>Strictly no delivery beyond 5 km (even paid).</strong> Free delivery only within 5 km of {SHOP_INFO.address}. Outside 5 km? Choose Store Pickup.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Pickup counter:</strong> {SHOP_INFO.address} ({SHOP_INFO.hours}). Min online order ₹2,500.
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Recipient Details */}
+                <div className="space-y-2.5 pt-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                      <User className="w-3 h-3 text-stone-500" />
+                      <span>Full Name *</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Mohd. Abdul Rahman"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                      <Phone className="w-3 h-3 text-stone-500" />
+                      <span>Mobile Number *</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="e.g. +91 74161 88179"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                    />
+                  </div>
+
+                  {deliveryMode === 'delivery' && (
+                    <div className="space-y-2">
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-stone-500" />
+                          <span>Delivery Address (Home, Banquet or Kitchen) *</span>
+                        </label>
+                        <textarea
+                          required
+                          rows={2}
+                          placeholder="House / Flat No, Street, Landmark, Area Pincode"
+                          value={customerAddress}
+                          onChange={(e) => setCustomerAddress(e.target.value)}
+                          className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none leading-relaxed"
+                        />
+                      </div>
+
+                      <label className="flex items-start gap-2 text-[11px] text-stone-700 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={withinFiveKm}
+                          onChange={(e) => setWithinFiveKm(e.target.checked)}
+                          className="mt-0.5 accent-emerald-800"
+                        />
+                        <span>I confirm this address is within <strong>5 km</strong> of 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad. (No delivery beyond 5 km, even paid.)</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Delivery Slot */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-stone-500" />
+                      <span>Preferred Delivery Slot</span>
+                    </label>
+                    <select
+                      value={deliverySlot}
+                      onChange={(e) => setDeliverySlot(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                    >
+                      {availableSlots.map((slot) => (
+                        <option key={slot} value={slot}>{slot}</option>
+                      ))}
+                    </select>
+                    {storeSettings.sameDayPaused && (
+                      <p className="text-[11px] text-amber-800">
+                        Same-day slots are full today — earliest delivery starts tomorrow morning.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Payment Method Selector */}
+                  <div className="space-y-1.5 pt-1">
+                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                      <CreditCard className="w-3 h-3 text-emerald-800" />
+                      <span>Payment Method (On Delivery)</span>
+                    </label>
+                    <div className="space-y-1.5 text-xs">
+                      {[
+                        { id: 'cod', label: 'Cash on Delivery (COD)', desc: 'Pay cash to delivery van partner upon verifying items' },
+                        { id: 'upi', label: 'UPI QR on Delivery (GPay / PhonePe / Paytm)', desc: 'Scan driver handheld dynamic QR upon unloading' },
+                        { id: 'credit', label: 'Store Account / Bank RTGS', desc: 'Pre-approved event & caterer billing' },
+                      ].map((pay) => (
+                        <label
+                          key={pay.id}
+                          className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all ${
+                            paymentMethod === pay.id
+                              ? 'bg-emerald-50/70 border-emerald-800 text-emerald-950 ring-1 ring-emerald-800'
+                              : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={paymentMethod === pay.id}
+                            onChange={() => setPaymentMethod(pay.id as any)}
+                            className="mt-0.5 accent-emerald-800 text-emerald-800"
+                          />
+                          <div>
+                            <span className="font-semibold block">{pay.label}</span>
+                            <span className="text-[11px] text-stone-500 block leading-tight">{pay.desc}</span>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Notes / Instructions */}
+                  <div className="space-y-1 pt-1">
+                    <label className="text-xs text-stone-600 block">
+                      Special Delivery Instructions (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Ring bell, unload near kitchen entrance"
+                      value={orderNotes}
+                      onChange={(e) => setOrderNotes(e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Back button */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep('cart')}
+                    className="text-xs text-stone-500 hover:text-stone-800 underline cursor-pointer"
+                  >
+                    &larr; Back to item review
+                  </button>
+                </div>
+              </form>
+            ) : cart.length === 0 ? (
+              /* STEP 1: EMPTY BASKET */
+              <div className="text-center py-16 space-y-4">
+                <div className="w-16 h-16 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 mx-auto">
+                  <ShoppingBag className="w-8 h-8" />
+                </div>
+                <h3 className="text-base font-semibold text-stone-800">
+                  Your cart is empty
+                </h3>
+                <p className="text-xs text-stone-500 max-w-xs mx-auto">
+                  Add fresh chakki atta, pure cow ghee, daily spices, or event catering packs to begin.
+                </p>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                  <button
+                    onClick={onClose}
+                    className="px-5 py-2.5 rounded-lg bg-emerald-900 text-white text-xs font-semibold hover:bg-emerald-950 transition-colors cursor-pointer"
+                  >
+                    Browse Store
+                  </button>
+                  <a
+                    href="tel:+917416188179"
+                    className="px-4 py-2.5 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold hover:bg-stone-50 transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-emerald-800" />
+                    <span>Call Shop</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              /* STEP 1: ITEMS REVIEW LIST */
+              <div className="space-y-3">
+                {cart.map((item) => (
+                  <div
+                    key={item.product.id}
+                    className="p-3.5 rounded-xl border border-stone-200 bg-white flex items-start gap-3 justify-between shadow-2xs"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
+                        <span className="font-mono">{item.product.packageSize}</span>
+                        {item.product.isBulk && (
+                          <span className="text-amber-800 font-bold bg-amber-100 px-1 rounded text-[10px]">
+                            Event Pack
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-xs sm:text-sm font-bold text-stone-900 truncate mt-0.5">
+                        {item.product.name}
+                      </h4>
+
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-xs font-mono font-bold text-stone-900 tabular-nums">
+                          ₹{item.product.price.toLocaleString('en-IN')}
+                        </span>
+                        <span className="text-[11px] text-stone-400">
+                          each
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Stepper + Total + Remove */}
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <div className="flex items-center border border-stone-200 rounded-md bg-stone-50 h-7">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
+                          className="w-6 h-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-l transition-colors"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-7 text-center text-xs font-mono font-bold text-stone-900">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
+                          className="w-6 h-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-r transition-colors"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold font-mono text-emerald-950 tabular-nums">
+                          ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(item.product.id)}
+                          className="text-stone-400 hover:text-red-600 p-0.5 transition-colors cursor-pointer"
+                          title="Remove item"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="text-right pt-1">
+                  <button
+                    onClick={onClearCart}
+                    className="text-[11px] text-stone-400 hover:text-stone-700 underline cursor-pointer"
+                  >
+                    Clear all items
+                  </button>
+                </div>
+
+                {containsBulk && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                    <strong>Delivery Note:</strong> Large event sacks will be dispatched directly from our store godown via delivery vehicle.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Footer with Calculations & In-App CTAs */}
+          {checkoutStep !== 'success' && cart.length > 0 && (
+            <div className="p-5 border-t border-stone-200 bg-[#FAF9F5] space-y-3">
+              {/* Minimum ₹2,500 Online Order Progress Bar */}
+              <div
+                className={`p-2.5 rounded-lg border text-[11px] space-y-1.5 ${
+                  meetsMinimum
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold">
+                  <span>
+                    {meetsMinimum
+                      ? 'Online order & free delivery (≤5 km) unlocked'
+                      : `Add ₹${remainingForMin.toLocaleString('en-IN')} more for online order & delivery`}
+                  </span>
+                  <span className="font-mono text-[10px] shrink-0">
+                    ₹{subtotal.toLocaleString('en-IN')} / ₹{MIN_ONLINE_ORDER.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      meetsMinimum ? 'bg-emerald-700' : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${minProgressPct}%` }}
+                  />
+                </div>
+                <p className="text-[10px] opacity-90 leading-snug">
+                  {meetsMinimum
+                    ? 'Free delivery is strictly within 5 km only (no delivery beyond 5 km, even paid).'
+                    : 'Orders below ₹2,500 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5 text-xs text-stone-600">
+                <div className="flex justify-between">
+                  <span>Groceries Subtotal</span>
+                  <span className="font-mono font-semibold text-stone-900">
+                    ₹{subtotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
+                  <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
+                    {meetsMinimum ? 'FREE' : 'Min ₹2,500'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
+                  <span>Total Amount</span>
+                  <span className="font-mono text-emerald-950 text-base">
+                    ₹{grandTotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              {storeSettings.onlineOrderingPaused && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-medium leading-snug">
+                  Online ordering is temporarily paused. Please visit {SHOP_INFO.address} or call {SHOP_INFO.phones[0]}.
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1">
+                {checkoutStep === 'cart' ? (
+                  <button
+                    type="button"
+                    disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
+                    onClick={handleProceedToCheckout}
+                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm ${
+                      meetsMinimum && !storeSettings.onlineOrderingPaused
+                        ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
+                        : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {storeSettings.onlineOrderingPaused ? (
+                      <span>Online Orders Paused · Call Shop</span>
+                    ) : meetsMinimum ? (
+                      <>
+                        <span>Proceed to In-App Checkout</span>
+                        <ArrowRight className="w-4 h-4 text-amber-300" />
+                      </>
+                    ) : (
+                      <span>Visit Store Below ₹2,500 · Add ₹{remainingForMin.toLocaleString('en-IN')} More</span>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    form="in-app-checkout-form"
+                    disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
+                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm ${
+                      meetsMinimum && !storeSettings.onlineOrderingPaused
+                        ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
+                        : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                    <span>Confirm &amp; Place Order on App (₹{grandTotal.toLocaleString('en-IN')})</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="text-center space-y-1 pt-1">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-500">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Zero Third-Party Redirects · 100% In-App Processing</span>
+                </div>
+                <p className="text-[10px] text-stone-400">
+                  Images are for reference only; actual packaging or item appearance may vary.
+                </p>
+              </div>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+};
