@@ -214,3 +214,67 @@ alter table public.store_settings add column if not exists default_gst_rate nume
 alter table public.store_settings add column if not exists discount_type text not null default 'none'
   check (discount_type in ('none', 'percent', 'flat'));
 alter table public.store_settings add column if not exists discount_value numeric not null default 0;
+
+-- 7. Customer Accounts, Profiles & Cross-Device Order History (safe to re-run)
+alter table public.orders add column if not exists user_id uuid references auth.users(id) on delete set null;
+alter table public.quotes add column if not exists user_id uuid references auth.users(id) on delete set null;
+
+create index if not exists orders_user_id_idx on public.orders (user_id);
+create index if not exists quotes_user_id_idx on public.quotes (user_id);
+
+-- Customer profile & saved wishlist table (strictly private to each signed-in user)
+create table if not exists public.customer_profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  full_name text not null default '',
+  phone text not null default '',
+  address text not null default '',
+  delivery_location text not null default '',
+  wishlist jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.customer_profiles enable row level security;
+
+drop policy if exists "Users manage own profile" on public.customer_profiles;
+create policy "Users manage own profile"
+  on public.customer_profiles for all
+  to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid());
+
+-- Update orders policies: guests submit with user_id = null; signed-in customers submit & read only their own rows
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= 2500
+    and grand_total >= 0
+    and delivery_fee = 0
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "Customers read own orders" on public.orders;
+create policy "Customers read own orders"
+  on public.orders for select
+  to authenticated
+  using (user_id = auth.uid());
+
+-- Update quotes policies: guests submit with user_id = null; signed-in customers submit & read only their own rows
+drop policy if exists "Public can submit quotes" on public.quotes;
+create policy "Public can submit quotes"
+  on public.quotes for insert
+  to anon, authenticated
+  with check (
+    status = 'Received'
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "Customers read own quotes" on public.quotes;
+create policy "Customers read own quotes"
+  on public.quotes for select
+  to authenticated
+  using (user_id = auth.uid());
+

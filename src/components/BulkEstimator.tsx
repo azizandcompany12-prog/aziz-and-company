@@ -24,7 +24,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
 
   // Generate plain text formatted list for copying or quote submission
   const generateFormattedText = () => {
-    let text = `=== AZ & CO. WEDDING & BULK ESTIMATE ===\n`;
+    let text = `=== Aziz&co. WEDDING & BULK ESTIMATE ===\n`;
     text += `Occasion: ${estimation.eventType}\n`;
     text += `Guest Count: ${estimation.guestCount} Guests\n`;
     text += `Includes Sweets/Desserts: ${estimation.includeDessert ? 'YES' : 'NO'}\n`;

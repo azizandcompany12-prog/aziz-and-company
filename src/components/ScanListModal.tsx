@@ -13,9 +13,12 @@ import {
   RotateCcw,
   Eye,
   EyeOff,
-  Send
+  Send,
+  Copy,
+  Printer
 } from 'lucide-react';
 import { Product, ScannedListItem } from '../types';
+import { SHOP_INFO } from '../lib/deliveryZone';
 import { findBestProductMatch, formatScannedListText } from '../utils/matchProduct';
 import { scanListInBrowser } from '../utils/ocrList';
 
@@ -83,11 +86,12 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [items, setItems] = useState<ScannedListItem[]>([]);
   const [summary, setSummary] = useState<string>('');
-  const [rawText, setRawText] = useState<string>('');
-  const [showRawText, setShowRawText] = useState(false);
+  const [typedBillText, setTypedBillText] = useState<string>('');
+  const [reviewMode, setReviewMode] = useState<'bill' | 'match'>('bill');
+  const [copiedBill, setCopiedBill] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPhotoOnMobile, setShowPhotoOnMobile] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState<string>('Starting free text reader...');
+  const [ocrStatus, setOcrStatus] = useState<string>('Starting text reader...');
   const [ocrProgress, setOcrProgress] = useState<number>(0);
 
   const matchedMap = useMemo(() => {
@@ -100,7 +104,6 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
   const checkedCount = items.filter((i) => i.checked && i.name.trim()).length;
   const matchedChecked = items.filter((i) => i.checked && i.name.trim() && matchedMap[i.id]);
-  const uncertainCount = items.filter((i) => i.uncertain).length;
 
   if (!isOpen) return null;
 
@@ -110,11 +113,12 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     setThumbnailUrl(null);
     setItems([]);
     setSummary('');
-    setRawText('');
-    setShowRawText(false);
+    setTypedBillText('');
+    setReviewMode('bill');
+    setCopiedBill(false);
     setErrorMsg(null);
     setShowPhotoOnMobile(false);
-    setOcrStatus('Starting free text reader...');
+    setOcrStatus('Starting text reader...');
     setOcrProgress(0);
   };
 
@@ -126,7 +130,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     setStep('scanning');
     setErrorMsg(null);
     setOcrProgress(4);
-    setOcrStatus('Starting free text reader...');
+    setOcrStatus('Starting text reader...');
 
     try {
       const result = await scanListInBrowser(dataUrl, (info) => {
@@ -136,7 +140,9 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
       setItems(result.items);
       setSummary(result.summary);
-      setRawText(result.rawText);
+      setTypedBillText(result.rawText);
+      setReviewMode('bill');
+      setCopiedBill(false);
       setStep('review');
     } catch {
       setErrorMsg(
@@ -258,6 +264,45 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     onClose();
   };
 
+  const handleSendTypedBillToQuote = () => {
+    const cleanText = typedBillText.trim();
+    if (!cleanText && !thumbnailUrl) return;
+    const payload = cleanText
+      ? cleanText
+      : '• Order list attached as photo slip (please read the attached image and share rates)';
+    onSendToQuote(payload, thumbnailUrl || undefined);
+    resetAll();
+    onClose();
+  };
+
+  const handleCopyTypedBill = async () => {
+    const text = typedBillText.trim();
+    if (!text) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.focus();
+        helper.select();
+        document.execCommand('copy');
+        document.body.removeChild(helper);
+      }
+      setCopiedBill(true);
+      window.setTimeout(() => setCopiedBill(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors silently
+    }
+  };
+
+  const handlePrintTypedBill = () => {
+    window.print();
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-stone-950/70 backdrop-blur-xs p-0 sm:p-4">
       <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
@@ -273,10 +318,10 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
-                Scan Written Grocery List
+                Scan Bill to Digital Text
               </h2>
               <p className="text-[11px] text-emerald-100/80 truncate">
-                Free on-device reading — no extra cost, review before ordering
+                Converts your bill photo into editable typed text — review or edit anything
               </p>
             </div>
           </div>
@@ -353,10 +398,10 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
               <div className="text-center space-y-2">
                 <h3 className="font-serif text-2xl font-bold text-stone-900">
-                  Skip the Typing — 100% Free
+                  Turn Paper Bills into Typed Text
                 </h3>
                 <p className="text-sm text-stone-600 leading-relaxed">
-                  Take a photo of your grocery slip or bill. Text reading runs right on your phone for free — or send the photo straight to our team with zero waiting.
+                  Take or upload a photo of your bill or written list. We extract the exact text into a clean digital copy you can edit, copy, print, or send straight to quote.
                 </p>
               </div>
 
@@ -371,7 +416,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     <Camera className="w-6 h-6 text-[#EBC986]" />
                   </div>
                   <div className="text-center">
-                    <div className="text-sm font-bold">Take Photo &amp; Read</div>
+                    <div className="text-sm font-bold">Take Photo &amp; Convert</div>
                     <div className="text-[11px] text-emerald-100/75 mt-0.5">
                       Free on-device scanner
                     </div>
@@ -387,9 +432,9 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     <ImagePlus className="w-6 h-6 text-[#8B5A2B]" />
                   </div>
                   <div className="text-center">
-                    <div className="text-sm font-bold">Upload &amp; Read</div>
+                    <div className="text-sm font-bold">Upload &amp; Convert</div>
                     <div className="text-[11px] text-stone-600 mt-0.5">
-                      Saved bill or list screenshot
+                      Saved bill or list photo
                     </div>
                   </div>
                 </button>
@@ -402,7 +447,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     Messy handwriting or Hindi / Urdu / Telugu slip?
                   </p>
                   <p className="text-[11px] text-stone-600">
-                    Skip text scanning and send your photo directly — AZ &amp; Co. staff will read it and prepare your quote.
+                    Skip text scanning and send your photo directly — Aziz&amp;co. staff will read it and prepare your quote.
                   </p>
                 </div>
                 <button
@@ -444,7 +489,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
               <div className="space-y-2.5">
                 <h3 className="font-serif text-xl font-bold text-stone-900">
-                  Reading Your List on This Device
+                  Converting Your Bill to Digital Text
                 </h3>
                 <p className="text-xs text-stone-600">{ocrStatus}</p>
 
@@ -472,11 +517,11 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
           {/* STEP 3: REVIEW & EDIT */}
           {step === 'review' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left: Original Slip Photo */}
-              <div className="lg:col-span-4 space-y-3">
+              {/* Left: Original Bill Photo */}
+              <div className="lg:col-span-4 space-y-3 no-print">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                    Original Slip
+                    Original Bill Photo
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -506,36 +551,15 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                   >
                     <img
                       src={previewUrl}
-                      alt="Original grocery list"
-                      className="w-full max-h-96 object-contain bg-stone-900/5"
+                      alt="Original bill photo"
+                      className="w-full max-h-[28rem] object-contain bg-stone-900/5"
                     />
                   </div>
                 )}
 
-                <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/10 text-xs text-stone-700 space-y-1.5">
-                  <p className="font-semibold text-[#06281E]">{summary}</p>
-                  {uncertainCount > 0 && (
-                    <p className="text-amber-800 flex items-center gap-1 font-medium">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{uncertainCount} item{uncertainCount > 1 ? 's' : ''} marked to double-check</span>
-                    </p>
-                  )}
-                  {rawText.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setShowRawText((prev) => !prev)}
-                      className="text-[11px] font-semibold text-[#06281E] underline cursor-pointer"
-                    >
-                      {showRawText ? 'Hide raw read text' : 'Show raw read text'}
-                    </button>
-                  )}
+                <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/10 text-xs text-stone-700">
+                  <p className="font-medium text-[#06281E]">{summary}</p>
                 </div>
-
-                {showRawText && rawText.trim() && (
-                  <pre className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-700 whitespace-pre-wrap max-h-40 overflow-y-auto font-mono">
-                    {rawText}
-                  </pre>
-                )}
 
                 {thumbnailUrl && (
                   <button
@@ -544,162 +568,225 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     className="w-full py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5 text-[#06281E]" />
-                    <span>Skip edits &amp; send photo only</span>
+                    <span>Send photo only to quote</span>
                   </button>
                 )}
               </div>
 
-              {/* Right: Editable List */}
-              <div className="lg:col-span-8 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                    Review &amp; Edit Items ({checkedCount} selected)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={addBlankItem}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#06281E] hover:underline cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add missing item</span>
-                  </button>
+              {/* Right: Typed Digital Bill (Default) + Optional Match to Cart */}
+              <div className="lg:col-span-8 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+                  <div className="inline-flex p-1 rounded-xl bg-stone-100 border border-stone-200">
+                    <button
+                      type="button"
+                      onClick={() => setReviewMode('bill')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        reviewMode === 'bill'
+                          ? 'bg-white text-[#06281E] shadow-2xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Digital Bill (Typed)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReviewMode('match')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        reviewMode === 'match'
+                          ? 'bg-white text-[#06281E] shadow-2xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      Match to Cart (Optional)
+                    </button>
+                  </div>
+
+                  {reviewMode === 'bill' ? (
+                    <span className="text-[11px] font-medium text-stone-500">
+                      Click inside the bill below to edit any word or number
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={addBlankItem}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#06281E] hover:underline cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add missing item</span>
+                    </button>
+                  )}
                 </div>
 
-                {items.length === 0 ? (
-                  <div className="p-8 rounded-xl border border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
-                    <p className="text-sm text-stone-600">
-                      The free reader couldn't pick out clear printed lines on this photo. You can send the photo straight to your quote and our team will read it for you, or add items manually.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {thumbnailUrl && (
-                        <button
-                          type="button"
-                          onClick={handleSendCurrentPhotoDirectly}
-                          className="px-4 py-2 rounded-lg bg-[#06281E] text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-                        >
-                          <Send className="w-3.5 h-3.5 text-[#EBC986]" />
-                          <span>Send Photo Directly to Quote</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={resetAll}
-                        className="px-4 py-2 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold cursor-pointer"
-                      >
-                        Try Another Photo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={addBlankItem}
-                        className="px-4 py-2 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold cursor-pointer"
-                      >
-                        Add Item Manually
-                      </button>
+                {reviewMode === 'bill' ? (
+                  <div
+                    id="az-scanned-bill-print"
+                    className="rounded-2xl border border-stone-300 bg-white shadow-xs overflow-hidden"
+                  >
+                    {/* Crisp Digital Bill Header */}
+                    <div className="px-5 py-4 border-b border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-serif text-xl font-bold text-[#06281E] leading-tight">
+                          {SHOP_INFO.name}
+                        </h3>
+                        <p className="text-[11px] text-stone-600 mt-0.5">{SHOP_INFO.address}</p>
+                        <p className="text-[10px] text-stone-500 font-mono mt-1">
+                          GSTIN: {SHOP_INFO.gstin} &nbsp;|&nbsp; FSSAI: {SHOP_INFO.fssai}
+                        </p>
+                      </div>
+                      <div className="text-left sm:text-right text-[11px] text-stone-600 font-mono">
+                        <div className="font-sans font-bold uppercase tracking-wider text-stone-800">
+                          Digital Typed Bill
+                        </div>
+                        <div className="mt-0.5">
+                          Date: {new Date().toLocaleDateString('en-IN')}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Editable Typed Bill Text Area */}
+                    <div className="p-4 sm:p-5 bg-white">
+                      <label htmlFor="typed-digital-bill" className="sr-only">
+                        Editable digital bill text
+                      </label>
+                      <textarea
+                        id="typed-digital-bill"
+                        value={typedBillText}
+                        onChange={(e) => setTypedBillText(e.target.value)}
+                        rows={14}
+                        placeholder="No text detected yet — type your bill items, quantities, and totals here..."
+                        spellCheck={false}
+                        className="w-full min-h-[20rem] p-4 rounded-xl border border-stone-200 focus:border-[#06281E] focus:ring-2 focus:ring-[#06281E]/20 focus:outline-none bg-[#FFFEFA] text-stone-900 font-mono text-xs sm:text-sm leading-relaxed resize-y print:hidden"
+                      />
+                      <pre className="hidden print:block whitespace-pre-wrap font-mono text-sm leading-relaxed text-stone-900">
+                        {typedBillText || '(Empty bill)'}
+                      </pre>
+                    </div>
+
+                    {/* Bill Footer Note */}
+                    <div className="px-5 py-3 border-t border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500">
+                      <span>Transcribed from uploaded bill photo — editable digital copy.</span>
+                      <span className="font-mono">
+                        {SHOP_INFO.phones[0]} · {SHOP_INFO.phones[1]}
+                      </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    {items.map((item) => {
-                      const matched = matchedMap[item.id];
-                      return (
-                        <div
-                          key={item.id}
-                          className={`p-3 rounded-xl border transition-colors ${
-                            item.uncertain
-                              ? 'bg-amber-50/70 border-amber-300'
-                              : item.checked
-                              ? 'bg-white border-stone-200'
-                              : 'bg-stone-50 border-stone-200 opacity-60'
-                          }`}
+                  /* Optional Match to Cart Mode */
+                  items.length === 0 ? (
+                    <div className="p-8 rounded-xl border border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
+                      <p className="text-sm text-stone-600">
+                        No structured product lines were detected automatically. You can stay on the Digital Bill tab to edit/send the typed text, or add items manually here.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReviewMode('bill')}
+                          className="px-4 py-2 rounded-lg bg-[#06281E] text-white text-xs font-semibold cursor-pointer"
                         >
-                          <div className="flex items-start gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => updateItem(item.id, { checked: !item.checked })}
-                              aria-label={item.checked ? 'Uncheck item' : 'Check item'}
-                              className={`mt-2 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                                item.checked
-                                  ? 'bg-[#06281E] border-[#06281E] text-[#EBC986]'
-                                  : 'bg-white border-stone-300'
-                              }`}
-                            >
-                              {item.checked && <Check className="w-3.5 h-3.5" />}
-                            </button>
+                          Back to Digital Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={addBlankItem}
+                          className="px-4 py-2 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold cursor-pointer"
+                        >
+                          Add Item Manually
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <p className="text-xs text-stone-500">
+                        {checkedCount} item{checkedCount === 1 ? '' : 's'} selected for optional store cart matching.
+                      </p>
+                      {items.map((item) => {
+                        const matched = matchedMap[item.id];
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-3 rounded-xl border transition-colors ${
+                              item.checked
+                                ? 'bg-white border-stone-200'
+                                : 'bg-stone-50 border-stone-200 opacity-60'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => updateItem(item.id, { checked: !item.checked })}
+                                aria-label={item.checked ? 'Uncheck item' : 'Check item'}
+                                className={`mt-2 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                                  item.checked
+                                    ? 'bg-[#06281E] border-[#06281E] text-[#EBC986]'
+                                    : 'bg-white border-stone-300'
+                                }`}
+                              >
+                                {item.checked && <Check className="w-3.5 h-3.5" />}
+                              </button>
 
-                            <div className="flex-1 min-w-0 space-y-2">
-                              <div className="grid grid-cols-12 gap-2">
-                                <input
-                                  type="text"
-                                  value={item.name}
-                                  placeholder="Item name"
-                                  onChange={(e) =>
-                                    updateItem(item.id, { name: e.target.value, uncertain: false })
-                                  }
-                                  className="col-span-12 sm:col-span-7 px-3 py-2 text-xs sm:text-sm font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
-                                />
-                                <input
-                                  type="number"
-                                  min="0.1"
-                                  step="any"
-                                  value={item.quantity}
-                                  onChange={(e) =>
-                                    updateItem(item.id, {
-                                      quantity: Math.max(0.1, Number(e.target.value) || 1),
-                                      uncertain: false,
-                                    })
-                                  }
-                                  className="col-span-5 sm:col-span-2 px-2.5 py-2 text-xs sm:text-sm font-mono font-bold text-center bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
-                                />
-                                <select
-                                  value={item.unit}
-                                  onChange={(e) =>
-                                    updateItem(item.id, { unit: e.target.value, uncertain: false })
-                                  }
-                                  className="col-span-7 sm:col-span-3 px-2 py-2 text-xs sm:text-sm font-medium bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
-                                >
-                                  {UNIT_OPTIONS.map((u) => (
-                                    <option key={u} value={u}>
-                                      {u}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                <div className="flex flex-wrap items-center gap-2 text-stone-500">
-                                  {item.uncertain && (
-                                    <span className="font-semibold text-amber-800">
-                                      Please verify reading
-                                    </span>
-                                  )}
-                                  {item.notes && (
-                                    <span className="text-stone-500">{item.notes}</span>
-                                  )}
-                                  {matched && (
-                                    <span className="text-[#06281E] font-medium">
-                                      Store match: {matched.shortName || matched.name} ({matched.packageSize}) ·{' '}
-                                      <span className="font-mono font-bold">
-                                        ₹{matched.price.toLocaleString('en-IN')}
-                                      </span>
-                                    </span>
-                                  )}
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <div className="grid grid-cols-12 gap-2">
+                                  <input
+                                    type="text"
+                                    value={item.name}
+                                    placeholder="Item name"
+                                    onChange={(e) =>
+                                      updateItem(item.id, { name: e.target.value, uncertain: false })
+                                    }
+                                    className="col-span-12 sm:col-span-7 px-3 py-2 text-xs sm:text-sm font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                  />
+                                  <input
+                                    type="number"
+                                    min="0.1"
+                                    step="any"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      updateItem(item.id, {
+                                        quantity: Math.max(0.1, Number(e.target.value) || 1),
+                                        uncertain: false,
+                                      })
+                                    }
+                                    className="col-span-5 sm:col-span-2 px-2.5 py-2 text-xs sm:text-sm font-mono font-bold text-center bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                  />
+                                  <select
+                                    value={item.unit}
+                                    onChange={(e) =>
+                                      updateItem(item.id, { unit: e.target.value, uncertain: false })
+                                    }
+                                    className="col-span-7 sm:col-span-3 px-2 py-2 text-xs sm:text-sm font-medium bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                  >
+                                    {UNIT_OPTIONS.map((u) => (
+                                      <option key={u} value={u}>
+                                        {u}
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
-                              </div>
-                            </div>
 
-                            <button
-                              type="button"
-                              onClick={() => removeItem(item.id)}
-                              className="mt-1.5 p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer shrink-0"
-                              aria-label="Remove item"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                                {matched && (
+                                  <div className="text-[11px] text-[#06281E] font-medium">
+                                    Store match: {matched.shortName || matched.name} ({matched.packageSize}) ·{' '}
+                                    <span className="font-mono font-bold">
+                                      ₹{matched.price.toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => removeItem(item.id)}
+                                className="mt-1.5 p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                                aria-label="Remove item"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )
                 )}
               </div>
             </div>
@@ -707,8 +794,53 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
         </div>
 
         {/* Sticky Bottom Action Bar (Review Step) */}
-        {step === 'review' && items.length > 0 && (
-          <div className="px-5 py-4 border-t border-stone-200 bg-[#FAF9F5] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+        {step === 'review' && reviewMode === 'bill' && (
+          <div className="px-5 py-4 border-t border-stone-200 bg-[#FAF9F5] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0 no-print">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyTypedBill}
+                disabled={!typedBillText.trim()}
+                className="flex-1 sm:flex-none py-2.5 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {copiedBill ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-700" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-stone-600" />
+                    <span>Copy Text</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrintTypedBill}
+                disabled={!typedBillText.trim()}
+                className="flex-1 sm:flex-none py-2.5 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-stone-600" />
+                <span>Print Bill</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSendTypedBillToQuote}
+              disabled={!typedBillText.trim() && !thumbnailUrl}
+              className="py-3 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-[#EBC986]" />
+              <span>Send Digital Bill to Quote Form</span>
+            </button>
+          </div>
+        )}
+
+        {step === 'review' && reviewMode === 'match' && items.length > 0 && (
+          <div className="px-5 py-4 border-t border-stone-200 bg-[#FAF9F5] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0 no-print">
             <button
               type="button"
               onClick={handleSendListToQuote}

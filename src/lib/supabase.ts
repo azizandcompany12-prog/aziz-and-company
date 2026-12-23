@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Order, OrderStatus, Product, StoreSettings, WeddingQuoteRecord } from '../types';
+import { CustomerProfile, Order, OrderStatus, Product, StoreSettings, WeddingQuoteRecord } from '../types';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const supabasePublishableKey =
@@ -15,7 +15,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
       },
     })
   : null;
@@ -28,6 +28,7 @@ export function isOwnerEmail(email: string | null | undefined): boolean {
 // DB row mappers (keep camelCase app models cleanly isolated from snake_case columns)
 interface OrderRow {
   id: string;
+  user_id?: string | null;
   created_at: string;
   items: Order['items'];
   subtotal: number;
@@ -53,7 +54,11 @@ interface OrderRow {
   estimated_delivery: string;
 }
 
-export function orderToRow(order: Order, includeBillingColumns = true): OrderRow {
+export function orderToRow(
+  order: Order,
+  includeBillingColumns = true,
+  includeUserId = true
+): OrderRow {
   const base: OrderRow = {
     id: order.id,
     created_at: order.createdAt,
@@ -73,6 +78,9 @@ export function orderToRow(order: Order, includeBillingColumns = true): OrderRow
     status: order.status,
     estimated_delivery: order.estimatedDelivery,
   };
+  if (includeUserId && order.userId) {
+    base.user_id = order.userId;
+  }
   if (includeBillingColumns) {
     base.gst_enabled = order.gstEnabled ?? true;
     base.gst_amount = Math.round(order.gstAmount ?? 0);
@@ -88,6 +96,7 @@ export function orderToRow(order: Order, includeBillingColumns = true): OrderRow
 export function rowToOrder(row: OrderRow): Order {
   return {
     id: row.id,
+    userId: row.user_id || undefined,
     createdAt: row.created_at,
     items: Array.isArray(row.items) ? row.items : [],
     subtotal: Number(row.subtotal) || 0,
@@ -116,6 +125,7 @@ export function rowToOrder(row: OrderRow): Order {
 
 interface QuoteRow {
   id: string;
+  user_id?: string | null;
   created_at: string;
   full_name: string;
   phone_number: string;
@@ -131,8 +141,8 @@ interface QuoteRow {
   source: 'manual' | 'scanned-photo' | null;
 }
 
-export function quoteToRow(q: WeddingQuoteRecord): QuoteRow {
-  return {
+export function quoteToRow(q: WeddingQuoteRecord, includeUserId = true): QuoteRow {
+  const row: QuoteRow = {
     id: q.id,
     created_at: q.createdAt,
     full_name: q.fullName.trim(),
@@ -148,11 +158,16 @@ export function quoteToRow(q: WeddingQuoteRecord): QuoteRow {
     attached_list_photo: q.attachedListPhoto || null,
     source: q.source || 'manual',
   };
+  if (includeUserId && q.userId) {
+    row.user_id = q.userId;
+  }
+  return row;
 }
 
 export function rowToQuote(row: QuoteRow): WeddingQuoteRecord {
   return {
     id: row.id,
+    userId: row.user_id || undefined,
     createdAt: row.created_at,
     fullName: row.full_name,
     phoneNumber: row.phone_number,
@@ -239,3 +254,93 @@ export async function fetchPublicCatalogState(): Promise<{
 
   return { overrides, customProducts, settingsPatch, ready: true };
 }
+
+interface CustomerProfileRow {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  phone: string | null;
+  address: string | null;
+  delivery_location: string | null;
+  wishlist: string[] | null;
+  updated_at?: string | null;
+}
+
+function rowToCustomerProfile(row: CustomerProfileRow): CustomerProfile {
+  return {
+    id: row.id,
+    email: row.email || '',
+    fullName: row.full_name || '',
+    phone: row.phone || '',
+    address: row.address || '',
+    deliveryLocation: row.delivery_location || '',
+    wishlist: Array.isArray(row.wishlist)
+      ? row.wishlist.filter((id): id is string => typeof id === 'string')
+      : [],
+    updatedAt: row.updated_at || undefined,
+  };
+}
+
+export async function fetchCustomerAccountData(userId: string): Promise<{
+  profile: CustomerProfile | null;
+  orders: Order[];
+  quotes: WeddingQuoteRecord[];
+  syncReady: boolean;
+}> {
+  if (!supabase || !userId) {
+    return { profile: null, orders: [], quotes: [], syncReady: false };
+  }
+
+  const [profRes, ordRes, qtRes] = await Promise.all([
+    supabase.from('customer_profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase
+      .from('orders')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(100),
+    supabase
+      .from('quotes')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(100),
+  ]);
+
+  const syncReady = !profRes.error && !ordRes.error && !qtRes.error;
+  const profile =
+    !profRes.error && profRes.data
+      ? rowToCustomerProfile(profRes.data as CustomerProfileRow)
+      : null;
+  const orders =
+    !ordRes.error && Array.isArray(ordRes.data)
+      ? ordRes.data.map((r) => rowToOrder(r as OrderRow))
+      : [];
+  const quotes =
+    !qtRes.error && Array.isArray(qtRes.data)
+      ? qtRes.data.map((r) => rowToQuote(r as QuoteRow))
+      : [];
+
+  return { profile, orders, quotes, syncReady };
+}
+
+export async function upsertCustomerProfile(
+  profile: CustomerProfile
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!supabase) return { ok: false, errorMessage: 'Cloud accounts are not configured.' };
+  const { error } = await supabase.from('customer_profiles').upsert({
+    id: profile.id,
+    email: profile.email.trim().toLowerCase() || null,
+    full_name: profile.fullName.trim(),
+    phone: profile.phone.trim(),
+    address: profile.address.trim(),
+    delivery_location: profile.deliveryLocation.trim(),
+    wishlist: Array.isArray(profile.wishlist) ? profile.wishlist : [],
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+  return { ok: true };
+}
+

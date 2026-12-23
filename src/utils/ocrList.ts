@@ -88,6 +88,8 @@ const IGNORE_HEADERS = new Set([
   'cash',
   'az & co',
   'aziz & co',
+  'aziz&co',
+  'aziz&co.',
 ]);
 
 function normalizeUnit(raw: string): string {
@@ -273,13 +275,24 @@ function parseGroceryLine(rawLine: string, confidence: number, index: number): S
   };
 }
 
+function cleanRawBillText(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, '').replace(/^[ \t]+/g, '').replace(/[ \t]{3,}/g, '  '))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function friendlyStatus(raw: string): string {
   const s = raw.toLowerCase();
-  if (s.includes('loading tesseract')) return 'Starting free text reader...';
+  if (s.includes('loading tesseract')) return 'Starting text reader...';
   if (s.includes('initializing')) return 'Preparing reader...';
   if (s.includes('loading language')) return 'Downloading English dictionary (first time only)...';
-  if (s.includes('recognizing')) return 'Reading lines on your photo...';
-  return 'Processing your list...';
+  if (s.includes('recognizing')) return 'Reading text from your bill photo...';
+  return 'Processing your bill...';
 }
 
 export async function scanListInBrowser(
@@ -347,22 +360,21 @@ export async function scanListInBrowser(
       }
     }
 
+    const cleanedRawText = cleanRawBillText(
+      data.text || extractedLines.map((l) => l.text).join('\n')
+    );
+
     const averageConfidence = Math.round(data.confidence || 0);
-    let summary = '';
-    if (items.length === 0) {
-      summary = 'No clear printed items were detected. You can send the photo straight to your quote.';
-    } else if (averageConfidence < 65) {
-      summary = `Found ${items.length} possible item${items.length === 1 ? '' : 's'} — handwriting looks light, please review carefully.`;
-    } else {
-      summary = `Read ${items.length} item${items.length === 1 ? '' : 's'} right on your device (free).`;
-    }
+    const summary = cleanedRawText
+      ? 'Typed text extracted from your photo — review or edit any line directly.'
+      : 'No readable text was detected. You can type your bill directly below or send the photo to quote.';
 
     onProgress?.({ status: 'Done!', progress: 100 });
 
     return {
       items,
       summary,
-      rawText: data.text || '',
+      rawText: cleanedRawText,
       averageConfidence,
     };
   } finally {

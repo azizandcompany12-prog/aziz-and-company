@@ -513,8 +513,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       inStock: true,
       isBulk: newCategory === 'wedding-bulk',
       image: newImage,
-      description: 'Added by AZ & Co. store owner.',
-      origin: 'AZ & Co. Direct Stock'
+      description: 'Added by Aziz&co. store owner.',
+      origin: 'Aziz&co. Direct Stock'
     };
     onAddProduct(newItem);
     setNewName('');
@@ -623,11 +623,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         {/* Top Bar */}
         <div className="no-print px-4 sm:px-6 py-3.5 bg-[#05231A] text-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/images/az_logo_green_gold.png"
-              alt="AZ & Co."
-              className="w-9 h-9 rounded-full ring-1 ring-[#EBC986]/40 shrink-0 object-contain"
-            />
             <div className="min-w-0">
               <h2 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
                 Owner Dashboard
@@ -1103,7 +1098,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         />
                         <div className="space-y-0.5">
                           <h3 className="font-serif text-2xl font-bold text-stone-900">
-                            {SHOP_INFO.name} <span className="text-sm font-sans font-normal text-stone-500">({SHOP_INFO.tradeName})</span>
+                            {SHOP_INFO.name}
                           </h3>
                           <p className="text-xs text-stone-600">{SHOP_INFO.address}</p>
                           <p className="text-xs text-stone-600 font-mono tabular-nums">

@@ -320,7 +320,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-stone-200">
           <div>
             <p className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider mb-1">
-              AZ &amp; Co. Full Store · {dailyProducts.length} Items
+              Aziz&amp;co. Full Store · {dailyProducts.length} Items
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
               Shop All Everyday Essentials

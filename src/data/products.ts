@@ -34,12 +34,12 @@ const DEFAULT_IMAGE: Record<ProductCategory, string> = {
 };
 
 const DEFAULT_DESC: Record<ProductCategory, string> = {
-  all: 'Quality-checked daily kirana essential from AZ & Co.',
+  all: 'Quality-checked daily kirana essential from Aziz&co.',
   'dry-fruits': 'Freshly graded dry fruit packed for aroma, crunch, and long shelf life.',
   'flour-grains': 'Clean, fresh-milled grain & flour essential for everyday home kitchens.',
   'oils-ghee': 'Sealed cooking oil and ghee trusted for daily frying and festive feasts.',
   'spices-masalas': 'Aromatic spice and masala essential sorted for authentic Deccan flavour.',
-  'pulses-staples': 'Cleaned, fresh-stock dal and daily kitchen staple direct from AZ & Co.',
+  'pulses-staples': 'Cleaned, fresh-stock dal and daily kitchen staple direct from Aziz&co.',
   'pantry-snacks': 'Popular branded tea, breakfast, sauce, and snack staple ready for dispatch.',
   'wedding-bulk': 'Commercial bulk pack curated for weddings, caterers, and grand events.',
 };
@@ -70,7 +70,7 @@ function makeProduct(item: SeedItem, idx: number): Product {
     bulkTierInfo: item.bulkTierInfo,
     image: item.image || DEFAULT_IMAGE[item.category],
     description: item.description || DEFAULT_DESC[item.category],
-    origin: item.origin || 'AZ & Co. Direct Stock',
+    origin: item.origin || 'Aziz&co. Direct Stock',
     weddingRecommended: item.weddingRecommended,
   };
 }

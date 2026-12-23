@@ -1,8 +1,8 @@
 import { CartItem, Order, Product, StoreSettings } from '../types';
 
 export const SHOP_INFO = {
-  name: 'AZ & Co.',
-  tradeName: 'Aziz & Co',
+  name: 'Aziz&co.',
+  tradeName: 'Aziz&co.',
   address: '19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad',
   registeredAddress:
     'Ground Floor, 19-3-543/1/14, Akbar Function Hall, Almas X Road Jahanuma, Near Hyderabad Food Court, Shamsher Gunj, Hyderabad, Telangana - 500053',
@@ -219,7 +219,7 @@ export function formatPaymentLabel(method: Order['paymentMethod']): string {
 
 export function formatOrderPlainTextSlip(order: Order): string {
   const lines: string[] = [
-    `${SHOP_INFO.name} (${SHOP_INFO.tradeName}) — PACKING SLIP & BILL`,
+    `${SHOP_INFO.name} — PACKING SLIP & BILL`,
     `${SHOP_INFO.address}`,
     `Tel: ${SHOP_INFO.phones.join(' / ')}`,
     `GSTIN: ${SHOP_INFO.gstin} | FSSAI Reg: ${SHOP_INFO.fssai}`,
@@ -273,7 +273,7 @@ export function formatOrderPlainTextSlip(order: Order): string {
   lines.push(`GRAND TOTAL: ₹${order.grandTotal.toLocaleString('en-IN')}`);
   lines.push('----------------------------------------');
   lines.push(SHOP_INFO.imageDisclaimer);
-  lines.push('Thank you for shopping with AZ & Co.');
+  lines.push('Thank you for shopping with Aziz&co.');
 
   return lines.join('\n');
 }

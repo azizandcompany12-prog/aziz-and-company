@@ -49,11 +49,14 @@
   }
 
   #az-packing-slip-print,
-  #az-packing-slip-print * {
+  #az-packing-slip-print *,
+  #az-scanned-bill-print,
+  #az-scanned-bill-print * {
     visibility: visible !important;
   }
 
-  #az-packing-slip-print {
+  #az-packing-slip-print,
+  #az-scanned-bill-print {
     position: fixed !important;
     inset: 0 !important;
     width: 100% !important;

@@ -28,6 +28,7 @@ interface HeaderProps {
   deliveryLocation: string;
   onOpenLocation: () => void;
   onOpenScanner: () => void;
+  accountLabel?: string | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -42,7 +43,8 @@ export const Header: React.FC<HeaderProps> = ({
   onSearchChange,
   deliveryLocation,
   onOpenLocation,
-  onOpenScanner
+  onOpenScanner,
+  accountLabel
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -86,11 +88,10 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => handleNavClick('hero')}
               className="hidden lg:flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
-              aria-label="AZ & Co. Home"
+              aria-label="Aziz&co. Home"
             >
-              <BrandMonogram />
               <span className="font-serif text-2xl font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors">
-                AZ &amp; CO.
+                Aziz&amp;co.
               </span>
             </button>
           </div>
@@ -100,11 +101,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => handleNavClick('hero')}
             className="lg:hidden flex items-center gap-2 focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
-            aria-label="AZ & Co. Home"
+            aria-label="Aziz&co. Home"
           >
-            <BrandMonogram compact />
-            <span className="font-serif text-xl font-bold tracking-[0.06em] text-white">
-              AZ &amp; CO.
+            <span className="font-serif text-xl font-bold tracking-[0.04em] text-white">
+              Aziz&amp;co.
             </span>
           </button>
 
@@ -155,9 +155,14 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenAccount}
               className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
-              aria-label="Account and saved items"
+              aria-label={accountLabel ? `Account signed in as ${accountLabel}` : 'Sign in or view account'}
             >
-              <User className="w-4 h-4 text-emerald-100/90" />
+              <User className={`w-4 h-4 ${accountLabel ? 'text-[#EBC986]' : 'text-emerald-100/90'}`} />
+              {accountLabel ? (
+                <span className="max-w-[90px] truncate text-[#F5E1B5]">{accountLabel}</span>
+              ) : (
+                <span>Sign In</span>
+              )}
             </button>
 
             <button
@@ -234,8 +239,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div>
               <div className="px-5 py-4 bg-[#05231A] text-white flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BrandMonogram compact />
-                  <span className="font-serif text-xl font-bold tracking-wide">AZ &amp; CO.</span>
+                  <span className="font-serif text-xl font-bold tracking-wide">Aziz&amp;co.</span>
                 </div>
                 <button
                   type="button"
@@ -336,17 +340,19 @@ export const Header: React.FC<HeaderProps> = ({
                       setDrawerOpen(false);
                       onOpenAccount();
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
                   >
-                    <User className="w-4 h-4 text-stone-500" />
-                    <span>Account &amp; Saved Items</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <User className={`w-4 h-4 shrink-0 ${accountLabel ? 'text-[#06281E]' : 'text-stone-500'}`} />
+                      <span className="truncate">{accountLabel ? `Account · ${accountLabel}` : 'Sign In / Account'}</span>
+                    </span>
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="p-4 border-t border-stone-100 bg-stone-50 text-[11px] text-stone-500 space-y-1">
-              <div>AZ &amp; Co. Provisions · Est. 1984 · 7 AM – 10 PM Daily</div>
+              <div>Aziz&amp;co. Provisions · Est. 1984 · 7 AM – 10 PM Daily</div>
               <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-stone-700">
                 <a href="tel:+917416188179" className="hover:text-[#06281E]">+91 74161 88179</a>
                 <span>·</span>
@@ -364,17 +370,3 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
-
-const BrandMonogram: React.FC<{ compact?: boolean }> = ({ compact }) => (
-  <span
-    className={`relative inline-flex items-center justify-center rounded-full overflow-hidden ring-1 ring-[#EBC986]/40 shadow-xs shrink-0 ${
-      compact ? 'w-8 h-8' : 'w-10 h-10'
-    }`}
-  >
-    <img
-      src="/images/az_logo_green_gold.png"
-      alt="AZ & Co. Logo"
-      className="w-full h-full object-contain"
-    />
-  </span>
-);

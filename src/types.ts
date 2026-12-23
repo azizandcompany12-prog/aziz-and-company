@@ -80,6 +80,7 @@ export interface OrderGstBreakdown {
 
 export interface Order {
   id: string;
+  userId?: string;
   createdAt: string;
   items: CartItem[];
   subtotal: number;
@@ -119,6 +120,7 @@ export interface StoreSettings {
 
 export interface WeddingQuoteRecord {
   id: string;
+  userId?: string;
   createdAt: string;
   fullName: string;
   phoneNumber: string;
@@ -143,4 +145,16 @@ export interface ScannedListItem {
   uncertain: boolean;
   checked: boolean;
 }
+
+export interface CustomerProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  address: string;
+  deliveryLocation: string;
+  wishlist: string[];
+  updatedAt?: string;
+}
+
 

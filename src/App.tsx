@@ -14,13 +14,16 @@ import { CartDrawer } from './components/CartDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
-import { Product, ProductCategory, CartItem, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
+import { Product, ProductCategory, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
 import { DEFAULT_STORE_SETTINGS } from './lib/deliveryZone';
+import type { User } from '@supabase/supabase-js';
 import {
   supabase,
   isSupabaseConfigured,
   isOwnerEmail,
   fetchPublicCatalogState,
+  fetchCustomerAccountData,
+  upsertCustomerProfile,
   orderToRow,
   rowToOrder,
   quoteToRow,
@@ -125,8 +128,14 @@ export default function App() {
   });
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
-  // Supabase cloud sync & owner auth state
-  const [ownerEmail, setOwnerEmail] = useState<string | null>(null);
+  // Supabase cloud sync, customer account & owner auth state
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const ownerEmail = currentUser?.email || null;
+  const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
+  const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
+  const [customerQuotes, setCustomerQuotes] = useState<WeddingQuoteRecord[]>([]);
+  const [accountSyncReady, setAccountSyncReady] = useState(false);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudOrders, setCloudOrders] = useState<Order[]>([]);
   const [cloudQuotes, setCloudQuotes] = useState<WeddingQuoteRecord[]>([]);
@@ -252,12 +261,16 @@ export default function App() {
 
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setOwnerEmail(data.session?.user?.email || null);
+      setCurrentUser(data.session?.user || null);
     }).catch(() => {});
 
-    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      setOwnerEmail(session?.user?.email || null);
+      setCurrentUser(session?.user || null);
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+        setIsAccountModalOpen(true);
+      }
     });
 
     const settingsChannel = supabase
@@ -371,14 +384,133 @@ export default function App() {
     };
   }, [ownerEmail, fetchOwnerCloudData, showToast]);
 
-  const handleToggleWishlist = useCallback((productId: string) => {
-    setWishlist((prev) => {
-      const exists = prev.includes(productId);
-      const next = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
-      showToast(exists ? 'Removed from saved items' : 'Saved to your favorites');
-      return next;
-    });
+  // Load customer profile, wishlist, orders & quotes when signed in
+  useEffect(() => {
+    if (!supabase || !currentUser) {
+      setCustomerProfile(null);
+      setCustomerOrders([]);
+      setCustomerQuotes([]);
+      setAccountSyncReady(false);
+      return;
+    }
+
+    let active = true;
+    fetchCustomerAccountData(currentUser.id)
+      .then((res) => {
+        if (!active) return;
+        setAccountSyncReady(res.syncReady);
+        setCustomerOrders(res.orders);
+        setCustomerQuotes(res.quotes);
+
+        const metaName =
+          typeof currentUser.user_metadata?.full_name === 'string'
+            ? currentUser.user_metadata.full_name.trim()
+            : typeof currentUser.user_metadata?.name === 'string'
+            ? currentUser.user_metadata.name.trim()
+            : '';
+
+        if (res.profile) {
+          setCustomerProfile(res.profile);
+          if (res.profile.deliveryLocation) {
+            setDeliveryLocation(res.profile.deliveryLocation);
+          }
+          if (res.profile.wishlist.length > 0) {
+            setWishlist(res.profile.wishlist);
+          } else if (wishlist.length > 0 && res.syncReady) {
+            const merged = { ...res.profile, wishlist };
+            setCustomerProfile(merged);
+            upsertCustomerProfile(merged).catch(() => {});
+          }
+        } else if (res.syncReady) {
+          const initialProfile: CustomerProfile = {
+            id: currentUser.id,
+            email: currentUser.email || '',
+            fullName: metaName,
+            phone: '',
+            address: '',
+            deliveryLocation,
+            wishlist,
+          };
+          setCustomerProfile(initialProfile);
+          upsertCustomerProfile(initialProfile).catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const persistProfilePatch = useCallback(
+    (patch: Partial<Pick<CustomerProfile, 'fullName' | 'phone' | 'address' | 'deliveryLocation' | 'wishlist'>>) => {
+      if (!supabase || !currentUser) return;
+      const base: CustomerProfile = customerProfile || {
+        id: currentUser.id,
+        email: currentUser.email || '',
+        fullName:
+          typeof currentUser.user_metadata?.full_name === 'string'
+            ? currentUser.user_metadata.full_name.trim()
+            : typeof currentUser.user_metadata?.name === 'string'
+            ? currentUser.user_metadata.name.trim()
+            : '',
+        phone: '',
+        address: '',
+        deliveryLocation,
+        wishlist,
+      };
+      const next: CustomerProfile = { ...base, ...patch };
+      setCustomerProfile(next);
+      if (accountSyncReady) {
+        upsertCustomerProfile(next).catch(() => {});
+      }
+    },
+    [currentUser, customerProfile, accountSyncReady, deliveryLocation, wishlist]
+  );
+
+  const handleSaveCustomerProfile = useCallback(
+    async (patch: { fullName: string; phone: string; address: string }) => {
+      if (!supabase || !currentUser) {
+        return { ok: false, errorMessage: 'Please sign in first.' };
+      }
+      const next: CustomerProfile = {
+        id: currentUser.id,
+        email: currentUser.email || '',
+        fullName: patch.fullName.trim(),
+        phone: patch.phone.trim(),
+        address: patch.address.trim(),
+        deliveryLocation: customerProfile?.deliveryLocation || deliveryLocation,
+        wishlist: customerProfile?.wishlist || wishlist,
+      };
+      const res = await upsertCustomerProfile(next);
+      if (res.ok) {
+        setCustomerProfile(next);
+        setAccountSyncReady(true);
+        showToast('Account details saved');
+      }
+      return res;
+    },
+    [currentUser, customerProfile, deliveryLocation, wishlist, showToast]
+  );
+
+  const handleSignOutCustomer = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setCustomerProfile(null);
+    setCustomerOrders([]);
+    setCustomerQuotes([]);
+    setAccountSyncReady(false);
+    setPasswordRecoveryMode(false);
+    showToast('Signed out of your account');
   }, [showToast]);
+
+  const handleToggleWishlist = useCallback((productId: string) => {
+    const exists = wishlist.includes(productId);
+    const next = exists ? wishlist.filter((id) => id !== productId) : [...wishlist, productId];
+    setWishlist(next);
+    persistProfilePatch({ wishlist: next });
+    showToast(exists ? 'Removed from saved items' : 'Saved to your favorites');
+  }, [wishlist, showToast, persistProfilePatch]);
 
   const handleAddToCart = useCallback((product: Product, quantity: number) => {
     setCart((prev) => {
@@ -419,54 +551,74 @@ export default function App() {
   };
 
   const handlePlaceOrder = (newOrder: Order) => {
-    setOrders((prev) => [newOrder, ...prev]);
+    const orderWithUser: Order = currentUser ? { ...newOrder, userId: currentUser.id } : newOrder;
+    setOrders((prev) => [orderWithUser, ...prev]);
+    if (currentUser) {
+      setCustomerOrders((prev) => [orderWithUser, ...prev]);
+    }
     if (isOwnerEmail(ownerEmail)) {
-      setCloudOrders((prev) => [newOrder, ...prev]);
+      setCloudOrders((prev) => [orderWithUser, ...prev]);
     }
     if (supabase) {
       supabase
         .from('orders')
-        .insert(orderToRow(newOrder, true))
+        .insert(orderToRow(orderWithUser, true, true))
         .then(async ({ error }) => {
           if (!error) {
             setCloudReady(true);
-            showToast(`Order ${newOrder.id} sent to AZ & Co.!`);
+            showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return;
           }
-          // Fallback if GST/discount SQL migration columns haven't been run yet on Supabase
-          const retry = await supabase!.from('orders').insert(orderToRow(newOrder, false));
-          if (!retry.error) {
+          // Fallback if user_id or GST/discount SQL migration columns haven't been run yet
+          const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false));
+          if (!retryNoUser.error) {
             setCloudReady(true);
-            showToast(`Order ${newOrder.id} sent to AZ & Co.!`);
+            showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
+            return;
+          }
+          const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false));
+          if (!retryLegacy.error) {
+            setCloudReady(true);
+            showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
           } else {
-            showToast(`Order ${newOrder.id} saved on this device`);
+            showToast(`Order ${orderWithUser.id} saved on this device`);
           }
         });
       return;
     }
-    showToast(`Order ${newOrder.id} placed directly in app!`);
+    showToast(`Order ${orderWithUser.id} placed directly in app!`);
   };
 
   const handleSaveQuote = (quote: WeddingQuoteRecord) => {
-    setQuotes((prev) => [quote, ...prev]);
+    const quoteWithUser: WeddingQuoteRecord = currentUser ? { ...quote, userId: currentUser.id } : quote;
+    setQuotes((prev) => [quoteWithUser, ...prev]);
+    if (currentUser) {
+      setCustomerQuotes((prev) => [quoteWithUser, ...prev]);
+    }
     if (isOwnerEmail(ownerEmail)) {
-      setCloudQuotes((prev) => [quote, ...prev]);
+      setCloudQuotes((prev) => [quoteWithUser, ...prev]);
     }
     if (supabase) {
       supabase
         .from('quotes')
-        .insert(quoteToRow(quote))
-        .then(({ error }) => {
+        .insert(quoteToRow(quoteWithUser, true))
+        .then(async ({ error }) => {
           if (!error) {
             setCloudReady(true);
-            showToast(`Quote ${quote.id} sent to AZ & Co.!`);
+            showToast(`Quote ${quoteWithUser.id} sent to Aziz&co.!`);
+            return;
+          }
+          const retry = await supabase!.from('quotes').insert(quoteToRow(quoteWithUser, false));
+          if (!retry.error) {
+            setCloudReady(true);
+            showToast(`Quote ${quoteWithUser.id} sent to Aziz&co.!`);
           } else {
-            showToast(`Quote ${quote.id} saved on this device`);
+            showToast(`Quote ${quoteWithUser.id} saved on this device`);
           }
         });
       return;
     }
-    showToast(`Wedding quote ${quote.id} logged in app!`);
+    showToast(`Wedding quote ${quoteWithUser.id} logged in app!`);
   };
 
   const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
@@ -803,6 +955,30 @@ export default function App() {
     setIsCartOpen(true);
   };
 
+  const visibleOrders = currentUser
+    ? accountSyncReady
+      ? customerOrders
+      : orders.filter((o) => !o.userId || o.userId === currentUser.id)
+    : orders.filter((o) => !o.userId);
+  const visibleQuotes = currentUser
+    ? accountSyncReady
+      ? customerQuotes
+      : quotes.filter((q) => !q.userId || q.userId === currentUser.id)
+    : quotes.filter((q) => !q.userId);
+  const accountLabel = currentUser
+    ? (
+        customerProfile?.fullName?.trim() ||
+        (typeof currentUser.user_metadata?.full_name === 'string'
+          ? currentUser.user_metadata.full_name.trim()
+          : '') ||
+        (typeof currentUser.user_metadata?.name === 'string'
+          ? currentUser.user_metadata.name.trim()
+          : '') ||
+        currentUser.email?.split('@')[0] ||
+        'Account'
+      ).split(/\s+/)[0]
+    : null;
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-stone-900 selection:bg-[#06281E] selection:text-[#F5E1B5]">
       {/* Optional Owner Shop Notice Strip (shown only when set in Owner Settings) */}
@@ -830,7 +1006,7 @@ export default function App() {
         onOpenCart={() => setIsCartOpen(true)}
         onNavigate={scrollToSection}
         onSelectCategory={setSelectedCategory}
-        ordersCount={orders.length}
+        ordersCount={visibleOrders.length}
         onOpenOrders={() => openOrdersModal('orders')}
         onOpenAccount={() => setIsAccountModalOpen(true)}
         searchQuery={searchQuery}
@@ -838,6 +1014,7 @@ export default function App() {
         deliveryLocation={deliveryLocation}
         onOpenLocation={() => setIsLocationModalOpen(true)}
         onOpenScanner={() => setIsScanModalOpen(true)}
+        accountLabel={accountLabel}
       />
 
       {/* Main Content Sections */}
@@ -855,7 +1032,7 @@ export default function App() {
           onRequestQuote={() => scrollToSection('wedding-quote')}
           onOpenPlanner={() => scrollToSection('bulk-estimator')}
           onOpenScanner={() => setIsScanModalOpen(true)}
-          lastOrder={orders[0]}
+          lastOrder={visibleOrders[0]}
           onRepeatOrder={handleRepeatOrder}
           deliveryLocation={deliveryLocation}
         />
@@ -916,7 +1093,7 @@ export default function App() {
       <MobileBottomNav
         activeTab={activeMobileTab}
         onSelectTab={handleMobileTabSelect}
-        ordersCount={orders.length}
+        ordersCount={visibleOrders.length}
       />
 
       {/* Shopping Cart Drawer (100% In-App Checkout) */}
@@ -939,8 +1116,8 @@ export default function App() {
           <OrdersModal
             isOpen={isOrdersModalOpen}
             onClose={() => setIsOrdersModalOpen(false)}
-            orders={orders}
-            quotes={quotes}
+            orders={visibleOrders}
+            quotes={visibleQuotes}
             activeTabDefault={ordersModalTab}
             onRepeatOrder={handleRepeatOrder}
           />
@@ -953,6 +1130,7 @@ export default function App() {
             currentLocation={deliveryLocation}
             onSelectLocation={(loc) => {
               setDeliveryLocation(loc);
+              persistProfilePatch({ deliveryLocation: loc });
               showToast(`Delivery set to ${loc}`);
             }}
           />
@@ -961,16 +1139,26 @@ export default function App() {
         {isAccountModalOpen && (
           <AccountModal
             isOpen={isAccountModalOpen}
-            onClose={() => setIsAccountModalOpen(false)}
+            onClose={() => {
+              setIsAccountModalOpen(false);
+              if (passwordRecoveryMode) setPasswordRecoveryMode(false);
+            }}
             location={deliveryLocation}
             onOpenLocation={() => setIsLocationModalOpen(true)}
-            orders={orders}
-            quotes={quotes}
+            orders={visibleOrders}
+            quotes={visibleQuotes}
             wishlistProducts={wishlistProducts}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onOpenOrders={openOrdersModal}
             onOpenOwner={() => setIsOwnerModalOpen(true)}
+            currentUser={currentUser}
+            customerProfile={customerProfile}
+            accountSyncReady={accountSyncReady}
+            passwordRecoveryMode={passwordRecoveryMode}
+            onPasswordRecoveryComplete={() => setPasswordRecoveryMode(false)}
+            onSaveProfile={handleSaveCustomerProfile}
+            onSignOut={handleSignOutCustomer}
           />
         )}
 
@@ -1051,7 +1239,7 @@ export default function App() {
       )}
 
       {/* Desktop Track Orders Pill */}
-      {orders.length > 0 && (
+      {visibleOrders.length > 0 && (
         <aside aria-label="In-App Quick Order Access" className="hidden lg:flex fixed bottom-6 left-6 z-40">
           <button
             type="button"
@@ -1059,7 +1247,7 @@ export default function App() {
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-stone-900 hover:bg-stone-950 text-white font-semibold text-xs shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer border border-stone-700"
           >
             <PackageCheck className="w-4 h-4 text-[#EBC986]" />
-            <span>Track Orders ({orders.length})</span>
+            <span>Track Orders ({visibleOrders.length})</span>
           </button>
         </aside>
       )}

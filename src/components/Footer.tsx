@@ -23,15 +23,8 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
           {/* Brand & Identity */}
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <span className="relative inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden ring-1 ring-[#EBC986]/40 shadow-xs shrink-0">
-                <img
-                  src="/images/az_logo_green_gold.png"
-                  alt="AZ & Co. Logo"
-                  className="w-full h-full object-contain"
-                />
-              </span>
               <span className="font-serif text-2xl font-bold tracking-tight text-white">
-                AZ &amp; Co.
+                Aziz&amp;co.
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 uppercase tracking-widest font-mono">
                 Est. 1984
@@ -175,7 +168,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
-              <span>&copy; {new Date().getFullYear()} AZ &amp; Co. All rights reserved.</span>
+              <span>&copy; {new Date().getFullYear()} Aziz&amp;co. All rights reserved.</span>
               <span>·</span>
               <span className="font-mono">GSTIN: {SHOP_INFO.gstin}</span>
               <span>·</span>
