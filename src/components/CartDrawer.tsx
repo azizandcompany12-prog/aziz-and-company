@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle } from 'lucide-react';
-import { CartItem, Order, StoreSettings } from '../types';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone } from 'lucide-react';
+import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
   calculateCartBill,
+  formatPaymentLabel,
   getProductGstRate,
   parseLocationLabel,
   isPincodeWithinFiveKm
@@ -16,6 +17,7 @@ interface CartDrawerProps {
   cart: CartItem[];
   deliveryLocation?: string;
   storeSettings?: StoreSettings;
+  customerProfile?: CustomerProfile | null;
   onUpdateQuantity: (productId: string, quantity: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
@@ -41,6 +43,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   cart,
   deliveryLocation = 'Alinagar, Jahanuma Rd – 500053',
   storeSettings = DEFAULT_STORE_SETTINGS,
+  customerProfile,
   onUpdateQuantity,
   onRemoveItem,
   onClearCart,
@@ -62,7 +65,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [customerPhone, setCustomerPhone] = useState<string>(savedCustomer?.phone || '');
   const [customerAddress, setCustomerAddress] = useState<string>(savedCustomer?.address || '');
   const [deliverySlot, setDeliverySlot] = useState('Today (Morning 8:00 AM – 12:00 PM)');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi' | 'credit'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi'>('cod');
+  const [onlinePreference, setOnlinePreference] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
   const [orderNotes, setOrderNotes] = useState('');
   const [withinFiveKm, setWithinFiveKm] = useState<boolean>(Boolean(savedCustomer?.withinFiveKm));
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -82,8 +86,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   }, [storeSettings.sameDayPaused, deliverySlot]);
 
   useEffect(() => {
-    if (isOpen && !customerAddress.trim() && areaLabel) {
-      setCustomerAddress(`${areaLabel}${pincode ? ` – ${pincode}` : ''}`);
+    if (!customerProfile) return;
+    setCustomerName((prev) => (prev.trim() ? prev : customerProfile.fullName || ''));
+    setCustomerPhone((prev) => (prev.trim() ? prev : customerProfile.phone || ''));
+    setCustomerAddress((prev) => (prev.trim() ? prev : customerProfile.address || ''));
+  }, [customerProfile]);
+
+  useEffect(() => {
+    if (isOpen && areaLabel) {
+      setCustomerAddress((prev) =>
+        prev.trim() ? prev : `${areaLabel}${pincode ? ` – ${pincode}` : ''}`
+      );
     }
   }, [isOpen, areaLabel, pincode]);
 
@@ -137,6 +150,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
 
+    const combinedNotes = [
+      paymentMethod === 'upi' ? `Online payment preference: ${onlinePreference} (pending link)` : '',
+      orderNotes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     const newOrder: Order = {
       id: orderId,
@@ -164,7 +184,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       pincode: pincode || undefined,
       deliverySlot,
       paymentMethod,
-      orderNotes: orderNotes || undefined,
+      orderNotes: combinedNotes || undefined,
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
         ? `Ready in 30 mins at ${SHOP_INFO.address}`
@@ -204,26 +224,54 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         <div className="w-screen max-w-md bg-white border-l border-stone-200 shadow-2xl flex flex-col justify-between">
           
           {/* Header */}
-          <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between bg-[#FAF9F5]">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-emerald-900" />
-              <h2 className="font-serif text-lg font-bold text-stone-900">
-                {checkoutStep === 'checkout' ? 'In-App Checkout' : checkoutStep === 'success' ? 'Order Confirmed' : 'Grocery Basket'}
-              </h2>
-              {checkoutStep === 'cart' && (
-                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
-                  {totalItems} items
-                </span>
-              )}
+          <div className="px-5 py-4 border-b border-stone-200 bg-[#FAF9F5] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="w-5 h-5 text-emerald-900" />
+                <h2 className="font-serif text-lg font-bold text-stone-900">
+                  {checkoutStep === 'checkout' ? 'Fast Checkout' : checkoutStep === 'success' ? 'Order Confirmed' : 'Your Basket'}
+                </h2>
+                {checkoutStep === 'cart' && (
+                  <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                    {totalItems}
+                  </span>
+                )}
+              </div>
+
+              <button
+                onClick={handleCloseAndReset}
+                className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200 transition-colors cursor-pointer"
+                aria-label="Close cart"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <button
-              onClick={handleCloseAndReset}
-              className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200 transition-colors cursor-pointer"
-              aria-label="Close cart"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {checkoutStep !== 'success' && cart.length > 0 && (
+              <div className="flex items-center gap-2 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutStep('cart')}
+                  className={`flex items-center gap-1.5 cursor-pointer ${
+                    checkoutStep === 'cart' ? 'text-[#06281E]' : 'text-stone-400 hover:text-stone-700'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
+                    checkoutStep === 'cart' ? 'bg-[#06281E] text-[#EBC986]' : 'bg-emerald-100 text-emerald-800'
+                  }`}>1</span>
+                  <span>Basket</span>
+                </button>
+                <span className="flex-1 h-px bg-stone-200" />
+                <span className={`flex items-center gap-1.5 ${
+                  checkoutStep === 'checkout' ? 'text-[#06281E]' : 'text-stone-400'
+                }`}>
+                  <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
+                    checkoutStep === 'checkout' ? 'bg-[#06281E] text-[#EBC986]' : 'bg-stone-200 text-stone-500'
+                  }`}>2</span>
+                  <span>Delivery &amp; Pay</span>
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Body Content based on Step */}
@@ -238,10 +286,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 <div>
                   <h3 className="font-serif text-2xl font-bold text-stone-900">
-                    Order Placed in App!
+                    Order Confirmed!
                   </h3>
                   <p className="text-xs text-stone-500 mt-1">
-                    Your order has been recorded directly in our Mandi Godown dispatch system.
+                    Aziz&amp;co. has received your order and will prepare it shortly.
                   </p>
                 </div>
 
@@ -276,9 +324,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                   ) : null}
                   <div className="flex justify-between border-b border-stone-200 pb-2">
-                    <span className="text-stone-500">Payment Due:</span>
-                    <span className="font-bold font-mono text-stone-900">
-                      ₹{lastPlacedOrder.grandTotal.toLocaleString('en-IN')} ({lastPlacedOrder.paymentMethod.toUpperCase()})
+                    <span className="text-stone-500">Payment:</span>
+                    <span className="font-bold font-mono text-stone-900 text-right">
+                      ₹{lastPlacedOrder.grandTotal.toLocaleString('en-IN')} · {formatPaymentLabel(lastPlacedOrder.paymentMethod)}
                     </span>
                   </div>
                   <div className="text-[10px] text-stone-500 font-mono border-b border-stone-200 pb-2">
@@ -482,39 +530,88 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     )}
                   </div>
 
-                  {/* Payment Method Selector */}
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
-                      <CreditCard className="w-3 h-3 text-emerald-800" />
-                      <span>Payment Method (On Delivery)</span>
+                  {/* Payment Method Selector: strictly 2 options (COD & Online Payment frontend) */}
+                  <div className="space-y-2 pt-1">
+                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-emerald-800" />
+                      <span>Choose Payment Option</span>
                     </label>
-                    <div className="space-y-1.5 text-xs">
-                      {[
-                        { id: 'cod', label: 'Cash on Delivery (COD)', desc: 'Pay cash to delivery van partner upon verifying items' },
-                        { id: 'upi', label: 'UPI QR on Delivery (GPay / PhonePe / Paytm)', desc: 'Scan driver handheld dynamic QR upon unloading' },
-                        { id: 'credit', label: 'Store Account / Bank RTGS', desc: 'Pre-approved event & caterer billing' },
-                      ].map((pay) => (
-                        <label
-                          key={pay.id}
-                          className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all ${
-                            paymentMethod === pay.id
-                              ? 'bg-emerald-50/70 border-emerald-800 text-emerald-950 ring-1 ring-emerald-800'
-                              : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
-                          }`}
-                        >
+                    <div className="grid grid-cols-1 gap-2 text-xs">
+                      <label
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                          paymentMethod === 'cod'
+                            ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
+                            : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          checked={paymentMethod === 'cod'}
+                          onChange={() => setPaymentMethod('cod')}
+                          className="mt-1 accent-[#06281E]"
+                        />
+                        <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
+                          <Banknote className="w-4 h-4 text-[#06281E]" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-bold block text-stone-900">Cash on Delivery (COD)</span>
+                          <span className="text-[11px] text-stone-500 block leading-snug">
+                            Pay easily with cash when your order arrives or at store pickup
+                          </span>
+                        </div>
+                      </label>
+
+                      <div
+                        className={`p-3 rounded-xl border transition-all ${
+                          paymentMethod === 'upi'
+                            ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
+                            : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
+                        }`}
+                      >
+                        <label className="flex items-start gap-3 cursor-pointer">
                           <input
                             type="radio"
                             name="paymentMethod"
-                            checked={paymentMethod === pay.id}
-                            onChange={() => setPaymentMethod(pay.id as any)}
-                            className="mt-0.5 accent-emerald-800 text-emerald-800"
+                            checked={paymentMethod === 'upi'}
+                            onChange={() => setPaymentMethod('upi')}
+                            className="mt-1 accent-[#06281E]"
                           />
-                          <div>
-                            <span className="font-semibold block">{pay.label}</span>
-                            <span className="text-[11px] text-stone-500 block leading-tight">{pay.desc}</span>
+                          <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
+                            <Smartphone className="w-4 h-4 text-[#06281E]" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-bold block text-stone-900">Online Payment</span>
+                            <span className="text-[11px] text-stone-500 block leading-snug">
+                              UPI (GPay / PhonePe / Paytm), Debit/Credit Card &amp; NetBanking
+                            </span>
                           </div>
                         </label>
-                      ))}
+
+                        {paymentMethod === 'upi' && (
+                          <div className="mt-2.5 pl-6 space-y-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {(['UPI', 'Card', 'NetBanking'] as const).map((pref) => (
+                                <button
+                                  key={pref}
+                                  type="button"
+                                  onClick={() => setOnlinePreference(pref)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                    onlinePreference === pref
+                                      ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                                      : 'bg-white border-stone-300 text-stone-700 hover:border-[#06281E]/50'
+                                  }`}
+                                >
+                                  {pref === 'UPI' ? 'UPI / GPay / PhonePe' : pref === 'Card' ? 'Debit / Credit Card' : 'NetBanking'}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-[11px] text-stone-600 bg-white/90 border border-stone-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                              Instant online checkout gateway will be connected soon. Place your order now — no card details are charged here, and our team will share your payment link when confirming the order.
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -687,14 +784,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     ₹{subtotal.toLocaleString('en-IN')} / ₹{MIN_ONLINE_ORDER.toLocaleString('en-IN')}
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      meetsMinimum ? 'bg-emerald-700' : 'bg-amber-500'
-                    }`}
-                    style={{ width: `${minProgressPct}%` }}
-                  />
-                </div>
+                <progress
+                  value={minProgressPct}
+                  max={100}
+                  aria-label="Minimum order progress"
+                  className={`w-full h-1.5 rounded-full overflow-hidden [&::-webkit-progress-bar]:bg-white/80 ${
+                    meetsMinimum
+                      ? 'accent-emerald-700 [&::-webkit-progress-value]:bg-emerald-700 [&::-moz-progress-bar]:bg-emerald-700'
+                      : 'accent-amber-500 [&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500'
+                  }`}
+                />
                 <p className="text-[10px] opacity-90 leading-snug">
                   {meetsMinimum
                     ? 'Free delivery is strictly within 5 km only (no delivery beyond 5 km, even paid).'
@@ -772,11 +871,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <span>Online Orders Paused · Call Shop</span>
                     ) : meetsMinimum ? (
                       <>
-                        <span>Proceed to In-App Checkout</span>
+                        <span>Continue to Delivery &amp; Pay</span>
                         <ArrowRight className="w-4 h-4 text-amber-300" />
                       </>
                     ) : (
-                      <span>Visit Store Below ₹2,500 · Add ₹{remainingForMin.toLocaleString('en-IN')} More</span>
+                      <span>Add ₹{remainingForMin.toLocaleString('en-IN')} More to Checkout</span>
                     )}
                   </button>
                 ) : (
@@ -791,7 +890,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                    <span>Confirm &amp; Place Order on App (₹{grandTotal.toLocaleString('en-IN')})</span>
+                    <span>
+                      Place Order · ₹{grandTotal.toLocaleString('en-IN')} ({paymentMethod === 'cod' ? 'COD' : 'Online'})
+                    </span>
                   </button>
                 )}
               </div>

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Send, FileText, CheckCircle2, Calendar, Users, Phone, MapPin, User, X, MessageSquareQuote, Camera } from 'lucide-react';
-import { QuoteFormData, WeddingQuoteRecord } from '../types';
+import { CustomerProfile, QuoteFormData, WeddingQuoteRecord } from '../types';
 
 interface WeddingQuoteFormProps {
   initialText?: string;
   initialGuests?: number;
   initialMenu?: string;
   initialPhoto?: string;
+  customerProfile?: CustomerProfile | null;
   onSubmitQuote?: (quote: WeddingQuoteRecord) => void;
   onViewQuotes?: () => void;
   onOpenScanner?: () => void;
@@ -17,6 +18,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
   initialGuests = 300,
   initialMenu = 'Royal Dum Biryani Feast',
   initialPhoto,
+  customerProfile,
   onSubmitQuote,
   onViewQuotes,
   onOpenScanner
@@ -55,6 +57,19 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
       setAttachedPhoto(initialPhoto);
     }
   }, [initialPhoto]);
+
+  React.useEffect(() => {
+    if (!customerProfile) return;
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName.trim() ? prev.fullName : customerProfile.fullName || '',
+      phoneNumber: prev.phoneNumber.trim() ? prev.phoneNumber : customerProfile.phone || '',
+      email: prev.email.trim() ? prev.email : customerProfile.email || '',
+      deliveryLocation: prev.deliveryLocation.trim()
+        ? prev.deliveryLocation
+        : customerProfile.address || customerProfile.deliveryLocation || '',
+    }));
+  }, [customerProfile]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;

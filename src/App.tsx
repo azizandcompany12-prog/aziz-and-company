@@ -1076,6 +1076,7 @@ export default function App() {
           initialGuests={quotePrefillGuests}
           initialMenu={quotePrefillMenu}
           initialPhoto={quotePrefillPhoto}
+          customerProfile={customerProfile}
           onSubmitQuote={handleSaveQuote}
           onViewQuotes={() => openOrdersModal('quotes')}
           onOpenScanner={() => setIsScanModalOpen(true)}
@@ -1103,6 +1104,7 @@ export default function App() {
         cart={cart}
         deliveryLocation={deliveryLocation}
         storeSettings={storeSettings}
+        customerProfile={customerProfile}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}

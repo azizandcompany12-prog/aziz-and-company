@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw } from 'lucide-react';
 import { Order, WeddingQuoteRecord } from '../types';
+import { formatPaymentLabel } from '../lib/deliveryZone';
 import { SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
 
 interface OrdersModalProps {
@@ -202,8 +203,8 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                           <span className="text-xl font-bold font-mono text-emerald-950 tabular-nums">
                             ₹{currentOrder.grandTotal.toLocaleString('en-IN')}
                           </span>
-                          <span className="text-[10px] text-emerald-700 block font-semibold uppercase">
-                            Payable via {currentOrder.paymentMethod.toUpperCase()}
+                          <span className="text-[10px] text-emerald-700 block font-semibold">
+                            {formatPaymentLabel(currentOrder.paymentMethod)}
                           </span>
                         </div>
                         {onRepeatOrder && currentOrder.items.length > 0 && (

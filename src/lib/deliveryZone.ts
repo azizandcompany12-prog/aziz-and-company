@@ -213,8 +213,7 @@ export function parseLocationLabel(location: string): { areaLabel: string; pinco
 
 export function formatPaymentLabel(method: Order['paymentMethod']): string {
   if (method === 'cod') return 'Cash on Delivery (COD)';
-  if (method === 'upi') return 'UPI QR on Delivery';
-  return 'Store Account / RTGS';
+  return 'Online Payment';
 }
 
 export function formatOrderPlainTextSlip(order: Order): string {

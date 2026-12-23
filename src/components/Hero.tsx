@@ -12,7 +12,8 @@ import {
   Sparkles,
   BadgeCheck,
   Camera,
-  RotateCcw
+  RotateCcw,
+  CreditCard
 } from 'lucide-react';
 import { Order, Product } from '../types';
 
@@ -422,31 +423,39 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
       </div>
 
-      {/* 5. TRUST ASSURANCE BAR (Sage tint matching mockup) */}
+      {/* 5. TRUST ASSURANCE BAR */}
       <div className="bg-[#EBF3EE] border-y border-emerald-900/10">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3">
-          <div className="grid grid-cols-3 divide-x divide-emerald-900/15 text-stone-800">
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 px-1 sm:px-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-2.5 sm:gap-y-0 sm:divide-x divide-emerald-900/15 text-stone-800">
+            <div className="flex items-center justify-center gap-2 px-2 sm:px-3">
               <Truck className="w-4 h-4 sm:w-5 sm:h-5 text-[#06281E] shrink-0" />
               <div className="leading-tight min-w-0">
-                <div className="text-[10px] sm:text-xs font-bold truncate">Free Delivery</div>
-                <div className="text-[9px] sm:text-[11px] text-stone-600 truncate">≤5 km · Min ₹2,500</div>
+                <div className="text-[11px] sm:text-xs font-bold truncate">Free Delivery</div>
+                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">≤5 km · Min ₹2,500</div>
               </div>
             </div>
 
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 px-1 sm:px-3">
+            <div className="flex items-center justify-center gap-2 px-2 sm:px-3">
+              <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-[#06281E] shrink-0" />
+              <div className="leading-tight min-w-0">
+                <div className="text-[11px] sm:text-xs font-bold truncate">Easy Payment</div>
+                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">COD &amp; Online Payment</div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 px-2 sm:px-3">
               <Boxes className="w-4 h-4 sm:w-5 sm:h-5 text-[#06281E] shrink-0" />
               <div className="leading-tight min-w-0">
-                <div className="text-[10px] sm:text-xs font-bold truncate">Event &amp; Family Packs</div>
-                <div className="text-[9px] sm:text-[11px] text-stone-600 truncate">Best Direct Rates</div>
+                <div className="text-[11px] sm:text-xs font-bold truncate">Event &amp; Family Packs</div>
+                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">Best Direct Rates</div>
               </div>
             </div>
 
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 px-1 sm:px-3">
+            <div className="flex items-center justify-center gap-2 px-2 sm:px-3">
               <BadgeCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#06281E] shrink-0" />
               <div className="leading-tight min-w-0">
-                <div className="text-[10px] sm:text-xs font-bold truncate">Quality</div>
-                <div className="text-[9px] sm:text-[11px] text-stone-600 truncate">Assured</div>
+                <div className="text-[11px] sm:text-xs font-bold truncate">Quality</div>
+                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">Assured</div>
               </div>
             </div>
           </div>

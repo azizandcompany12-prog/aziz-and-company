@@ -1303,7 +1303,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                 </span>
                               </div>
                               <div className="text-[11px] text-stone-500 mt-0.5">
-                                {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {order.paymentMethod.toUpperCase()}
+                                {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {formatPaymentLabel(order.paymentMethod)}
                                 {order.deliveryMode === 'pickup' ? ' · Store Pickup' : ' · Free ≤5 km'}
                               </div>
                             </div>
