@@ -33,6 +33,13 @@ interface OrderRow {
   subtotal: number;
   delivery_fee: number;
   grand_total: number;
+  gst_enabled?: boolean | null;
+  gst_amount?: number | null;
+  gst_breakdown?: Order['gstBreakdown'] | null;
+  discount_type?: 'none' | 'percent' | 'flat' | null;
+  discount_value?: number | null;
+  discount_amount?: number | null;
+  discount_label?: string | null;
   delivery_mode: 'delivery' | 'pickup';
   customer_name: string;
   customer_phone: string;
@@ -46,8 +53,8 @@ interface OrderRow {
   estimated_delivery: string;
 }
 
-export function orderToRow(order: Order): OrderRow {
-  return {
+export function orderToRow(order: Order, includeBillingColumns = true): OrderRow {
+  const base: OrderRow = {
     id: order.id,
     created_at: order.createdAt,
     items: order.items,
@@ -66,6 +73,16 @@ export function orderToRow(order: Order): OrderRow {
     status: order.status,
     estimated_delivery: order.estimatedDelivery,
   };
+  if (includeBillingColumns) {
+    base.gst_enabled = order.gstEnabled ?? true;
+    base.gst_amount = Math.round(order.gstAmount ?? 0);
+    base.gst_breakdown = order.gstBreakdown ?? null;
+    base.discount_type = order.discountType ?? 'none';
+    base.discount_value = Number(order.discountValue ?? 0);
+    base.discount_amount = Math.round(order.discountAmount ?? 0);
+    base.discount_label = order.discountLabel ?? null;
+  }
+  return base;
 }
 
 export function rowToOrder(row: OrderRow): Order {
@@ -75,6 +92,13 @@ export function rowToOrder(row: OrderRow): Order {
     items: Array.isArray(row.items) ? row.items : [],
     subtotal: Number(row.subtotal) || 0,
     deliveryFee: Number(row.delivery_fee) || 0,
+    gstEnabled: typeof row.gst_enabled === 'boolean' ? row.gst_enabled : undefined,
+    gstAmount: typeof row.gst_amount === 'number' ? Number(row.gst_amount) : undefined,
+    gstBreakdown: row.gst_breakdown || undefined,
+    discountType: row.discount_type || undefined,
+    discountValue: typeof row.discount_value === 'number' ? Number(row.discount_value) : undefined,
+    discountAmount: typeof row.discount_amount === 'number' ? Number(row.discount_amount) : undefined,
+    discountLabel: row.discount_label || undefined,
     grandTotal: Number(row.grand_total) || 0,
     deliveryMode: row.delivery_mode === 'pickup' ? 'pickup' : 'delivery',
     customerName: row.customer_name,
@@ -150,16 +174,27 @@ export interface PublicStoreSettingsRow {
   notice_banner: string;
   same_day_paused: boolean;
   online_ordering_paused: boolean;
+  gst_enabled?: boolean | null;
+  default_gst_rate?: number | null;
+  discount_type?: 'none' | 'percent' | 'flat' | null;
+  discount_value?: number | null;
   updated_at: string;
 }
 
 export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSettings> {
-  return {
+  const patch: Partial<StoreSettings> = {
     noticeBanner: row.notice_banner || '',
     sameDayPaused: Boolean(row.same_day_paused),
     onlineOrderingPaused: Boolean(row.online_ordering_paused),
     updatedAt: row.updated_at,
   };
+  if (typeof row.gst_enabled === 'boolean') patch.gstEnabled = row.gst_enabled;
+  if (typeof row.default_gst_rate === 'number') patch.defaultGstRate = row.default_gst_rate;
+  if (row.discount_type === 'none' || row.discount_type === 'percent' || row.discount_type === 'flat') {
+    patch.discountType = row.discount_type;
+  }
+  if (typeof row.discount_value === 'number') patch.discountValue = row.discount_value;
+  return patch;
 }
 
 export async function fetchPublicCatalogState(): Promise<{
@@ -174,7 +209,7 @@ export async function fetchPublicCatalogState(): Promise<{
   const [ovRes, cpRes, stRes] = await Promise.all([
     supabase.from('catalog_overrides').select('product_id, patch'),
     supabase.from('custom_products').select('id, data').order('created_at', { ascending: false }),
-    supabase.from('store_settings').select('id, notice_banner, same_day_paused, online_ordering_paused, updated_at').eq('id', 1).maybeSingle(),
+    supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
   ]);
 
   if (ovRes.error && cpRes.error && stRes.error) {

@@ -66,35 +66,14 @@ export default function App() {
     }
   });
 
-  // Orders state persisted in localStorage
+  // Orders state persisted in localStorage (clean empty start for real launch)
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
       const saved = localStorage.getItem('az_orders');
-      if (saved) return JSON.parse(saved);
-      const atta = PRODUCTS.find((p) => p.id === 'aashirvaad-atta-10kg');
-      const oil = PRODUCTS.find((p) => p.id === 'gold-drop-5l');
-      const sampleItems: CartItem[] = [];
-      if (atta) sampleItems.push({ product: atta, quantity: 1 });
-      if (oil) sampleItems.push({ product: oil, quantity: 1 });
-      const sampleSubtotal = sampleItems.reduce((sum, it) => sum + it.product.price * it.quantity, 0);
-      return [
-        {
-          id: 'AZ-ORD-109482',
-          createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-          items: sampleItems,
-          subtotal: sampleSubtotal,
-          deliveryFee: 0,
-          grandTotal: sampleSubtotal,
-          deliveryMode: 'delivery',
-          customerName: 'Abdul Rahman',
-          customerPhone: '+91 74161 88179',
-          customerAddress: 'Near Jahanuma Road, Alinagar, Hyderabad – 500053',
-          deliverySlot: 'Today (Morning 8:00 AM – 12:00 PM)',
-          paymentMethod: 'cod',
-          status: 'Packing at Godown',
-          estimatedDelivery: 'Today by 11:30 AM · Free within 5 km'
-        }
-      ];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((o: Order) => o && o.id !== 'AZ-ORD-109482');
     } catch {
       return [];
     }
@@ -447,9 +426,16 @@ export default function App() {
     if (supabase) {
       supabase
         .from('orders')
-        .insert(orderToRow(newOrder))
-        .then(({ error }) => {
+        .insert(orderToRow(newOrder, true))
+        .then(async ({ error }) => {
           if (!error) {
+            setCloudReady(true);
+            showToast(`Order ${newOrder.id} sent to AZ & Co.!`);
+            return;
+          }
+          // Fallback if GST/discount SQL migration columns haven't been run yet on Supabase
+          const retry = await supabase!.from('orders').insert(orderToRow(newOrder, false));
+          if (!retry.error) {
             setCloudReady(true);
             showToast(`Order ${newOrder.id} sent to AZ & Co.!`);
           } else {
@@ -496,6 +482,39 @@ export default function App() {
       });
     }
     showToast(`Order ${orderId} updated to ${status}`);
+  };
+
+  const handleUpdateOrderBill = (orderId: string, updatedOrder: Order) => {
+    setOrders((prev) =>
+      prev.map((order) => (order.id === orderId ? updatedOrder : order))
+    );
+    setCloudOrders((prev) =>
+      prev.map((order) => (order.id === orderId ? updatedOrder : order))
+    );
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase
+        .from('orders')
+        .update({
+          gst_enabled: updatedOrder.gstEnabled ?? true,
+          gst_amount: Math.round(updatedOrder.gstAmount ?? 0),
+          gst_breakdown: updatedOrder.gstBreakdown ?? null,
+          discount_type: updatedOrder.discountType ?? 'none',
+          discount_value: Number(updatedOrder.discountValue ?? 0),
+          discount_amount: Math.round(updatedOrder.discountAmount ?? 0),
+          discount_label: updatedOrder.discountLabel ?? null,
+          grand_total: Math.round(updatedOrder.grandTotal)
+        })
+        .eq('id', orderId)
+        .then(async ({ error }) => {
+          if (error) {
+            await supabase!
+              .from('orders')
+              .update({ grand_total: Math.round(updatedOrder.grandTotal) })
+              .eq('id', orderId);
+          }
+        });
+    }
+    showToast(`Bill updated for ${orderId}`);
   };
 
   const handleUpdateQuoteStatus = (
@@ -595,13 +614,17 @@ export default function App() {
   const handleUpdateStoreSettings = (patch: Partial<StoreSettings>) => {
     setStoreSettings((prev) => {
       const next = { ...prev, ...patch };
-      if (
-        supabase &&
-        isOwnerEmail(ownerEmail) &&
-        (patch.noticeBanner !== undefined ||
-          patch.sameDayPaused !== undefined ||
-          patch.onlineOrderingPaused !== undefined)
-      ) {
+      const shouldSyncCloud =
+        patch.noticeBanner !== undefined ||
+        patch.sameDayPaused !== undefined ||
+        patch.onlineOrderingPaused !== undefined ||
+        patch.gstEnabled !== undefined ||
+        patch.defaultGstRate !== undefined ||
+        patch.discountType !== undefined ||
+        patch.discountValue !== undefined;
+
+      if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
+        const nowIso = new Date().toISOString();
         supabase
           .from('store_settings')
           .upsert({
@@ -609,10 +632,22 @@ export default function App() {
             notice_banner: next.noticeBanner,
             same_day_paused: next.sameDayPaused,
             online_ordering_paused: next.onlineOrderingPaused,
-            updated_at: new Date().toISOString()
+            gst_enabled: next.gstEnabled,
+            default_gst_rate: next.defaultGstRate,
+            discount_type: next.discountType,
+            discount_value: next.discountValue,
+            updated_at: nowIso
           })
-          .then(({ error }) => {
-            if (error) showToast('Could not sync shop settings');
+          .then(async ({ error }) => {
+            if (!error) return;
+            const retry = await supabase!.from('store_settings').upsert({
+              id: 1,
+              notice_banner: next.noticeBanner,
+              same_day_paused: next.sameDayPaused,
+              online_ordering_paused: next.onlineOrderingPaused,
+              updated_at: nowIso
+            });
+            if (retry.error) showToast('Could not sync shop settings');
           });
       }
       return next;
@@ -830,6 +865,7 @@ export default function App() {
           products={allProducts}
           wishlist={wishlist}
           cartQuantities={cartQtyMap}
+          storeSettings={storeSettings}
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={handleAddToCart}
           onUpdateQuantity={handleUpdateQuantity}
@@ -844,6 +880,7 @@ export default function App() {
         <WeddingBulkSection
           products={allProducts}
           cartQuantities={cartQtyMap}
+          storeSettings={storeSettings}
           onAddToCart={handleAddToCart}
           onUpdateQuantity={handleUpdateQuantity}
           onSelectForQuote={handleSelectProductForQuote}
@@ -961,6 +998,7 @@ export default function App() {
             storeSettings={storeSettings}
             onUpdateStoreSettings={handleUpdateStoreSettings}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onUpdateOrderBill={handleUpdateOrderBill}
             onUpdateQuoteStatus={handleUpdateQuoteStatus}
             onUpdateProduct={handleUpdateProduct}
             onBatchUpdateProducts={handleBatchUpdateProducts}

@@ -1,7 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle } from 'lucide-react';
 import { CartItem, Order, StoreSettings } from '../types';
-import { DEFAULT_STORE_SETTINGS, SHOP_INFO, parseLocationLabel, isPincodeWithinFiveKm } from '../lib/deliveryZone';
+import {
+  DEFAULT_STORE_SETTINGS,
+  SHOP_INFO,
+  calculateCartBill,
+  getProductGstRate,
+  parseLocationLabel,
+  isPincodeWithinFiveKm
+} from '../lib/deliveryZone';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -84,7 +91,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const MIN_ONLINE_ORDER = SHOP_INFO.minOnlineOrder;
   const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const bill = calculateCartBill(cart, storeSettings);
+  const subtotal = bill.subtotal;
   const containsBulk = cart.some(item => item.product.isBulk);
   const meetsMinimum = subtotal >= MIN_ONLINE_ORDER;
   const remainingForMin = Math.max(0, MIN_ONLINE_ORDER - subtotal);
@@ -92,7 +100,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   // Delivery is strictly within 5 km of the shop and always FREE (no delivery outside 5 km even paid)
   const deliveryFee = 0;
-  const grandTotal = subtotal + deliveryFee;
+  const grandTotal = bill.grandTotal;
 
   const handleProceedToCheckout = () => {
     if (storeSettings.onlineOrderingPaused) {
@@ -136,6 +144,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       items: [...cart],
       subtotal,
       deliveryFee,
+      gstEnabled: bill.gstEnabled,
+      gstAmount: bill.gstAmount,
+      gstBreakdown: {
+        zeroRatedSubtotal: bill.zeroRatedSubtotal,
+        taxableSubtotal: bill.taxableSubtotal,
+        gstRate: bill.defaultGstRate,
+      },
+      discountType: bill.discountType,
+      discountValue: bill.discountValue,
+      discountAmount: bill.discountAmount,
+      discountLabel: bill.discountLabel,
       grandTotal,
       deliveryMode,
       customerName,
@@ -244,11 +263,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <span className="text-stone-500">Delivery Window:</span>
                     <span className="font-medium text-stone-800">{lastPlacedOrder.estimatedDelivery}</span>
                   </div>
+                  {lastPlacedOrder.gstAmount && lastPlacedOrder.gstAmount > 0 ? (
+                    <div className="flex justify-between border-b border-stone-200 pb-2">
+                      <span className="text-stone-500">GST ({lastPlacedOrder.gstBreakdown?.gstRate ?? 5}% on taxable items):</span>
+                      <span className="font-mono text-stone-900">+₹{lastPlacedOrder.gstAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  ) : null}
+                  {lastPlacedOrder.discountAmount && lastPlacedOrder.discountAmount > 0 ? (
+                    <div className="flex justify-between border-b border-stone-200 pb-2">
+                      <span className="text-stone-500">{lastPlacedOrder.discountLabel || 'Discount'}:</span>
+                      <span className="font-mono text-emerald-700">-₹{lastPlacedOrder.discountAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between border-b border-stone-200 pb-2">
                     <span className="text-stone-500">Payment Due:</span>
                     <span className="font-bold font-mono text-stone-900">
                       ₹{lastPlacedOrder.grandTotal.toLocaleString('en-IN')} ({lastPlacedOrder.paymentMethod.toUpperCase()})
                     </span>
+                  </div>
+                  <div className="text-[10px] text-stone-500 font-mono border-b border-stone-200 pb-2">
+                    GSTIN: {SHOP_INFO.gstin} · FSSAI: {SHOP_INFO.fssai}
                   </div>
                   <div className="pt-1">
                     <span className="text-stone-500 block mb-1">Items ({lastPlacedOrder.items.length}):</span>
@@ -567,6 +601,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <span className="text-[11px] text-stone-400">
                           each
                         </span>
+                        {bill.gstEnabled && (
+                          <span className="text-[10px] font-mono text-stone-500">
+                            · GST {getProductGstRate(item.product, storeSettings)}%
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -670,6 +709,33 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     ₹{subtotal.toLocaleString('en-IN')}
                   </span>
                 </div>
+                {bill.gstEnabled ? (
+                  <>
+                    {bill.zeroRatedSubtotal > 0 && (
+                      <div className="flex justify-between text-[11px] text-stone-500">
+                        <span>Atta &amp; Pulses (0% GST)</span>
+                        <span className="font-mono">₹{bill.zeroRatedSubtotal.toLocaleString('en-IN')} · ₹0 GST</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span>GST ({bill.defaultGstRate}% on other items)</span>
+                      <span className="font-mono font-semibold text-stone-900">
+                        +₹{bill.gstAmount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between text-[11px] text-stone-500">
+                    <span>GST</span>
+                    <span className="font-mono">Not applied</span>
+                  </div>
+                )}
+                {bill.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-800 font-semibold">
+                    <span>{bill.discountLabel || 'Discount'}</span>
+                    <span className="font-mono">-₹{bill.discountAmount.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
                   <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
@@ -733,10 +799,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="text-center space-y-1 pt-1">
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-500">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Zero Third-Party Redirects · 100% In-App Processing</span>
+                  <span>GSTIN: {SHOP_INFO.gstin} · FSSAI: {SHOP_INFO.fssai}</span>
                 </div>
                 <p className="text-[10px] text-stone-400">
-                  Images are for reference only; actual packaging or item appearance may vary.
+                  {SHOP_INFO.imageDisclaimer}
                 </p>
               </div>
             </div>

@@ -151,7 +151,7 @@ export function calculateBulkRequirements(
       unit: 'kg',
       approxRate: 360,
       approxTotal: kitchenSpices * 360,
-      packingSpec: 'Sealed wholesale pouches'
+      packingSpec: 'Sealed event pouches'
     });
 
     if (includeDessert) {
@@ -209,7 +209,7 @@ export function calculateBulkRequirements(
       unit: 'kg',
       approxRate: 760,
       approxTotal: richGravyNuts * 760,
-      packingSpec: 'Master wholesale cartons'
+      packingSpec: 'Master event cartons'
     });
 
     const spicesPotli = Math.max(2, Math.ceil(safeGuests * 0.01));

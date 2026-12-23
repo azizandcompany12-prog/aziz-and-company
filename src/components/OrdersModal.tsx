@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw } from 'lucide-react';
 import { Order, WeddingQuoteRecord } from '../types';
+import { SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
 
 interface OrdersModalProps {
   isOpen: boolean;
@@ -289,7 +290,15 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                               <tr key={idx} className="hover:bg-stone-50">
                                 <td className="py-2.5 px-3">
                                   <span className="font-semibold text-stone-900 block">{item.product.name}</span>
-                                  <span className="text-[11px] text-stone-500">{item.product.packageSize}</span>
+                                  <span className="text-[11px] text-stone-500">
+                                    {item.product.packageSize}
+                                    {(currentOrder.gstAmount !== undefined || currentOrder.gstEnabled !== undefined) &&
+                                      ` · GST ${
+                                        currentOrder.gstEnabled === false
+                                          ? 0
+                                          : getBaseProductGstRate(item.product, currentOrder.gstBreakdown?.gstRate ?? 5)
+                                      }%`}
+                                  </span>
                                 </td>
                                 <td className="py-2.5 px-3 font-mono font-bold text-stone-800 tabular-nums">
                                   {item.quantity}
@@ -308,6 +317,34 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                               <td colSpan={3} className="py-2 px-3 text-stone-600">Subtotal</td>
                               <td className="py-2 px-3 text-right font-mono tabular-nums">₹{currentOrder.subtotal.toLocaleString('en-IN')}</td>
                             </tr>
+                            {currentOrder.gstBreakdown && currentOrder.gstBreakdown.zeroRatedSubtotal > 0 && (
+                              <tr>
+                                <td colSpan={3} className="py-1.5 px-3 text-stone-500 font-normal">Atta &amp; Pulses (0% GST)</td>
+                                <td className="py-1.5 px-3 text-right font-mono font-normal text-stone-500 tabular-nums">
+                                  ₹{currentOrder.gstBreakdown.zeroRatedSubtotal.toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            )}
+                            {currentOrder.gstAmount && currentOrder.gstAmount > 0 ? (
+                              <tr>
+                                <td colSpan={3} className="py-1.5 px-3 text-stone-600">
+                                  GST ({currentOrder.gstBreakdown?.gstRate ?? 5}% on taxable items)
+                                </td>
+                                <td className="py-1.5 px-3 text-right font-mono tabular-nums">
+                                  +₹{currentOrder.gstAmount.toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            ) : null}
+                            {currentOrder.discountAmount && currentOrder.discountAmount > 0 ? (
+                              <tr className="text-emerald-800">
+                                <td colSpan={3} className="py-1.5 px-3">
+                                  {currentOrder.discountLabel || 'Discount'}
+                                </td>
+                                <td className="py-1.5 px-3 text-right font-mono tabular-nums">
+                                  -₹{currentOrder.discountAmount.toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            ) : null}
                             <tr>
                               <td colSpan={3} className="py-2 px-3 text-stone-600">Delivery Logistics</td>
                               <td className="py-2 px-3 text-right font-mono text-emerald-800 tabular-nums">
@@ -446,9 +483,9 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-stone-200 bg-[#FAF9F5] flex items-center justify-between">
-          <div className="text-xs text-stone-500">
-            Official AZ &amp; Co. In-App Digital Ledger · FSSAI #10022011000438
+        <div className="px-6 py-4 border-t border-stone-200 bg-[#FAF9F5] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="text-[11px] text-stone-500">
+            {SHOP_INFO.name} · {SHOP_INFO.address} · <span className="font-mono">GSTIN: {SHOP_INFO.gstin}</span> · <span className="font-mono">FSSAI: {SHOP_INFO.fssai}</span>
           </div>
           <button
             onClick={onClose}

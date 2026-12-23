@@ -75,7 +75,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = ({
       guests: 250,
       type: 'traditional-meal' as const,
       dessert: true,
-      desc: 'Old Sona Masoori, Latur Fatka Toor Dal, Bilona Cow Ghee, Filtered Groundnut Oil, Kolhapuri Jaggery'
+      desc: 'Old Sona Masoori, Latur Fatka Toor Dal, Pure Cow Ghee, Filtered Groundnut Oil, Kolhapuri Jaggery'
     }
   ];
 

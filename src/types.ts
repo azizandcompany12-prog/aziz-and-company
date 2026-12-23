@@ -31,6 +31,7 @@ export interface Product {
   description: string;
   origin?: string;
   weddingRecommended?: boolean;
+  gstRate?: number;
 }
 
 export interface CartItem {
@@ -71,12 +72,25 @@ export interface QuoteFormData {
 
 export type OrderStatus = 'Confirmed' | 'Packing at Godown' | 'Out for Delivery' | 'Delivered';
 
+export interface OrderGstBreakdown {
+  zeroRatedSubtotal: number;
+  taxableSubtotal: number;
+  gstRate: number;
+}
+
 export interface Order {
   id: string;
   createdAt: string;
   items: CartItem[];
   subtotal: number;
   deliveryFee: number;
+  gstEnabled?: boolean;
+  gstAmount?: number;
+  gstBreakdown?: OrderGstBreakdown;
+  discountType?: 'none' | 'percent' | 'flat';
+  discountValue?: number;
+  discountAmount?: number;
+  discountLabel?: string;
   grandTotal: number;
   deliveryMode: 'delivery' | 'pickup';
   customerName: string;
@@ -96,6 +110,10 @@ export interface StoreSettings {
   noticeBanner: string;
   sameDayPaused: boolean;
   onlineOrderingPaused: boolean;
+  gstEnabled: boolean;
+  defaultGstRate: number;
+  discountType: 'none' | 'percent' | 'flat';
+  discountValue: number;
   updatedAt?: string;
 }
 

@@ -1,12 +1,20 @@
-import { Order, StoreSettings } from '../types';
+import { CartItem, Order, Product, StoreSettings } from '../types';
 
 export const SHOP_INFO = {
   name: 'AZ & Co.',
+  tradeName: 'Aziz & Co',
   address: '19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad',
+  registeredAddress:
+    'Ground Floor, 19-3-543/1/14, Akbar Function Hall, Almas X Road Jahanuma, Near Hyderabad Food Court, Shamsher Gunj, Hyderabad, Telangana - 500053',
   phones: ['+91 74161 88179', '+91 97043 79729'],
   email: 'azizandcompany12@gmail.com',
   hours: 'Open daily 7:00 AM – 10:00 PM',
   minOnlineOrder: 2500,
+  gstin: '36ALOPU8967D2Z8',
+  fssai: '23626034002316',
+  fssaiImage: '/assets/aistudio/IMG-20261222-WA0118_1dbef67f.jpg',
+  imageDisclaimer:
+    'Images are for reference only. Product appearance may vary slightly. Quality assured.',
 };
 
 export interface VerifiedZone {
@@ -37,7 +45,149 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   noticeBanner: '',
   sameDayPaused: false,
   onlineOrderingPaused: false,
+  gstEnabled: true,
+  defaultGstRate: 5,
+  discountType: 'none',
+  discountValue: 0,
 };
+
+const ZERO_GST_PULSE_IDS = new Set([
+  'masoor-dal-1kg',
+  'chana-dal-1kg',
+  'moong-dal-1kg',
+  'mash-dal-1kg',
+  'tuwar-dal-1kg',
+  'gindu-mash-1kg',
+  'kacha-chana-1kg',
+  'phula-chana-dal-1kg',
+  'kabuli-chana-1kg',
+  'rajma-1kg',
+  'hari-moong-1kg',
+  'batana-1kg',
+  'lobha-white-1kg',
+  'lal-lobha-1kg',
+]);
+
+/**
+ * Per client rule: Atta & Pulses/Dals attract 0% GST; everything else defaults to 5% GST.
+ * Admin can override gstRate per item or toggle GST globally from Owner Dashboard.
+ */
+export function isDefaultZeroGstItem(product: Product): boolean {
+  const id = (product.id || '').toLowerCase();
+  const name = (product.name || '').toLowerCase();
+  if (ZERO_GST_PULSE_IDS.has(id)) return true;
+  if (/\batta\b/.test(name) || id.includes('-atta')) return true;
+  if (
+    /\b(toor|tuwar|moong|masoor|urad|mash|chana|rajma|lobia|lobha|dal|lentil|pulses?)\b/.test(name) &&
+    !name.includes('dalda') &&
+    !name.includes('dalchini')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function getBaseProductGstRate(
+  product: Product,
+  defaultGstRate = DEFAULT_STORE_SETTINGS.defaultGstRate
+): number {
+  if (typeof product.gstRate === 'number' && !Number.isNaN(product.gstRate) && product.gstRate >= 0) {
+    return product.gstRate;
+  }
+  if (isDefaultZeroGstItem(product)) return 0;
+  return Math.max(0, Number.isNaN(defaultGstRate) ? 5 : defaultGstRate);
+}
+
+export function getProductGstRate(product: Product, settings: StoreSettings): number {
+  if (!settings.gstEnabled) return 0;
+  return getBaseProductGstRate(product, settings.defaultGstRate);
+}
+
+export interface DiscountOverride {
+  discountType: 'none' | 'percent' | 'flat';
+  discountValue: number;
+}
+
+export interface BillCalculation {
+  subtotal: number;
+  zeroRatedSubtotal: number;
+  taxableSubtotal: number;
+  gstEnabled: boolean;
+  defaultGstRate: number;
+  gstAmount: number;
+  totalBeforeDiscount: number;
+  discountType: 'none' | 'percent' | 'flat';
+  discountValue: number;
+  discountAmount: number;
+  discountLabel?: string;
+  grandTotal: number;
+}
+
+export function calculateCartBill(
+  items: CartItem[],
+  settings: StoreSettings,
+  override?: { gstEnabled?: boolean; defaultGstRate?: number; discount?: DiscountOverride }
+): BillCalculation {
+  const gstEnabled = override?.gstEnabled ?? settings.gstEnabled;
+  const defaultGstRate = Math.max(0, override?.defaultGstRate ?? settings.defaultGstRate ?? 5);
+  const effectiveSettings: StoreSettings = {
+    ...settings,
+    gstEnabled,
+    defaultGstRate,
+  };
+
+  let subtotal = 0;
+  let zeroRatedSubtotal = 0;
+  let taxableSubtotal = 0;
+  let rawGst = 0;
+
+  for (const item of items) {
+    const lineTotal = (Number(item.product.price) || 0) * (Number(item.quantity) || 0);
+    subtotal += lineTotal;
+    const rate = getProductGstRate(item.product, effectiveSettings);
+    if (rate > 0) {
+      taxableSubtotal += lineTotal;
+      rawGst += lineTotal * (rate / 100);
+    } else {
+      zeroRatedSubtotal += lineTotal;
+    }
+  }
+
+  const gstAmount = gstEnabled ? Math.round(rawGst) : 0;
+  const totalBeforeDiscount = Math.round(subtotal) + gstAmount;
+
+  const discountType = override?.discount?.discountType ?? settings.discountType ?? 'none';
+  const rawDiscountVal = Math.max(0, Number(override?.discount?.discountValue ?? settings.discountValue ?? 0));
+
+  let discountAmount = 0;
+  let discountLabel: string | undefined;
+
+  if (discountType === 'percent' && rawDiscountVal > 0) {
+    const clampedPct = Math.min(100, rawDiscountVal);
+    discountAmount = Math.round(totalBeforeDiscount * (clampedPct / 100));
+    discountLabel = `Discount (${clampedPct}%)`;
+  } else if (discountType === 'flat' && rawDiscountVal > 0) {
+    discountAmount = Math.min(totalBeforeDiscount, Math.round(rawDiscountVal));
+    discountLabel = `Discount (₹${discountAmount.toLocaleString('en-IN')})`;
+  }
+
+  const grandTotal = Math.max(0, totalBeforeDiscount - discountAmount);
+
+  return {
+    subtotal: Math.round(subtotal),
+    zeroRatedSubtotal: Math.round(zeroRatedSubtotal),
+    taxableSubtotal: Math.round(taxableSubtotal),
+    gstEnabled,
+    defaultGstRate,
+    gstAmount,
+    totalBeforeDiscount,
+    discountType,
+    discountValue: rawDiscountVal,
+    discountAmount,
+    discountLabel,
+    grandTotal,
+  };
+}
 
 export function extractPincode(text: string): string | null {
   const match = text.match(/\b(5\d{5}|\d{6})\b/);
@@ -69,9 +219,10 @@ export function formatPaymentLabel(method: Order['paymentMethod']): string {
 
 export function formatOrderPlainTextSlip(order: Order): string {
   const lines: string[] = [
-    `${SHOP_INFO.name} — PACKING SLIP & BILL`,
+    `${SHOP_INFO.name} (${SHOP_INFO.tradeName}) — PACKING SLIP & BILL`,
     `${SHOP_INFO.address}`,
     `Tel: ${SHOP_INFO.phones.join(' / ')}`,
+    `GSTIN: ${SHOP_INFO.gstin} | FSSAI Reg: ${SHOP_INFO.fssai}`,
     '----------------------------------------',
     `Order ID: ${order.id}`,
     `Date: ${new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
@@ -99,16 +250,29 @@ export function formatOrderPlainTextSlip(order: Order): string {
   order.items.forEach((it, idx) => {
     const lineTotal = it.product.price * it.quantity;
     const localSuffix = it.product.regionalName ? ` (${it.product.regionalName})` : '';
+    const itemRate =
+      order.gstEnabled === false ? 0 : getBaseProductGstRate(it.product, order.gstBreakdown?.gstRate ?? 5);
+    const gstSuffix = order.gstAmount !== undefined || order.gstEnabled !== undefined ? ` [GST ${itemRate}%]` : '';
     lines.push(
-      `${idx + 1}. ${it.product.name}${localSuffix} · ${it.product.packageSize} × ${it.quantity} = ₹${lineTotal.toLocaleString('en-IN')}`
+      `${idx + 1}. ${it.product.name}${localSuffix} · ${it.product.packageSize} × ${it.quantity} = ₹${lineTotal.toLocaleString('en-IN')}${gstSuffix}`
     );
   });
 
   lines.push('----------------------------------------');
   lines.push(`Subtotal: ₹${order.subtotal.toLocaleString('en-IN')}`);
+  if (order.gstBreakdown && order.gstBreakdown.zeroRatedSubtotal > 0) {
+    lines.push(`Atta & Pulses (0% GST): ₹${order.gstBreakdown.zeroRatedSubtotal.toLocaleString('en-IN')}`);
+  }
+  if (order.gstAmount && order.gstAmount > 0) {
+    lines.push(`GST (${order.gstBreakdown?.gstRate ?? 5}% on taxable items): +₹${order.gstAmount.toLocaleString('en-IN')}`);
+  }
+  if (order.discountAmount && order.discountAmount > 0) {
+    lines.push(`${order.discountLabel || 'Discount'}: -₹${order.discountAmount.toLocaleString('en-IN')}`);
+  }
   lines.push(`Delivery: ${order.deliveryFee === 0 ? 'FREE' : `₹${order.deliveryFee.toLocaleString('en-IN')}`}`);
   lines.push(`GRAND TOTAL: ₹${order.grandTotal.toLocaleString('en-IN')}`);
   lines.push('----------------------------------------');
+  lines.push(SHOP_INFO.imageDisclaimer);
   lines.push('Thank you for shopping with AZ & Co.');
 
   return lines.join('\n');

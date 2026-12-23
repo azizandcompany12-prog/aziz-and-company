@@ -73,7 +73,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
 - Pure Desi Cow Ghee: 1 x 15L Commercial Tin
 - Refined Sunflower Cooking Oil: 2 x 15L Tins
 - Grade W320 Whole Cashews: 1 x 10kg Vacuum Crate
-- California Almonds: 1 x 10kg Wholesale Box
+- California Almonds: 1 x 10kg Event Box
 - Kashmiri Kesar (Saffron): 25g Presentation Tin
 - Whole Shahi Garam Masala Mix: 5 kg Potli (Cinnamon, Green Cardamom, Cloves, Mace, Star Anise)
 - M-30 Crystal Sugar: 1 x 50kg HDPE Sack
@@ -103,7 +103,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
       guestCount: formData.guestCount,
       menuType: formData.menuType,
       deliveryLocation: formData.deliveryLocation || 'Venue details to be verified',
-      customGroceryList: formData.customGroceryList || 'Standard wholesale catering menu pack',
+      customGroceryList: formData.customGroceryList || 'Standard function catering essentials list',
       urgentDispatch: formData.urgentDispatch,
       status: 'Received',
       estimatedCost: formData.guestCount * 145,
@@ -223,7 +223,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
                   name="deliveryLocation"
                   value={formData.deliveryLocation}
                   onChange={handleChange}
-                  placeholder="e.g. Royal Palace Banquet, Grand Trunk Road, Hall 2 (or City &amp; Landmark)"
+                  placeholder="e.g. Function Hall near Falaknuma / Shah Ali Banda, Hyderabad"
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
@@ -330,7 +330,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = ({
                   required
                   value={formData.fullName}
                   onChange={handleChange}
-                  placeholder="e.g. Haji Abdul Rahman / Rajesh Sharma"
+                  placeholder="e.g. Mohd. Imran / Abdul Rahman"
                   className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>

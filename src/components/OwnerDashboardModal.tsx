@@ -32,8 +32,10 @@ import { Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuo
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
+  calculateCartBill,
   formatOrderPlainTextSlip,
-  formatPaymentLabel
+  formatPaymentLabel,
+  getBaseProductGstRate
 } from '../lib/deliveryZone';
 import {
   OWNER_EMAIL,
@@ -55,6 +57,7 @@ interface OwnerDashboardModalProps {
   storeSettings?: StoreSettings;
   onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateOrderBill?: (orderId: string, updatedOrder: Order) => void;
   onUpdateQuoteStatus: (quoteId: string, status: WeddingQuoteRecord['status']) => void;
   onUpdateProduct: (productId: string, patch: Partial<Product>) => void;
   onBatchUpdateProducts: (patches: Record<string, Partial<Product>>) => void;
@@ -69,6 +72,7 @@ type CatalogViewMode = 'list' | 'sheet';
 interface RateDraft {
   price: string;
   mrp: string;
+  gstRate: string;
   pricePending: boolean;
   inStock: boolean;
 }
@@ -124,6 +128,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   storeSettings = DEFAULT_STORE_SETTINGS,
   onUpdateStoreSettings,
   onUpdateOrderStatus,
+  onUpdateOrderBill,
   onUpdateQuoteStatus,
   onUpdateProduct,
   onBatchUpdateProducts,
@@ -167,13 +172,26 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [newUnit, setNewUnit] = useState('kg');
   const [newPrice, setNewPrice] = useState('');
   const [newMrp, setNewMrp] = useState('');
+  const [newGstRate, setNewGstRate] = useState('5');
   const [newPending, setNewPending] = useState(false);
   const [newImage, setNewImage] = useState<string>('/images/hero_grocery_store.jpg');
   const [newFormError, setNewFormError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Per-order bill adjustment state (inside Packing Slip)
+  const [slipGstEnabled, setSlipGstEnabled] = useState<boolean>(true);
+  const [slipDiscountType, setSlipDiscountType] = useState<'none' | 'percent' | 'flat'>('none');
+  const [slipDiscountValue, setSlipDiscountValue] = useState<string>('');
+
   // Settings form state
   const [noticeDraft, setNoticeDraft] = useState(storeSettings.noticeBanner || '');
+  const [defaultGstDraft, setDefaultGstDraft] = useState(String(storeSettings.defaultGstRate ?? 5));
+  const [storeDiscountTypeDraft, setStoreDiscountTypeDraft] = useState<'none' | 'percent' | 'flat'>(
+    storeSettings.discountType || 'none'
+  );
+  const [storeDiscountValueDraft, setStoreDiscountValueDraft] = useState(
+    storeSettings.discountValue ? String(storeSettings.discountValue) : ''
+  );
   const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [newPinDraft, setNewPinDraft] = useState('');
   const [confirmPinDraft, setConfirmPinDraft] = useState('');
@@ -292,6 +310,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     if (pinInput.trim() === activePin) {
       setPinUnlocked(true);
       setNoticeDraft(storeSettings.noticeBanner || '');
+      setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
+      setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
+      setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
       setPinError('');
       setPinInput('');
     } else {
@@ -322,6 +343,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         setAuthError(error.message || 'Sign in failed. Check your email and password.');
       } else {
         setNoticeDraft(storeSettings.noticeBanner || '');
+        setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
+        setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
+        setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
         setAuthPassword('');
         setAuthError('');
       }
@@ -372,6 +396,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       packageSize: product.packageSize,
       price: product.price,
       mrp: product.mrp,
+      gstRate: getBaseProductGstRate(product, storeSettings.defaultGstRate),
       pricePending: Boolean(product.pricePending),
       inStock: product.inStock
     });
@@ -380,6 +405,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const saveEdit = (productId: string) => {
     const numericPrice = Number(editDraft.price ?? 0);
     const numericMrp = Number(editDraft.mrp ?? numericPrice);
+    const numericGst = Number(editDraft.gstRate);
     const isPending = Boolean(editDraft.pricePending || numericPrice <= 0);
     onUpdateProduct(productId, {
       name: (editDraft.name || '').trim() || undefined,
@@ -387,6 +413,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       packageSize: (editDraft.packageSize || '').trim() || undefined,
       price: isPending ? 0 : Math.max(0, Math.round(numericPrice)),
       mrp: isPending ? 0 : Math.max(Math.round(numericPrice), Math.round(numericMrp)),
+      gstRate: !Number.isNaN(numericGst) && numericGst >= 0 ? Math.min(28, numericGst) : undefined,
       pricePending: isPending || undefined,
       inStock: editDraft.inStock ?? true
     });
@@ -400,6 +427,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       const current: RateDraft = prev[product.id] || {
         price: product.price > 0 ? String(product.price) : '',
         mrp: product.mrp > 0 ? String(product.mrp) : '',
+        gstRate: String(getBaseProductGstRate(product, storeSettings.defaultGstRate)),
         pricePending: Boolean(product.pricePending),
         inStock: product.inStock
       };
@@ -422,9 +450,15 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         : Number.isNaN(parsedMrp) || parsedMrp < cleanPrice
         ? cleanPrice
         : Math.round(parsedMrp);
+      const parsedGst = Number(draft.gstRate);
+      const cleanGst =
+        draft.gstRate.trim() !== '' && !Number.isNaN(parsedGst) && parsedGst >= 0
+          ? Math.min(28, parsedGst)
+          : undefined;
       patches[id] = {
         price: cleanPrice,
         mrp: cleanMrp,
+        gstRate: cleanGst,
         pricePending: isPending || undefined,
         inStock: draft.inStock
       };
@@ -461,6 +495,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       return;
     }
     const mrpNum = newMrp ? Math.max(priceNum, Number(newMrp)) : priceNum;
+    const parsedNewGst = Number(newGstRate);
     const newItem: Product = {
       id: `custom-${Date.now()}`,
       name: trimmedName,
@@ -471,6 +506,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       unit: newUnit.trim() || 'pack',
       price: newPending ? 0 : Math.round(priceNum),
       mrp: newPending ? 0 : Math.round(mrpNum),
+      gstRate: !Number.isNaN(parsedNewGst) && parsedNewGst >= 0 ? Math.min(28, parsedNewGst) : undefined,
       pricePending: newPending || undefined,
       rating: 4.8,
       reviewCount: 1,
@@ -487,11 +523,65 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewUnit('kg');
     setNewPrice('');
     setNewMrp('');
+    setNewGstRate('5');
     setNewPending(false);
     setNewImage('/images/hero_grocery_store.jpg');
     setNewFormError('');
     setShowAddForm(false);
     flashFeedback(`Added "${trimmedName}" to store`);
+  };
+
+  const openPackingSlip = (order: Order) => {
+    setSelectedSlipOrderId(order.id);
+    setSlipGstEnabled(order.gstEnabled ?? true);
+    setSlipDiscountType(order.discountType ?? 'none');
+    setSlipDiscountValue(order.discountValue ? String(order.discountValue) : '');
+  };
+
+  const handleApplySlipBilling = (order: Order) => {
+    if (!onUpdateOrderBill) return;
+    const numericVal = Math.max(0, Number(slipDiscountValue) || 0);
+    const bill = calculateCartBill(order.items, storeSettings, {
+      gstEnabled: slipGstEnabled,
+      defaultGstRate: order.gstBreakdown?.gstRate ?? storeSettings.defaultGstRate ?? 5,
+      discount: {
+        discountType: slipDiscountType,
+        discountValue: numericVal,
+      },
+    });
+    const updatedOrder: Order = {
+      ...order,
+      gstEnabled: bill.gstEnabled,
+      gstAmount: bill.gstAmount,
+      gstBreakdown: {
+        zeroRatedSubtotal: bill.zeroRatedSubtotal,
+        taxableSubtotal: bill.taxableSubtotal,
+        gstRate: bill.defaultGstRate,
+      },
+      discountType: bill.discountType,
+      discountValue: bill.discountValue,
+      discountAmount: bill.discountAmount,
+      discountLabel: bill.discountLabel,
+      grandTotal: bill.grandTotal,
+    };
+    onUpdateOrderBill(order.id, updatedOrder);
+    flashFeedback('GST & discount updated on bill');
+  };
+
+  const handleSaveGstDiscountSettings = () => {
+    const parsedGst = Number(defaultGstDraft);
+    const cleanGst = !Number.isNaN(parsedGst) && parsedGst >= 0 ? Math.min(28, parsedGst) : 5;
+    const parsedDisc = Math.max(0, Number(storeDiscountValueDraft) || 0);
+    const cleanDisc = storeDiscountTypeDraft === 'percent' ? Math.min(100, parsedDisc) : parsedDisc;
+    onUpdateStoreSettings({
+      defaultGstRate: cleanGst,
+      discountType: storeDiscountTypeDraft,
+      discountValue: storeDiscountTypeDraft === 'none' ? 0 : cleanDisc,
+      updatedAt: new Date().toISOString(),
+    });
+    setDefaultGstDraft(String(cleanGst));
+    setStoreDiscountValueDraft(storeDiscountTypeDraft === 'none' ? '' : String(cleanDisc));
+    flashFeedback('GST & discount settings saved');
   };
 
   const handleSaveNotice = () => {
@@ -947,23 +1037,85 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     </div>
                   </div>
 
+                  {/* Per-order GST & Discount Adjustment Bar (Owner Only, hidden on print) */}
+                  {onUpdateOrderBill && (
+                    <div className="no-print bg-emerald-50/70 border border-emerald-900/15 rounded-xl p-3.5 max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-3 text-xs">
+                      <div className="flex flex-wrap items-end gap-3">
+                        <label className="flex items-center gap-2 pb-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={slipGstEnabled}
+                            onChange={(e) => setSlipGstEnabled(e.target.checked)}
+                            className="w-4 h-4 accent-[#06281E]"
+                          />
+                          <span className="font-semibold text-stone-800">Apply GST (0% Atta/Pulses, {selectedSlipOrder.gstBreakdown?.gstRate ?? storeSettings.defaultGstRate}% others)</span>
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="text-[11px] font-semibold text-stone-600 block">Discount</span>
+                          <select
+                            value={slipDiscountType}
+                            onChange={(e) => setSlipDiscountType(e.target.value as 'none' | 'percent' | 'flat')}
+                            className="px-2.5 py-1.5 bg-white border border-stone-300 rounded-md"
+                          >
+                            <option value="none">No discount</option>
+                            <option value="percent">Percent (%)</option>
+                            <option value="flat">Flat (₹)</option>
+                          </select>
+                        </label>
+                        {slipDiscountType !== 'none' && (
+                          <label className="space-y-0.5">
+                            <span className="text-[11px] font-semibold text-stone-600 block">
+                              {slipDiscountType === 'percent' ? 'Discount %' : 'Discount ₹'}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={slipDiscountType === 'percent' ? 100 : undefined}
+                              value={slipDiscountValue}
+                              onChange={(e) => setSlipDiscountValue(e.target.value)}
+                              placeholder="0"
+                              className="w-24 px-2.5 py-1.5 font-mono bg-white border border-stone-300 rounded-md"
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleApplySlipBilling(selectedSlipOrder)}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Update Bill
+                      </button>
+                    </div>
+                  )}
+
                   {/* Print-Ready Packing Slip Sheet */}
                   <div
                     id="az-packing-slip-print"
                     className="bg-white rounded-xl border border-stone-300 p-5 sm:p-8 max-w-3xl mx-auto space-y-5 text-stone-900"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-stone-300">
-                      <div className="space-y-0.5">
-                        <h3 className="font-serif text-2xl font-bold text-stone-900">
-                          {SHOP_INFO.name}
-                        </h3>
-                        <p className="text-xs text-stone-600">{SHOP_INFO.address}</p>
-                        <p className="text-xs text-stone-600 font-mono tabular-nums">
-                          {SHOP_INFO.phones.join(' · ')} · {SHOP_INFO.email}
-                        </p>
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={SHOP_INFO.fssaiImage}
+                          alt={`FSSAI Registration ${SHOP_INFO.fssai}`}
+                          className="w-16 h-16 rounded-lg border border-stone-200 object-contain bg-[#FFFDF7] shrink-0"
+                        />
+                        <div className="space-y-0.5">
+                          <h3 className="font-serif text-2xl font-bold text-stone-900">
+                            {SHOP_INFO.name} <span className="text-sm font-sans font-normal text-stone-500">({SHOP_INFO.tradeName})</span>
+                          </h3>
+                          <p className="text-xs text-stone-600">{SHOP_INFO.address}</p>
+                          <p className="text-xs text-stone-600 font-mono tabular-nums">
+                            {SHOP_INFO.phones.join(' · ')} · {SHOP_INFO.email}
+                          </p>
+                          <p className="text-[11px] font-mono font-semibold text-stone-700">
+                            GSTIN: {SHOP_INFO.gstin} · FSSAI Reg: {SHOP_INFO.fssai}
+                          </p>
+                        </div>
                       </div>
                       <div className="sm:text-right text-xs space-y-0.5">
-                        <div className="font-semibold text-stone-500">Packing Slip &amp; Bill</div>
+                        <div className="font-semibold text-stone-500">Packing Slip &amp; Tax Bill</div>
                         <div className="font-mono text-base font-bold text-stone-900 tabular-nums">
                           {selectedSlipOrder.id}
                         </div>
@@ -1020,6 +1172,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             <th className="py-2 pr-2 font-semibold w-8">Chk</th>
                             <th className="py-2 pr-3 font-semibold">Item &amp; Pack Size</th>
                             <th className="py-2 px-2 font-semibold text-right w-14">Qty</th>
+                            <th className="py-2 px-2 font-semibold text-right w-16">GST</th>
                             <th className="py-2 px-2 font-semibold text-right w-20">Rate</th>
                             <th className="py-2 pl-2 font-semibold text-right w-24">Amount</th>
                           </tr>
@@ -1027,6 +1180,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         <tbody className="divide-y divide-stone-100">
                           {selectedSlipOrder.items.map((it) => {
                             const amount = it.product.price * it.quantity;
+                            const itemGstRate =
+                              selectedSlipOrder.gstEnabled === false
+                                ? 0
+                                : getBaseProductGstRate(
+                                    it.product,
+                                    selectedSlipOrder.gstBreakdown?.gstRate ?? storeSettings.defaultGstRate ?? 5
+                                  );
                             return (
                               <tr key={it.product.id}>
                                 <td className="py-2.5 pr-2 align-top">
@@ -1043,6 +1203,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   {it.quantity}
                                 </td>
                                 <td className="py-2.5 px-2 text-right font-mono text-stone-600 tabular-nums align-top">
+                                  {itemGstRate}%
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono text-stone-600 tabular-nums align-top">
                                   ₹{it.product.price.toLocaleString('en-IN')}
                                 </td>
                                 <td className="py-2.5 pl-2 text-right font-mono font-bold text-stone-900 tabular-nums align-top">
@@ -1057,18 +1220,37 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
                     {/* Totals */}
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-3 border-t border-stone-300">
-                      <div className="text-[11px] text-stone-500 space-y-4">
+                      <div className="text-[11px] text-stone-500 space-y-2">
                         <p>{selectedSlipOrder.items.length} line item(s) · {selectedSlipOrder.items.reduce((s, it) => s + it.quantity, 0)} total units</p>
+                        <p className="max-w-xs text-[10px] leading-snug">{SHOP_INFO.imageDisclaimer}</p>
                         <div className="pt-2 border-t border-dashed border-stone-300 w-48">
                           Packed / Checked By
                         </div>
                       </div>
 
-                      <div className="w-full sm:w-60 space-y-1.5 text-xs">
+                      <div className="w-full sm:w-64 space-y-1.5 text-xs">
                         <div className="flex justify-between text-stone-600">
                           <span>Subtotal</span>
                           <span className="font-mono tabular-nums">₹{selectedSlipOrder.subtotal.toLocaleString('en-IN')}</span>
                         </div>
+                        {selectedSlipOrder.gstBreakdown && selectedSlipOrder.gstBreakdown.zeroRatedSubtotal > 0 && (
+                          <div className="flex justify-between text-[11px] text-stone-500">
+                            <span>Atta &amp; Pulses (0% GST)</span>
+                            <span className="font-mono tabular-nums">₹{selectedSlipOrder.gstBreakdown.zeroRatedSubtotal.toLocaleString('en-IN')}</span>
+                          </div>
+                        )}
+                        {selectedSlipOrder.gstAmount && selectedSlipOrder.gstAmount > 0 ? (
+                          <div className="flex justify-between text-stone-700">
+                            <span>GST ({selectedSlipOrder.gstBreakdown?.gstRate ?? 5}% on taxable)</span>
+                            <span className="font-mono tabular-nums">+₹{selectedSlipOrder.gstAmount.toLocaleString('en-IN')}</span>
+                          </div>
+                        ) : null}
+                        {selectedSlipOrder.discountAmount && selectedSlipOrder.discountAmount > 0 ? (
+                          <div className="flex justify-between text-emerald-800 font-semibold">
+                            <span>{selectedSlipOrder.discountLabel || 'Discount'}</span>
+                            <span className="font-mono tabular-nums">-₹{selectedSlipOrder.discountAmount.toLocaleString('en-IN')}</span>
+                          </div>
+                        ) : null}
                         <div className="flex justify-between text-stone-600">
                           <span>Delivery</span>
                           <span className="font-mono">
@@ -1076,7 +1258,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           </span>
                         </div>
                         <div className="flex justify-between text-base font-bold text-stone-900 pt-1.5 border-t border-stone-300">
-                          <span>Total</span>
+                          <span>Total Payable</span>
                           <span className="font-mono tabular-nums">₹{selectedSlipOrder.grandTotal.toLocaleString('en-IN')}</span>
                         </div>
                       </div>
@@ -1137,7 +1319,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                               </span>
                               <button
                                 type="button"
-                                onClick={() => setSelectedSlipOrderId(order.id)}
+                                onClick={() => openPackingSlip(order)}
                                 className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
                                 <Printer className="w-3.5 h-3.5 text-[#06281E]" />
@@ -1430,6 +1612,19 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] disabled:opacity-50"
                           />
                         </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">GST Rate (%)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={28}
+                            step={0.5}
+                            value={newGstRate}
+                            onChange={(e) => setNewGstRate(e.target.value)}
+                            placeholder="0 or 5"
+                            className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -1480,6 +1675,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             <th className="py-2.5 px-3 font-semibold">Item</th>
                             <th className="py-2.5 px-2 font-semibold w-28 text-right">Price (₹)</th>
                             <th className="py-2.5 px-2 font-semibold w-28 text-right">MRP (₹)</th>
+                            <th className="py-2.5 px-2 font-semibold w-20 text-right">GST %</th>
                             <th className="py-2.5 px-2 font-semibold w-20 text-center">Ask Rate</th>
                             <th className="py-2.5 px-3 font-semibold w-24 text-center">Stock</th>
                           </tr>
@@ -1489,6 +1685,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             const draft = rateDrafts[product.id];
                             const priceVal = draft ? draft.price : product.price > 0 ? String(product.price) : '';
                             const mrpVal = draft ? draft.mrp : product.mrp > 0 ? String(product.mrp) : '';
+                            const gstVal = draft
+                              ? draft.gstRate
+                              : String(getBaseProductGstRate(product, storeSettings.defaultGstRate));
                             const pendingVal = draft ? draft.pricePending : Boolean(product.pricePending);
                             const stockVal = draft ? draft.inStock : product.inStock;
                             const isDirty = Boolean(draft);
@@ -1523,6 +1722,18 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     placeholder="—"
                                     onChange={(e) => updateRateDraftField(product, { mrp: e.target.value })}
                                     className="w-24 px-2 py-1.5 text-right font-mono tabular-nums bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#06281E] disabled:bg-stone-100 disabled:text-stone-400"
+                                  />
+                                </td>
+                                <td className="py-2 px-2 text-right">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={28}
+                                    step={0.5}
+                                    value={gstVal}
+                                    aria-label={`GST rate for ${product.name}`}
+                                    onChange={(e) => updateRateDraftField(product, { gstRate: e.target.value })}
+                                    className="w-16 px-2 py-1.5 text-right font-mono tabular-nums bg-white border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#06281E]"
                                   />
                                 </td>
                                 <td className="py-2 px-2 text-center">
@@ -1595,6 +1806,18 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     className="w-full px-2.5 py-1.5 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-md disabled:opacity-50"
                                   />
                                 </label>
+                                <label className="sm:col-span-2 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">GST %</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={28}
+                                    step={0.5}
+                                    value={editDraft.gstRate ?? getBaseProductGstRate(product, storeSettings.defaultGstRate)}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, gstRate: Number(e.target.value) }))}
+                                    className="w-full px-2.5 py-1.5 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-md"
+                                  />
+                                </label>
                                 <label className="sm:col-span-2 flex items-center gap-1.5 pb-1.5 cursor-pointer">
                                   <input
                                     type="checkbox"
@@ -1643,6 +1866,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     <div className="text-[11px] text-stone-500 truncate">
                                       {product.packageSize}
                                       {product.regionalName ? ` · ${product.regionalName}` : ''}
+                                      <span className="font-mono ml-1.5 text-stone-600">
+                                        · GST {getBaseProductGstRate(product, storeSettings.defaultGstRate)}%
+                                      </span>
                                     </div>
                                   </div>
                                 </div>
@@ -1745,6 +1971,116 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
               {/* SETTINGS TAB */}
               {activeTab === 'settings' && (
                 <div className="max-w-2xl space-y-5">
+                  {/* GST & Discount Billing Controls */}
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div>
+                      <h3 className="font-serif text-base font-bold text-stone-900">
+                        GST &amp; Discount Controls
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Atta &amp; Pulses automatically stay at <strong>0% GST</strong>. Everything else uses the default rate below (you can override GST % per item inside Rates).
+                      </p>
+                      <p className="text-[11px] font-mono text-stone-600 mt-1">
+                        GSTIN: {SHOP_INFO.gstin} · FSSAI Reg: {SHOP_INFO.fssai}
+                      </p>
+                    </div>
+
+                    <label className="flex items-start justify-between gap-4 cursor-pointer pt-1">
+                      <div>
+                        <span className="text-xs sm:text-sm font-semibold text-stone-900 block">
+                          Enable GST on Bills
+                        </span>
+                        <span className="text-[11px] text-stone-500 block">
+                          Turn off to issue bills without GST.
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={storeSettings.gstEnabled}
+                        onChange={(e) => {
+                          onUpdateStoreSettings({
+                            gstEnabled: e.target.checked,
+                            updatedAt: new Date().toISOString()
+                          });
+                          flashFeedback(e.target.checked ? 'GST billing enabled' : 'GST billing disabled');
+                        }}
+                        className="mt-1 w-4 h-4 accent-[#06281E] shrink-0"
+                      />
+                    </label>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2 border-t border-stone-100">
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">Default GST Rate (%)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={28}
+                          step={0.5}
+                          value={defaultGstDraft}
+                          onChange={(e) => setDefaultGstDraft(e.target.value)}
+                          className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">Bill Discount Type</span>
+                        <select
+                          value={storeDiscountTypeDraft}
+                          onChange={(e) => setStoreDiscountTypeDraft(e.target.value as 'none' | 'percent' | 'flat')}
+                          className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                        >
+                          <option value="none">No discount</option>
+                          <option value="percent">Percent (%) off bill</option>
+                          <option value="flat">Flat (₹) off bill</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-stone-700">
+                          {storeDiscountTypeDraft === 'percent' ? 'Discount (%)' : 'Discount (₹)'}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={storeDiscountTypeDraft === 'percent' ? 100 : undefined}
+                          disabled={storeDiscountTypeDraft === 'none'}
+                          value={storeDiscountValueDraft}
+                          onChange={(e) => setStoreDiscountValueDraft(e.target.value)}
+                          placeholder="0"
+                          className="w-full px-3 py-2 font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] disabled:opacity-50"
+                        />
+                      </label>
+                    </div>
+
+                    {(() => {
+                      const sampleRate = Math.max(0, Number(defaultGstDraft) || 0);
+                      const sampleGst = storeSettings.gstEnabled ? Math.round(3000 * (sampleRate / 100)) : 0;
+                      const sampleBefore = 3000 + sampleGst;
+                      const rawD = Math.max(0, Number(storeDiscountValueDraft) || 0);
+                      const sampleDisc =
+                        storeDiscountTypeDraft === 'percent'
+                          ? Math.round(sampleBefore * (Math.min(100, rawD) / 100))
+                          : storeDiscountTypeDraft === 'flat'
+                          ? Math.min(sampleBefore, Math.round(rawD))
+                          : 0;
+                      const sampleTotal = Math.max(0, sampleBefore - sampleDisc);
+                      return (
+                        <div className="bg-stone-50 rounded-lg border border-stone-200 px-3 py-2 text-[11px] text-stone-700 font-mono flex flex-wrap items-center justify-between gap-2">
+                          <span>Example (₹3,000 taxable order): ₹3,000 + ₹{sampleGst} GST − ₹{sampleDisc} discount</span>
+                          <span className="font-bold text-[#06281E]">= ₹{sampleTotal.toLocaleString('en-IN')}</span>
+                        </div>
+                      );
+                    })()}
+
+                    <div>
+                      <button
+                        type="button"
+                        onClick={handleSaveGstDiscountSettings}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                      >
+                        Save GST &amp; Discount
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Shop Notice & Delivery Toggles */}
                   <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
                     <div>

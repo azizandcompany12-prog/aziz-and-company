@@ -183,3 +183,34 @@ begin
     alter publication supabase_realtime add table public.store_settings;
   end if;
 end $$;
+
+-- 6. GST & Discount billing columns (safe to re-run on existing databases)
+alter table public.orders add column if not exists gst_enabled boolean not null default true;
+alter table public.orders add column if not exists gst_amount integer not null default 0;
+alter table public.orders add column if not exists gst_breakdown jsonb;
+alter table public.orders add column if not exists discount_type text not null default 'none'
+  check (discount_type in ('none', 'percent', 'flat'));
+alter table public.orders add column if not exists discount_value numeric not null default 0;
+alter table public.orders add column if not exists discount_amount integer not null default 0;
+alter table public.orders add column if not exists discount_label text;
+
+-- Relax grand_total check so valid Rs 2,500+ subtotal orders with discounts save cleanly
+alter table public.orders drop constraint if exists orders_grand_total_check;
+alter table public.orders add constraint orders_grand_total_check check (grand_total >= 0);
+
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= 2500
+    and grand_total >= 0
+    and delivery_fee = 0
+  );
+
+alter table public.store_settings add column if not exists gst_enabled boolean not null default true;
+alter table public.store_settings add column if not exists default_gst_rate numeric not null default 5;
+alter table public.store_settings add column if not exists discount_type text not null default 'none'
+  check (discount_type in ('none', 'percent', 'flat'));
+alter table public.store_settings add column if not exists discount_value numeric not null default 0;

@@ -1,11 +1,13 @@
 import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight } from 'lucide-react';
-import { Product, ProductCategory } from '../types';
+import { Product, ProductCategory, StoreSettings } from '../types';
+import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
 
 interface DailyNeedsGridProps {
   products: Product[];
   wishlist?: string[];
   cartQuantities?: Record<string, number>;
+  storeSettings?: StoreSettings;
   onToggleWishlist?: (productId: string) => void;
   onAddToCart: (product: Product, quantity: number) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
@@ -53,6 +55,8 @@ interface BestSellerStyleCardProps {
   product: Product;
   isWishlisted: boolean;
   qtyInCart: number;
+  gstRate: number;
+  gstEnabled: boolean;
   onToggleWishlist?: (productId: string) => void;
   onQuickAdd: (product: Product) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
@@ -61,10 +65,33 @@ interface BestSellerStyleCardProps {
 
 const POPULAR_CHIPS = ['Basmati', 'Ghee', 'Gold Drop', 'Kaju', 'Badam', 'Elaichi', 'Atta', 'Dal', 'Sugar'];
 
+const FssaiLicenseGridCard: React.FC = React.memo(() => (
+  <div className="col-span-2 sm:col-span-1 rounded-xl border border-emerald-900/15 bg-[#FFFDF7] p-2.5 sm:p-3 flex sm:flex-col items-center justify-center gap-3 sm:gap-2 shadow-2xs">
+    <img
+      src={SHOP_INFO.fssaiImage}
+      alt={`FSSAI Registration Number ${SHOP_INFO.fssai}`}
+      loading="lazy"
+      decoding="async"
+      className="w-16 h-16 sm:w-full sm:h-auto sm:aspect-square object-contain rounded-lg shrink-0"
+    />
+    <div className="text-left sm:text-center min-w-0 leading-tight">
+      <div className="text-[11px] font-bold text-[#06281E]">FSSAI Registered</div>
+      <div className="text-[10px] font-mono text-stone-600 tabular-nums mt-0.5">
+        Reg: {SHOP_INFO.fssai}
+      </div>
+      <div className="text-[10px] text-stone-500 mt-0.5">
+        Quality Assured · {SHOP_INFO.name}
+      </div>
+    </div>
+  </div>
+));
+
 const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   product,
   isWishlisted,
   qtyInCart,
+  gstRate,
+  gstEnabled,
   onToggleWishlist,
   onQuickAdd,
   onUpdateQuantity,
@@ -144,13 +171,20 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
             Rate on request
           </p>
         ) : (
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-xs sm:text-sm font-bold text-[#D91F26] font-mono tabular-nums">
-              ₹{product.price.toLocaleString('en-IN')}
-            </span>
-            {product.mrp > product.price && (
-              <span className="text-[10px] sm:text-xs text-stone-400 line-through font-mono tabular-nums">
-                ₹{product.mrp.toLocaleString('en-IN')}
+          <div className="flex items-baseline justify-between gap-1 flex-wrap">
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xs sm:text-sm font-bold text-[#D91F26] font-mono tabular-nums">
+                ₹{product.price.toLocaleString('en-IN')}
+              </span>
+              {product.mrp > product.price && (
+                <span className="text-[10px] sm:text-xs text-stone-400 line-through font-mono tabular-nums">
+                  ₹{product.mrp.toLocaleString('en-IN')}
+                </span>
+              )}
+            </div>
+            {gstEnabled && (
+              <span className="text-[9px] sm:text-[10px] font-mono text-stone-500">
+                {gstRate === 0 ? '0% GST' : `+${gstRate}% GST`}
               </span>
             )}
           </div>
@@ -212,6 +246,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
   products,
   wishlist = [],
   cartQuantities = {},
+  storeSettings = DEFAULT_STORE_SETTINGS,
   onToggleWishlist,
   onAddToCart,
   onUpdateQuantity,
@@ -364,7 +399,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
         </div>
 
         <p className="text-[11px] sm:text-xs text-stone-500 mb-5">
-          Note: Images are for reference only — actual packaging, batch, or item appearance may vary from the photo shown.
+          {SHOP_INFO.imageDisclaimer}
         </p>
 
         {/* Products */}
@@ -416,18 +451,24 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-                    {visibleItems.map((product) => (
-                      <BestSellerStyleCard
-                        key={product.id}
-                        product={product}
-                        isWishlisted={wishlist.includes(product.id)}
-                        qtyInCart={cartQuantities[product.id] || 0}
-                        onToggleWishlist={onToggleWishlist}
-                        onQuickAdd={handleQuickAdd}
-                        onUpdateQuantity={onUpdateQuantity}
-                        onSelectForQuote={onSelectForQuote}
-                      />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {visibleItems.map((product, idx) => (
+                      <React.Fragment key={product.id}>
+                        <BestSellerStyleCard
+                          product={product}
+                          isWishlisted={wishlist.includes(product.id)}
+                          qtyInCart={cartQuantities[product.id] || 0}
+                          gstRate={getProductGstRate(product, storeSettings)}
+                          gstEnabled={storeSettings.gstEnabled}
+                          onToggleWishlist={onToggleWishlist}
+                          onQuickAdd={handleQuickAdd}
+                          onUpdateQuantity={onUpdateQuantity}
+                          onSelectForQuote={onSelectForQuote}
+                        />
+                        {(idx + 1) % 2 === 0 && (
+                          <FssaiLicenseGridCard />
+                        )}
+                      </React.Fragment>
                     ))}
                   </div>
 
@@ -448,18 +489,24 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = ({
           </div>
         ) : (
           /* FILTERED CATEGORY OR SEARCH GRID */
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-            {filteredProducts.map((product) => (
-              <BestSellerStyleCard
-                key={product.id}
-                product={product}
-                isWishlisted={wishlist.includes(product.id)}
-                qtyInCart={cartQuantities[product.id] || 0}
-                onToggleWishlist={onToggleWishlist}
-                onQuickAdd={handleQuickAdd}
-                onUpdateQuantity={onUpdateQuantity}
-                onSelectForQuote={onSelectForQuote}
-              />
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+            {filteredProducts.map((product, idx) => (
+              <React.Fragment key={product.id}>
+                <BestSellerStyleCard
+                  product={product}
+                  isWishlisted={wishlist.includes(product.id)}
+                  qtyInCart={cartQuantities[product.id] || 0}
+                  gstRate={getProductGstRate(product, storeSettings)}
+                  gstEnabled={storeSettings.gstEnabled}
+                  onToggleWishlist={onToggleWishlist}
+                  onQuickAdd={handleQuickAdd}
+                  onUpdateQuantity={onUpdateQuantity}
+                  onSelectForQuote={onSelectForQuote}
+                />
+                {(idx + 1) % 2 === 0 && (
+                  <FssaiLicenseGridCard />
+                )}
+              </React.Fragment>
             ))}
           </div>
         )}

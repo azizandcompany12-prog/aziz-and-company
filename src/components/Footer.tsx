@@ -1,5 +1,6 @@
 import React from 'react';
 import { MapPin, Phone, Clock, MessageCircle, ShieldCheck, Mail, ArrowUp } from 'lucide-react';
+import { SHOP_INFO } from '../lib/deliveryZone';
 
 interface FooterProps {
   onOpenOrders?: () => void;
@@ -38,8 +39,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
             </div>
 
             <p className="text-xs text-stone-400 leading-relaxed">
-              Premier local kirana and trusted event supply partner for grand wedding feasts, kalyanams, and catering kitchens. 
-              Pure Chakki flour, bilona cow ghee, aged 1121 Basmati sacks, and lab-tested whole spices under one roof.
+              Local kirana, dry fruits, and function supply store serving families and event kitchens around Alinagar, Jahanuma Road, Hyderabad. Daily staples, 1121 Basmati, cooking oils, dry fruits, and spices under one roof.
             </p>
 
             <div className="pt-2 flex flex-col gap-2">
@@ -122,28 +122,46 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
             </div>
           </div>
 
-          {/* Quality & Return Assurances */}
+          {/* Order & Delivery Policy */}
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
-              Purity &amp; Trade Guarantees
+              Order &amp; Delivery Terms
             </h4>
 
             <div className="space-y-2.5 text-xs text-stone-400">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>FSSAI License #10022011000438</span>
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Minimum online order ₹2,500 (visit store for smaller orders)</span>
               </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>100% Return on Unopened Wedding Sacks</span>
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Free delivery strictly within 5 km only (no delivery beyond 5 km)</span>
               </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Certified Pure Bilona Desi Cow Ghee</span>
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Pay on delivery via Cash, UPI QR, or Store Account</span>
               </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Direct Mandi Loading &amp; Electronic Weighbridges</span>
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>GSTIN: <span className="font-mono text-stone-200">{SHOP_INFO.gstin}</span> ({SHOP_INFO.tradeName})</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>0% GST on Atta &amp; Pulses · 5% GST on other items</span>
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center gap-2.5 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5">
+              <img
+                src={SHOP_INFO.fssaiImage}
+                alt={`FSSAI Registration ${SHOP_INFO.fssai}`}
+                loading="lazy"
+                decoding="async"
+                className="w-12 h-12 rounded bg-[#FFFDF7] object-contain shrink-0"
+              />
+              <div className="text-[11px] leading-snug">
+                <div className="font-bold text-stone-100">FSSAI Registered</div>
+                <div className="font-mono text-amber-300 tabular-nums">{SHOP_INFO.fssai}</div>
               </div>
             </div>
           </div>
@@ -153,13 +171,15 @@ export const Footer: React.FC<FooterProps> = ({ onOpenOrders, onShopDaily, onOpe
         {/* Bottom Bar: Copyright & Back to top */}
         <div className="pt-8 space-y-3 text-xs text-stone-500">
           <p className="text-[11px] text-stone-400">
-            Product images shown on this site are for reference only — actual packaging, batch, or item appearance may vary based on available stock.
+            {SHOP_INFO.imageDisclaimer}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
               <span>&copy; {new Date().getFullYear()} AZ &amp; Co. All rights reserved.</span>
               <span>·</span>
-              <span>Local Kirana &amp; Wedding Bulk Provisions</span>
+              <span className="font-mono">GSTIN: {SHOP_INFO.gstin}</span>
+              <span>·</span>
+              <span className="font-mono">FSSAI: {SHOP_INFO.fssai}</span>
             </div>
 
           <div className="flex items-center gap-4">

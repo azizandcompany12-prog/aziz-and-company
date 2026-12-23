@@ -581,7 +581,7 @@ const CATALOG_SEEDS: SeedItem[] = [
     isBulk: true,
     weddingRecommended: true,
     description: 'Export-quality ready ginger & garlic paste pack built for fast, consistent catering prep.',
-    image: '/images/brand_swagat_ginger_garlic.jpg',
+    image: '/images/func_swagat_ginger_garlic_1kg.jpg',
   },
   {
     id: 'func-kaju-2piece-1kg',
@@ -594,7 +594,7 @@ const CATALOG_SEEDS: SeedItem[] = [
     isBulk: true,
     weddingRecommended: true,
     description: 'Clean white broken cashew splits perfect for biryani garnish, gravies, and sweet dishes.',
-    image: '/images/bowl_cashew_w320.jpg',
+    image: '/images/func_kaju_2piece_1kg.jpg',
   },
   {
     id: 'func-badam-1kg',
@@ -767,7 +767,7 @@ const CATALOG_SEEDS: SeedItem[] = [
     isBulk: true,
     weddingRecommended: true,
     description: 'Butterscotch custard powder pack for creamy wedding fruit custard and puddings.',
-    image: '/images/brand_wf_custard.jpg',
+    image: '/images/func_custard_1kg.jpg',
   },
   {
     id: 'func-corn-starch-1kg',
@@ -780,7 +780,7 @@ const CATALOG_SEEDS: SeedItem[] = [
     isBulk: true,
     weddingRecommended: true,
     description: 'Fine corn starch (corn flour) for crispy starters, Manchurian gravies, and thickening.',
-    image: '/images/brand_wf_corn_flour.jpg',
+    image: '/images/func_corn_starch_1kg.jpg',
   },
 ];
 
