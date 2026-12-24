@@ -51,6 +51,7 @@ import {
   supabase
 } from '../lib/supabase';
 import schemaSql from '../../supabase/schema.sql?raw';
+import { MAX_EXTRA_PRODUCT_PHOTOS, getProductPhotoCount } from '../lib/productMedia';
 
 interface OwnerDashboardModalProps {
   isOpen: boolean;
@@ -211,14 +212,22 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [newGstRate, setNewGstRate] = useState('5');
   const [newPending, setNewPending] = useState(false);
   const [newImage, setNewImage] = useState<string>('/images/hero_grocery_store.jpg');
+  const [newBackImage, setNewBackImage] = useState<string>('');
+  const [newGalleryImages, setNewGalleryImages] = useState<string[]>([]);
+  const [newDescription, setNewDescription] = useState<string>('');
   const [newFormError, setNewFormError] = useState('');
   const [photoTargetProductId, setPhotoTargetProductId] = useState<string | null>(null);
+  const [photoTargetSlot, setPhotoTargetSlot] = useState<'front' | 'back' | 'extra'>('front');
   const [photoUpdatingId, setPhotoUpdatingId] = useState<string | null>(null);
   const [newPhotoBusy, setNewPhotoBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const newCameraInputRef = useRef<HTMLInputElement>(null);
+  const newBackGalleryInputRef = useRef<HTMLInputElement>(null);
+  const newBackCameraInputRef = useRef<HTMLInputElement>(null);
+  const newExtraGalleryInputRef = useRef<HTMLInputElement>(null);
   const rowGalleryInputRef = useRef<HTMLInputElement>(null);
   const rowCameraInputRef = useRef<HTMLInputElement>(null);
+  const rowExtraGalleryInputRef = useRef<HTMLInputElement>(null);
 
   // Per-order bill adjustment state (inside Packing Slip)
   const [slipGstEnabled, setSlipGstEnabled] = useState<boolean>(true);
@@ -573,7 +582,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       gstRate: getBaseProductGstRate(product, storeSettings.defaultGstRate),
       pricePending: Boolean(product.pricePending),
       inStock: product.inStock,
-      image: product.image
+      image: product.image,
+      backImage: product.backImage || '',
+      galleryImages: Array.isArray(product.galleryImages) ? [...product.galleryImages] : [],
+      description: product.description || ''
     });
   };
 
@@ -582,6 +594,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     const numericMrp = Number(editDraft.mrp ?? numericPrice);
     const numericGst = Number(editDraft.gstRate);
     const isPending = Boolean(editDraft.pricePending || numericPrice <= 0);
+    const cleanExtras = Array.isArray(editDraft.galleryImages)
+      ? editDraft.galleryImages.map((u) => u.trim()).filter(Boolean).slice(0, MAX_EXTRA_PRODUCT_PHOTOS)
+      : [];
     onUpdateProduct(productId, {
       name: (editDraft.name || '').trim() || undefined,
       regionalName: (editDraft.regionalName || '').trim() || undefined,
@@ -591,7 +606,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       gstRate: !Number.isNaN(numericGst) && numericGst >= 0 ? Math.min(28, numericGst) : undefined,
       pricePending: isPending || undefined,
       inStock: editDraft.inStock ?? true,
-      image: editDraft.image || undefined
+      image: editDraft.image || undefined,
+      backImage: (editDraft.backImage || '').trim(),
+      galleryImages: cleanExtras,
+      description: (editDraft.description || '').trim()
     });
     setEditingProductId(null);
     setEditDraft({});
@@ -646,7 +664,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     flashFeedback(`Saved ${count} rate update${count === 1 ? '' : 's'}`);
   };
 
-  const compressProductPhoto = (file: File, maxDimension = 720, quality = 0.82): Promise<string> => {
+  const compressProductPhoto = (file: File, maxDimension = 680, quality = 0.78): Promise<string> => {
     return new Promise((resolve, reject) => {
       if (!file.type.startsWith('image/')) {
         reject(new Error('Please choose a JPG, PNG, or WebP photo.'));
@@ -683,7 +701,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     });
   };
 
-  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>, slot: 'front' | 'back' = 'front') => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -691,8 +709,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewFormError('');
     try {
       const compressed = await compressProductPhoto(file);
-      setNewImage(compressed);
-      flashFeedback('Photo ready — tap Save to Store');
+      if (slot === 'back') {
+        setNewBackImage(compressed);
+        flashFeedback('Back photo ready — tap Save to Store');
+      } else {
+        setNewImage(compressed);
+        flashFeedback('Front photo ready — tap Save to Store');
+      }
     } catch (err) {
       setNewFormError(err instanceof Error ? err.message : 'Could not process photo.');
     } finally {
@@ -700,9 +723,41 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
   };
 
-  const triggerProductPhotoPicker = (productId: string, source: 'camera' | 'gallery') => {
+  const handleNewExtraImagesPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const remaining = Math.max(0, MAX_EXTRA_PRODUCT_PHOTOS - newGalleryImages.length);
+    if (remaining === 0) {
+      setNewFormError(`Maximum ${MAX_EXTRA_PRODUCT_PHOTOS} extra photos per product.`);
+      return;
+    }
+    setNewPhotoBusy(true);
+    setNewFormError('');
+    try {
+      const compressedList: string[] = [];
+      for (const file of files.slice(0, remaining)) {
+        compressedList.push(await compressProductPhoto(file));
+      }
+      setNewGalleryImages((prev) => [...prev, ...compressedList].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
+      flashFeedback(`Added ${compressedList.length} extra photo${compressedList.length === 1 ? '' : 's'}`);
+    } catch (err) {
+      setNewFormError(err instanceof Error ? err.message : 'Could not process selected photos.');
+    } finally {
+      setNewPhotoBusy(false);
+    }
+  };
+
+  const triggerProductPhotoPicker = (
+    productId: string,
+    source: 'camera' | 'gallery',
+    slot: 'front' | 'back' | 'extra' = 'front'
+  ) => {
     setPhotoTargetProductId(productId);
-    if (source === 'camera') {
+    setPhotoTargetSlot(slot);
+    if (slot === 'extra' && source === 'gallery') {
+      rowExtraGalleryInputRef.current?.click();
+    } else if (source === 'camera') {
       rowCameraInputRef.current?.click();
     } else {
       rowGalleryInputRef.current?.click();
@@ -710,26 +765,90 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   };
 
   const handleRowPhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
     const targetId = photoTargetProductId;
-    if (!file || !targetId) return;
+    const slot = photoTargetSlot;
+    if (files.length === 0 || !targetId) return;
 
+    const targetProduct = products.find((p) => p.id === targetId);
+    const targetName = targetProduct?.shortName || 'product';
     setPhotoUpdatingId(targetId);
     try {
-      const compressed = await compressProductPhoto(file);
-      onUpdateProduct(targetId, { image: compressed });
-      if (editingProductId === targetId) {
-        setEditDraft((prev) => ({ ...prev, image: compressed }));
+      if (slot === 'extra') {
+        const existingExtras =
+          editingProductId === targetId && Array.isArray(editDraft.galleryImages)
+            ? editDraft.galleryImages
+            : Array.isArray(targetProduct?.galleryImages)
+            ? targetProduct.galleryImages
+            : [];
+        const remaining = Math.max(0, MAX_EXTRA_PRODUCT_PHOTOS - existingExtras.length);
+        if (remaining === 0) {
+          flashFeedback(`Maximum ${MAX_EXTRA_PRODUCT_PHOTOS} extra photos allowed`);
+          return;
+        }
+        const added: string[] = [];
+        for (const file of files.slice(0, remaining)) {
+          added.push(await compressProductPhoto(file));
+        }
+        const updatedExtras = [...existingExtras, ...added].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
+        onUpdateProduct(targetId, { galleryImages: updatedExtras });
+        if (editingProductId === targetId) {
+          setEditDraft((prev) => ({ ...prev, galleryImages: updatedExtras }));
+        }
+        flashFeedback(`Added ${added.length} photo${added.length === 1 ? '' : 's'} to ${targetName}`);
+      } else {
+        const compressed = await compressProductPhoto(files[0]);
+        if (slot === 'back') {
+          onUpdateProduct(targetId, { backImage: compressed });
+          if (editingProductId === targetId) {
+            setEditDraft((prev) => ({ ...prev, backImage: compressed }));
+          }
+          flashFeedback(`Back photo saved for ${targetName}`);
+        } else {
+          onUpdateProduct(targetId, { image: compressed });
+          if (editingProductId === targetId) {
+            setEditDraft((prev) => ({ ...prev, image: compressed }));
+          }
+          flashFeedback(`Front photo updated for ${targetName}`);
+        }
       }
-      const targetName = products.find((p) => p.id === targetId)?.shortName || 'product';
-      flashFeedback(`Photo updated for ${targetName}`);
     } catch (err) {
       flashFeedback(err instanceof Error ? err.message : 'Could not update photo');
     } finally {
       setPhotoUpdatingId(null);
       setPhotoTargetProductId(null);
+      setPhotoTargetSlot('front');
     }
+  };
+
+  const handleRemoveEditBackPhoto = (productId: string) => {
+    setEditDraft((prev) => ({ ...prev, backImage: '' }));
+    onUpdateProduct(productId, { backImage: '' });
+    flashFeedback('Back photo removed');
+  };
+
+  const handleRemoveEditExtraPhoto = (productId: string, idx: number) => {
+    const current = Array.isArray(editDraft.galleryImages) ? editDraft.galleryImages : [];
+    const next = current.filter((_, i) => i !== idx);
+    setEditDraft((prev) => ({ ...prev, galleryImages: next }));
+    onUpdateProduct(productId, { galleryImages: next });
+    flashFeedback('Extra photo removed');
+  };
+
+  const handlePromoteExtraToFront = (productId: string, idx: number) => {
+    const current = Array.isArray(editDraft.galleryImages) ? editDraft.galleryImages : [];
+    const promoted = current[idx];
+    if (!promoted) return;
+    const previousFront = editDraft.image || products.find((p) => p.id === productId)?.image || '';
+    const nextExtras = current.filter((_, i) => i !== idx);
+    if (previousFront && previousFront !== promoted) {
+      nextExtras.unshift(previousFront);
+    }
+    const capped = nextExtras.slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
+    setEditDraft((prev) => ({ ...prev, image: promoted, galleryImages: capped }));
+    onUpdateProduct(productId, { image: promoted, galleryImages: capped });
+    flashFeedback('Updated front photo');
   };
 
   const handleCreateProduct = (e: React.FormEvent) => {
@@ -746,6 +865,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
     const mrpNum = newMrp ? Math.max(priceNum, Number(newMrp)) : priceNum;
     const parsedNewGst = Number(newGstRate);
+    const trimmedDesc = newDescription.trim();
     const newItem: Product = {
       id: `custom-${Date.now()}`,
       name: trimmedName,
@@ -763,7 +883,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       inStock: true,
       isBulk: newCategory === 'wedding-bulk',
       image: newImage,
-      description: 'Added by Aziz&co. store owner.',
+      backImage: newBackImage || undefined,
+      galleryImages: newGalleryImages.length > 0 ? newGalleryImages : undefined,
+      description:
+        trimmedDesc ||
+        `${trimmedName} (${newSize.trim() || '1 pack'}). Quality-checked stock supplied directly by Aziz&co., Hyderabad.`,
       origin: 'Aziz&co. Direct Stock'
     };
     onAddProduct(newItem);
@@ -776,6 +900,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewGstRate('5');
     setNewPending(false);
     setNewImage('/images/hero_grocery_store.jpg');
+    setNewBackImage('');
+    setNewGalleryImages([]);
+    setNewDescription('');
     setNewFormError('');
     setShowAddForm(false);
     flashFeedback(`Added "${trimmedName}" to store`);
@@ -2010,54 +2137,169 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         </label>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <div className="flex items-center gap-4 text-xs">
-                          <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={newPending}
-                              onChange={(e) => setNewPending(e.target.checked)}
-                              className="w-4 h-4 accent-[#06281E]"
-                            />
-                            <span className="font-medium text-stone-700">Rate on request</span>
-                          </label>
-                          <input
-                            ref={newCameraInputRef}
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            onChange={handleImagePick}
-                            className="hidden"
-                          />
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImagePick}
-                            className="hidden"
-                          />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={newPhotoBusy}
-                              onClick={() => newCameraInputRef.current?.click()}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] font-semibold cursor-pointer"
-                            >
-                              {newPhotoBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                              <span>Snap Photo</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={newPhotoBusy}
-                              onClick={() => fileInputRef.current?.click()}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 disabled:opacity-60 text-stone-700 font-semibold cursor-pointer"
-                            >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>Gallery</span>
-                            </button>
-                            <img src={newImage} alt="Preview" className="w-9 h-9 rounded-lg object-contain bg-stone-50 border border-stone-200" />
+                      {/* Description for New Item */}
+                      <label className="block space-y-1 text-xs">
+                        <span className="font-semibold text-stone-700">Product Description</span>
+                        <textarea
+                          rows={2}
+                          value={newDescription}
+                          onChange={(e) => setNewDescription(e.target.value)}
+                          placeholder="Short details about quality, usage, origin or pack info..."
+                          className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] leading-relaxed"
+                        />
+                      </label>
+
+                      {/* Multi-Photo Uploader for New Item (Front, Back & Extra Photos) */}
+                      <div className="space-y-2.5 p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">
+                        <div className="font-semibold text-stone-800">
+                          Product Photos (Front, Back &amp; Extra Photos)
+                        </div>
+                        <input
+                          ref={newCameraInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={(e) => handleImagePick(e, 'front')}
+                          className="hidden"
+                        />
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleImagePick(e, 'front')}
+                          className="hidden"
+                        />
+                        <input
+                          ref={newBackCameraInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={(e) => handleImagePick(e, 'back')}
+                          className="hidden"
+                        />
+                        <input
+                          ref={newBackGalleryInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleImagePick(e, 'back')}
+                          className="hidden"
+                        />
+                        <input
+                          ref={newExtraGalleryInputRef}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleNewExtraImagesPick}
+                          className="hidden"
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200">
+                            <img src={newImage} alt="Front preview" className="w-11 h-11 rounded-lg object-contain bg-stone-50 border border-stone-100 shrink-0" />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-[11px] font-bold text-stone-800">Front Photo</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={newPhotoBusy}
+                                  onClick={() => newCameraInputRef.current?.click()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-[10px] font-semibold cursor-pointer"
+                                >
+                                  {newPhotoBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                                  <span>Snap</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={newPhotoBusy}
+                                  onClick={() => fileInputRef.current?.click()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-stone-300 bg-stone-50 hover:bg-stone-100 disabled:opacity-60 text-stone-700 text-[10px] font-semibold cursor-pointer"
+                                >
+                                  <Upload className="w-3 h-3" />
+                                  <span>Upload</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200">
+                            {newBackImage ? (
+                              <img src={newBackImage} alt="Back preview" className="w-11 h-11 rounded-lg object-contain bg-stone-50 border border-stone-100 shrink-0" />
+                            ) : (
+                              <div className="w-11 h-11 rounded-lg bg-stone-100 border border-dashed border-stone-300 flex items-center justify-center text-[9px] text-stone-500 font-semibold text-center leading-tight shrink-0">
+                                Back
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-[11px] font-bold text-stone-800">Back Photo</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={newPhotoBusy}
+                                  onClick={() => newBackCameraInputRef.current?.click()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-[10px] font-semibold cursor-pointer"
+                                >
+                                  <Camera className="w-3 h-3" />
+                                  <span>Snap</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={newPhotoBusy}
+                                  onClick={() => newBackGalleryInputRef.current?.click()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-stone-300 bg-stone-50 hover:bg-stone-100 disabled:opacity-60 text-stone-700 text-[10px] font-semibold cursor-pointer"
+                                >
+                                  <Upload className="w-3 h-3" />
+                                  <span>Upload</span>
+                                </button>
+                                {newBackImage && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setNewBackImage('')}
+                                    className="px-1.5 py-1 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 text-[10px] font-semibold cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            disabled={newPhotoBusy || newGalleryImages.length >= MAX_EXTRA_PRODUCT_PHOTOS}
+                            onClick={() => newExtraGalleryInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 disabled:opacity-50 text-stone-700 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <ImagePlus className="w-3.5 h-3.5" />
+                            <span>Add Multiple Photos ({newGalleryImages.length}/{MAX_EXTRA_PRODUCT_PHOTOS})</span>
+                          </button>
+                          {newGalleryImages.map((src, idx) => (
+                            <div key={`new-extra-${idx}`} className="relative w-10 h-10 rounded-lg border border-stone-200 bg-white overflow-hidden">
+                              <img src={src} alt={`Extra ${idx + 1}`} className="w-full h-full object-contain" />
+                              <button
+                                type="button"
+                                aria-label="Remove extra photo"
+                                onClick={() => setNewGalleryImages((prev) => prev.filter((_, i) => i !== idx))}
+                                className="absolute top-0 right-0 w-4 h-4 bg-rose-600 text-white flex items-center justify-center rounded-bl cursor-pointer"
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <label className="flex items-center gap-2 cursor-pointer text-xs">
+                          <input
+                            type="checkbox"
+                            checked={newPending}
+                            onChange={(e) => setNewPending(e.target.checked)}
+                            className="w-4 h-4 accent-[#06281E]"
+                          />
+                          <span className="font-medium text-stone-700">Rate on request</span>
+                        </label>
 
                         <button
                           type="submit"
@@ -2189,42 +2431,167 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         onChange={handleRowPhotoSelected}
                         className="hidden"
                       />
+                      <input
+                        ref={rowExtraGalleryInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleRowPhotoSelected}
+                        className="hidden"
+                      />
                       {filteredCatalog.slice(0, 120).map((product) => {
                         const isEditing = editingProductId === product.id;
                         const isCustom = customProductIds.includes(product.id);
                         const isUpdatingPhoto = photoUpdatingId === product.id;
+                        const editExtras = Array.isArray(editDraft.galleryImages) ? editDraft.galleryImages : [];
+                        const photoCount = getProductPhotoCount(product);
                         return (
                           <div key={product.id} className="p-3 sm:p-3.5">
                             {isEditing ? (
                               <div className="space-y-3 text-xs">
-                                <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-lg bg-stone-50 border border-stone-200">
-                                  <img
-                                    src={editDraft.image || product.image}
-                                    alt={product.name}
-                                    className="w-12 h-12 rounded-lg object-contain bg-white border border-stone-200 shrink-0"
-                                  />
-                                  <div className="flex-1 min-w-0 space-y-1">
-                                    <div className="text-[11px] font-bold text-stone-800">Update Real Product Photo</div>
+                                {/* Multi-Photo Manager: Front, Back & Extra Photos */}
+                                <div className="space-y-2.5 p-3 rounded-xl bg-stone-50 border border-stone-200">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-stone-800">
+                                      Product Photos (Front, Back &amp; Extra Gallery)
+                                    </span>
+                                    <span className="text-[10px] text-stone-500">
+                                      FSSAI photo auto-added as last slide
+                                    </span>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    {/* Front Photo */}
+                                    <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200">
+                                      <img
+                                        src={editDraft.image || product.image}
+                                        alt={`${product.name} front`}
+                                        className="w-12 h-12 rounded-lg object-contain bg-stone-50 border border-stone-100 shrink-0"
+                                      />
+                                      <div className="flex-1 min-w-0 space-y-1">
+                                        <div className="text-[11px] font-bold text-stone-800">Front Photo</div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPhoto}
+                                            onClick={() => triggerProductPhotoPicker(product.id, 'camera', 'front')}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            {isUpdatingPhoto ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                                            <span>Snap</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPhoto}
+                                            onClick={() => triggerProductPhotoPicker(product.id, 'gallery', 'front')}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-stone-300 bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-700 text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            <Upload className="w-3 h-3" />
+                                            <span>Upload</span>
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Back Photo */}
+                                    <div className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200">
+                                      {editDraft.backImage ? (
+                                        <img
+                                          src={editDraft.backImage}
+                                          alt={`${product.name} back`}
+                                          className="w-12 h-12 rounded-lg object-contain bg-stone-50 border border-stone-100 shrink-0"
+                                        />
+                                      ) : (
+                                        <div className="w-12 h-12 rounded-lg bg-stone-100 border border-dashed border-stone-300 flex items-center justify-center text-[10px] font-semibold text-stone-500 shrink-0">
+                                          Back
+                                        </div>
+                                      )}
+                                      <div className="flex-1 min-w-0 space-y-1">
+                                        <div className="text-[11px] font-bold text-stone-800">Back Photo (Label / Pack)</div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPhoto}
+                                            onClick={() => triggerProductPhotoPicker(product.id, 'camera', 'back')}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            <Camera className="w-3 h-3" />
+                                            <span>Snap</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={isUpdatingPhoto}
+                                            onClick={() => triggerProductPhotoPicker(product.id, 'gallery', 'back')}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-stone-300 bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-700 text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            <Upload className="w-3 h-3" />
+                                            <span>Upload</span>
+                                          </button>
+                                          {editDraft.backImage && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveEditBackPhoto(product.id)}
+                                              className="px-1.5 py-1 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 text-[10px] font-semibold cursor-pointer"
+                                            >
+                                              Remove
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Additional Multiple Photos */}
+                                  <div className="space-y-2 pt-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <button
                                         type="button"
-                                        disabled={isUpdatingPhoto}
-                                        onClick={() => triggerProductPhotoPicker(product.id, 'camera')}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-[11px] font-semibold cursor-pointer"
+                                        disabled={isUpdatingPhoto || editExtras.length >= MAX_EXTRA_PRODUCT_PHOTOS}
+                                        onClick={() => triggerProductPhotoPicker(product.id, 'gallery', 'extra')}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 disabled:opacity-50 text-stone-700 text-[11px] font-semibold cursor-pointer"
                                       >
-                                        {isUpdatingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                                        <span>Snap Photo</span>
+                                        <ImagePlus className="w-3.5 h-3.5" />
+                                        <span>Upload Multiple Photos ({editExtras.length}/{MAX_EXTRA_PRODUCT_PHOTOS})</span>
                                       </button>
                                       <button
                                         type="button"
-                                        disabled={isUpdatingPhoto}
-                                        onClick={() => triggerProductPhotoPicker(product.id, 'gallery')}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-700 text-[11px] font-semibold cursor-pointer"
+                                        disabled={isUpdatingPhoto || editExtras.length >= MAX_EXTRA_PRODUCT_PHOTOS}
+                                        onClick={() => triggerProductPhotoPicker(product.id, 'camera', 'extra')}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#06281E]/25 bg-[#EBF3EE] hover:bg-[#dcebe2] disabled:opacity-50 text-[#06281E] text-[11px] font-semibold cursor-pointer"
                                       >
-                                        <ImagePlus className="w-3.5 h-3.5" />
-                                        <span>Upload Gallery</span>
+                                        <Camera className="w-3.5 h-3.5" />
+                                        <span>Snap Extra</span>
                                       </button>
                                     </div>
+                                    {editExtras.length > 0 && (
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        {editExtras.map((src, idx) => (
+                                          <div
+                                            key={`${product.id}-extra-${idx}`}
+                                            className="p-1 rounded-lg bg-white border border-stone-200 flex flex-col items-center gap-1"
+                                          >
+                                            <div className="relative w-14 h-14 rounded overflow-hidden bg-stone-50">
+                                              <img src={src} alt={`Extra ${idx + 1}`} className="w-full h-full object-contain" />
+                                              <button
+                                                type="button"
+                                                aria-label="Remove photo"
+                                                onClick={() => handleRemoveEditExtraPhoto(product.id, idx)}
+                                                className="absolute top-0 right-0 w-4 h-4 bg-rose-600 text-white flex items-center justify-center rounded-bl cursor-pointer"
+                                              >
+                                                <X className="w-2.5 h-2.5" />
+                                              </button>
+                                            </div>
+                                            <button
+                                              type="button"
+                                              onClick={() => handlePromoteExtraToFront(product.id, idx)}
+                                              className="text-[9px] font-bold text-[#06281E] hover:underline cursor-pointer"
+                                            >
+                                              Make Front
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
 
@@ -2279,6 +2646,16 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   />
                                   <span className="text-[11px] font-medium text-stone-700">Ask rate</span>
                                 </label>
+                                <label className="sm:col-span-10 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Product Description</span>
+                                  <textarea
+                                    rows={2}
+                                    value={editDraft.description ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))}
+                                    placeholder="Describe quality, taste, usage, pack contents..."
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md leading-relaxed"
+                                  />
+                                </label>
                                 <div className="sm:col-span-2 flex items-center gap-1.5 justify-end">
                                   <button
                                     type="button"
@@ -2321,6 +2698,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                       {product.regionalName ? ` · ${product.regionalName}` : ''}
                                       <span className="font-mono ml-1.5 text-stone-600">
                                         · GST {getBaseProductGstRate(product, storeSettings.defaultGstRate)}%
+                                      </span>
+                                      <span className={`ml-1.5 font-semibold ${product.backImage ? 'text-emerald-700' : 'text-stone-400'}`}>
+                                        · {photoCount} photo{photoCount === 1 ? '' : 's'}{product.backImage ? ' (Back ✓)' : ''}
                                       </span>
                                     </div>
                                   </div>

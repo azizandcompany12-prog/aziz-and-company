@@ -9,7 +9,6 @@ import { Hero } from './components/Hero';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { DailyNeedsGrid } from './components/DailyNeedsGrid';
 import { WeddingBulkSection } from './components/WeddingBulkSection';
-import { BulkEstimator } from './components/BulkEstimator';
 import { WeddingQuoteForm } from './components/WeddingQuoteForm';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { ContactPage } from './components/ContactPage';
@@ -53,7 +52,7 @@ function parseHashRoute(): { page: PageView; productId: string | null } {
     const id = decodeURIComponent(raw.slice('product/'.length));
     if (id) return { page: 'product', productId: id };
   }
-  const known: PageView[] = ['home', 'daily', 'functions', 'planner', 'quote', 'contact'];
+  const known: PageView[] = ['home', 'daily', 'functions', 'quote', 'contact'];
   if (known.includes(raw as PageView)) {
     return { page: raw as PageView, productId: null };
   }
@@ -1077,17 +1076,9 @@ export default function App() {
   }, [navigateToPage]);
   const handleShopFunctions = useCallback(() => navigateToPage('functions'), [navigateToPage]);
   const handleScrollToQuote = useCallback(() => navigateToPage('quote'), [navigateToPage]);
-  const handleOpenPlanner = useCallback(() => navigateToPage('planner'), [navigateToPage]);
   const handleOpenContact = useCallback(() => navigateToPage('contact'), [navigateToPage]);
   const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
   const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
-
-  const handleApplyEstimateToQuote = useCallback((text: string, guests: number, menu: string) => {
-    setQuotePrefillText(text);
-    setQuotePrefillGuests(guests);
-    setQuotePrefillMenu(menu);
-    showToast('Transferred item list to quote form (no auto-pricing)');
-  }, [showToast]);
 
   const handleSelectProductForQuote = useCallback((productName: string) => {
     setQuotePrefillText((prev) => {
@@ -1141,8 +1132,8 @@ export default function App() {
       ? 'orders'
       : activePage === 'daily' || activePage === 'product' || activePage === 'functions'
       ? 'categories'
-      : activePage === 'planner' || activePage === 'quote'
-      ? 'planner'
+      : activePage === 'quote'
+      ? 'quote'
       : 'home';
 
   const handleMobileTabSelect = useCallback((tab: MobileTab) => {
@@ -1150,8 +1141,8 @@ export default function App() {
       navigateToPage('home');
     } else if (tab === 'categories') {
       navigateToPage('daily');
-    } else if (tab === 'planner') {
-      navigateToPage('planner');
+    } else if (tab === 'quote') {
+      navigateToPage('quote');
     } else if (tab === 'orders') {
       openOrdersModal('orders');
     } else if (tab === 'account') {
@@ -1271,7 +1262,6 @@ export default function App() {
               onShopDaily={handleShopDaily}
               onShopFunctions={handleShopFunctions}
               onRequestQuote={handleScrollToQuote}
-              onOpenPlanner={handleOpenPlanner}
               onOpenScanner={handleOpenScanner}
               lastOrder={visibleOrders[0]}
               onRepeatOrder={handleRepeatOrder}
@@ -1288,7 +1278,6 @@ export default function App() {
               onShopDaily={handleShopDaily}
               onShopFunctions={handleShopFunctions}
               onOpenScanner={handleOpenScanner}
-              onOpenPlanner={handleOpenPlanner}
               onRequestQuote={handleSelectProductForQuote}
               onOpenContact={handleOpenContact}
             />
@@ -1321,15 +1310,8 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onUpdateQuantity={handleUpdateQuantity}
             onSelectForQuote={handleSelectProductForQuote}
-            onNavigateToEstimator={handleOpenPlanner}
+            onOpenQuote={handleScrollToQuote}
             onOpenProduct={handleOpenProduct}
-          />
-        )}
-
-        {activePage === 'planner' && (
-          <BulkEstimator
-            onApplyEstimateToQuote={handleApplyEstimateToQuote}
-            onScrollToQuote={handleScrollToQuote}
           />
         )}
 

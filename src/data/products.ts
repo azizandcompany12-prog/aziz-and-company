@@ -33,16 +33,34 @@ const DEFAULT_IMAGE: Record<ProductCategory, string> = {
   'wedding-bulk': '/images/item_rice_sack.jpg',
 };
 
-const DEFAULT_DESC: Record<ProductCategory, string> = {
-  all: 'Quality-checked daily kirana essential from Aziz&co.',
-  'dry-fruits': 'Freshly graded dry fruit packed for aroma, crunch, and long shelf life.',
-  'flour-grains': 'Clean, fresh-milled grain & flour essential for everyday home kitchens.',
-  'oils-ghee': 'Sealed cooking oil and ghee trusted for daily frying and festive feasts.',
-  'spices-masalas': 'Aromatic spice and masala essential sorted for authentic Deccan flavour.',
-  'pulses-staples': 'Cleaned, fresh-stock dal and daily kitchen staple direct from Aziz&co.',
-  'pantry-snacks': 'Popular branded tea, breakfast, sauce, and snack staple ready for dispatch.',
-  'wedding-bulk': 'Commercial bulk pack curated for weddings, caterers, and grand events.',
-};
+function buildProductDescription(item: SeedItem): string {
+  if (item.description && item.description.trim()) {
+    return item.description.trim();
+  }
+  const regional = item.regionalName ? ` (${item.regionalName})` : '';
+  const size = item.packageSize ? ` in a ${item.packageSize} pack` : '';
+  if (item.pricePending) {
+    return `${item.name}${regional}${size}. Fresh store stock at Aziz&co. — tap Ask Rate for today's live price.`;
+  }
+  switch (item.category) {
+    case 'dry-fruits':
+      return `${item.name}${regional}${size}. Hand-sorted for freshness, natural flavour, and crunch — ideal for daily snacking, desserts, and gifting.`;
+    case 'flour-grains':
+      return `${item.name}${regional}${size}. Clean, quality-checked staple grain/flour selected for everyday home cooking and soft, consistent results.`;
+    case 'oils-ghee':
+      return `${item.name}${regional}${size}. Sealed fresh pack trusted for daily cooking, deep frying, and rich festive dishes.`;
+    case 'spices-masalas':
+      return `${item.name}${regional}${size}. Fresh, aromatic spice packed for authentic Hyderabadi and Deccan home-style flavour.`;
+    case 'pulses-staples':
+      return `${item.name}${regional}${size}. Clean, fresh-stock dal and everyday kitchen staple supplied directly by Aziz&co.`;
+    case 'pantry-snacks':
+      return `${item.name}${regional}${size}. Popular daily breakfast, tea, sauce, or pantry staple stored fresh and ready for quick delivery.`;
+    case 'wedding-bulk':
+      return `${item.name}${regional}${size}. Function-grade bulk pack curated for weddings, dawat feasts, and catering kitchens at Aziz&co.`;
+    default:
+      return `${item.name}${regional}${size}. Quality-checked kirana essential supplied directly by Aziz&co. (Est. 1977).`;
+  }
+}
 
 function makeProduct(item: SeedItem, idx: number): Product {
   const isPending = Boolean(item.pricePending || item.price <= 0);
@@ -69,7 +87,7 @@ function makeProduct(item: SeedItem, idx: number): Product {
     bestSeller: item.bestSeller,
     bulkTierInfo: item.bulkTierInfo,
     image: item.image || DEFAULT_IMAGE[item.category],
-    description: item.description || DEFAULT_DESC[item.category],
+    description: buildProductDescription(item),
     origin: item.origin || 'Aziz&co. Direct Stock',
     weddingRecommended: item.weddingRecommended,
   };

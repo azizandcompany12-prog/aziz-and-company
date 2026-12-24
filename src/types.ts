@@ -28,6 +28,8 @@ export interface Product {
   bestSeller?: boolean;
   bulkTierInfo?: string;
   image: string;
+  backImage?: string;
+  galleryImages?: string[];
   description: string;
   origin?: string;
   weddingRecommended?: boolean;

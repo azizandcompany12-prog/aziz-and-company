@@ -7,7 +7,6 @@ import {
   MapPin,
   ChevronDown,
   PackageCheck,
-  Sparkles,
   ShoppingBag,
   UtensilsCrossed,
   User,
@@ -16,7 +15,7 @@ import {
 import { CartItem } from '../types';
 import { CatalogFilter } from '../lib/productSorting';
 
-export type HeaderPage = 'home' | 'daily' | 'functions' | 'planner' | 'quote' | 'product' | 'contact';
+export type HeaderPage = 'home' | 'daily' | 'functions' | 'quote' | 'product' | 'contact';
 
 interface HeaderProps {
   cart: CartItem[];
@@ -142,13 +141,6 @@ export const Header: React.FC<HeaderProps> = ({
               className={desktopLinkClass('functions')}
             >
               Functions
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('planner')}
-              className={desktopLinkClass('planner')}
-            >
-              Order Planner
             </button>
             <button
               type="button"
@@ -323,16 +315,6 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     <Camera className="w-4 h-4 text-[#06281E]" />
                     <span>Scan Written List</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('planner')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'planner' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-900 hover:bg-emerald-50'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4 text-[#C6923A]" />
-                    <span>Event Order Planner</span>
                   </button>
                   <button
                     type="button"

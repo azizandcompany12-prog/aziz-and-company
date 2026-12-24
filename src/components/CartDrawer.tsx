@@ -192,7 +192,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
         ? `Ready in 30 mins at ${SHOP_INFO.address}`
-        : `${deliverySlot} · Free within 5 km`
+        : `Within 6 hours · ${deliverySlot} · Free within 5 km`
     };
 
     try {
@@ -466,7 +466,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div>
                     {deliveryMode === 'delivery' ? (
                       <>
-                        <strong>Strictly no delivery beyond 5 km (even paid).</strong> Free delivery only within 5 km of {SHOP_INFO.address}. Outside 5 km? Choose Store Pickup.
+                        <strong>Delivery will be within 6 hours.</strong> Free delivery only within 5 km of {SHOP_INFO.address} (strictly no delivery beyond 5 km, even paid). Outside 5 km? Choose Store Pickup.
                       </>
                     ) : (
                       <>
@@ -552,9 +552,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <option key={slot} value={slot}>{slot}</option>
                       ))}
                     </select>
-                    {storeSettings.sameDayPaused && (
+                    {storeSettings.sameDayPaused ? (
                       <p className="text-[11px] text-amber-800">
                         Same-day slots are full today — earliest delivery starts tomorrow morning.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-emerald-800">
+                        Delivery will be within 6 hours of order confirmation.
                       </p>
                     )}
                   </div>
@@ -825,7 +829,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 />
                 <p className="text-[10px] opacity-90 leading-snug">
                   {meetsMinimum
-                    ? 'Free delivery is strictly within 5 km only (no delivery beyond 5 km, even paid).'
+                    ? 'Delivery within 6 hours · Free strictly within 5 km only (no delivery beyond 5 km, even paid).'
                     : 'Orders below ₹2,500 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
                 </p>
               </div>

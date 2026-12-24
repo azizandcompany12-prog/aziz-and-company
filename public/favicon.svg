@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="azBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="url(#azBlue)" />
+  <rect x="10" y="10" width="172" height="172" rx="33" fill="none" stroke="#BFDBFE" stroke-width="4" stroke-opacity="0.45" />
+  <text x="86" y="128" text-anchor="middle" font-family="'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="88" letter-spacing="-3" fill="#FFFFFF">Az</text>
+  <circle cx="157" cy="122" r="9" fill="#93C5FD" />
+</svg>

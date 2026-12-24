@@ -27,7 +27,6 @@ interface HeroProps {
   onShopDaily: () => void;
   onShopFunctions: () => void;
   onRequestQuote: () => void;
-  onOpenPlanner: () => void;
   onOpenScanner: () => void;
   lastOrder?: Order;
   onRepeatOrder?: (order: Order) => void;
@@ -142,7 +141,7 @@ const HeroBannerCarousel: React.FC<{
             </div>
             <div className="flex flex-col items-start gap-1">
               <Truck className="w-4 h-4 text-[#EBC986]" />
-              <span className="leading-none whitespace-nowrap">Free ≤5 km Only</span>
+              <span className="leading-none whitespace-nowrap">Free ≤5 km · 6 hrs</span>
             </div>
           </div>
 
@@ -301,7 +300,6 @@ export const Hero: React.FC<HeroProps> = React.memo(({
   onShopDaily,
   onShopFunctions,
   onRequestQuote,
-  onOpenPlanner,
   onOpenScanner,
   lastOrder,
   onRepeatOrder,
@@ -402,10 +400,10 @@ export const Hero: React.FC<HeroProps> = React.memo(({
             </div>
             <div className="min-w-0">
               <h2 className="font-serif text-base sm:text-xl font-bold text-stone-900 leading-tight">
-                Plan Your Event Order
+                Custom Function &amp; Event Quote
               </h2>
               <p className="text-[11px] sm:text-sm text-stone-700 leading-snug mt-0.5 max-w-md">
-                Enter guest count &amp; menu, get exact item list &amp; quantities.
+                Send your written or typed list for personal rates directly from Aziz&amp;co.
               </p>
             </div>
           </div>
@@ -422,10 +420,10 @@ export const Hero: React.FC<HeroProps> = React.memo(({
 
             <button
               type="button"
-              onClick={onOpenPlanner}
+              onClick={onRequestQuote}
               className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-[#06281E] hover:bg-[#0a3c2d] text-[#F5E1B5] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
             >
-              <span>Order Planner</span>
+              <span>Request Quote</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -472,7 +470,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
               <Truck className="w-4 h-4 sm:w-5 sm:h-5 text-[#06281E] shrink-0" />
               <div className="leading-tight min-w-0">
                 <div className="text-[11px] sm:text-xs font-bold truncate">Free Delivery</div>
-                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">≤5 km · Min ₹2,500</div>
+                <div className="text-[10px] sm:text-[11px] text-stone-600 truncate">≤5 km · Within 6 hrs</div>
               </div>
             </div>
 

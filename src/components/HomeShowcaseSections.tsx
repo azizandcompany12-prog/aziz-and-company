@@ -32,7 +32,6 @@ interface HomeShowcaseSectionsProps {
   onShopDaily: () => void;
   onShopFunctions: () => void;
   onOpenScanner: () => void;
-  onOpenPlanner: () => void;
   onRequestQuote: (productName: string) => void;
   onOpenContact: () => void;
 }
@@ -92,7 +91,6 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   onShopDaily,
   onShopFunctions,
   onOpenScanner,
-  onOpenPlanner,
   onRequestQuote,
   onOpenContact
 }) => {
@@ -199,13 +197,6 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={onOpenPlanner}
-                  className="px-3.5 py-2 rounded-full border border-emerald-700 bg-emerald-950/70 hover:bg-emerald-900 text-amber-200 text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  Order Planner
-                </button>
                 <button
                   type="button"
                   onClick={onShopFunctions}
@@ -366,9 +357,9 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
             </div>
             <div>
               <div className="text-[10px] font-mono font-bold uppercase text-emerald-800">Step 2</div>
-              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Delivery ≤5 km</h3>
+              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Delivery Within 6 Hours</h3>
               <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                Min online order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}. Choose Cash on Delivery (COD) or Online Payment.
+                Free within 5 km (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). Delivery within 6 hours · COD or Online Payment.
               </p>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Home, LayoutGrid, Sparkles, ShoppingBag, User } from 'lucide-react';
+import { Home, LayoutGrid, UtensilsCrossed, ShoppingBag, User } from 'lucide-react';
 
-export type MobileTab = 'home' | 'categories' | 'planner' | 'orders' | 'account';
+export type MobileTab = 'home' | 'categories' | 'quote' | 'orders' | 'account';
 
 interface MobileBottomNavProps {
   activeTab: MobileTab;
@@ -17,7 +17,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
   const tabs: { id: MobileTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'categories', label: 'Categories', icon: LayoutGrid },
-    { id: 'planner', label: 'Planner', icon: Sparkles },
+    { id: 'quote', label: 'Quote', icon: UtensilsCrossed },
     { id: 'orders', label: 'Orders', icon: ShoppingBag },
     { id: 'account', label: 'Account', icon: User }
   ];

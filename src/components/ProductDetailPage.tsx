@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
 
 interface ProductDetailPageProps {
   product: Product;
@@ -72,20 +73,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
     }
   }, [product.id]);
 
-  const slides = [
-    {
-      id: 'product',
-      label: 'Product',
-      src: product.image,
-      alt: product.name
-    },
-    {
-      id: 'fssai',
-      label: 'FSSAI License',
-      src: SHOP_INFO.fssaiImage,
-      alt: `FSSAI Registration Certificate ${SHOP_INFO.fssai} — ${SHOP_INFO.name}`
-    }
-  ];
+  const slides = getProductGallerySlides(product);
+  const fssaiSlideIndex = slides.length - 1;
+  const fullDescription = getProductFallbackDescription(product);
 
   const goToSlide = (idx: number) => {
     const clamped = Math.max(0, Math.min(slides.length - 1, idx));
@@ -169,7 +159,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                         }
                       }}
                     />
-                    {idx === 1 && (
+                    {slide.kind === 'back' && (
+                      <div className="absolute bottom-3 left-3 rounded-lg bg-stone-900/80 text-white px-2.5 py-1 text-[11px] font-semibold">
+                        Back Photo · Ingredients / Pack Label
+                      </div>
+                    )}
+                    {slide.kind === 'fssai' && (
                       <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-[#06281E]/95 text-[#F5E1B5] px-3 py-1.5 text-center text-[11px] font-medium">
                         <span className="font-bold">FSSAI Registered</span> · Reg: <span className="font-mono tabular-nums">{SHOP_INFO.fssai}</span> · GSTIN: <span className="font-mono">{SHOP_INFO.gstin}</span>
                       </div>
@@ -236,14 +231,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               </div>
             </div>
 
-            {/* Thumbnail Strip */}
-            <div className="flex items-center gap-3">
+            {/* Thumbnail Strip (Front, Back, Extra Photos, FSSAI License) */}
+            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
               {slides.map((slide, idx) => (
                 <button
                   key={slide.id}
                   type="button"
                   onClick={() => goToSlide(idx)}
-                  className={`flex items-center gap-2 p-2 rounded-xl border-2 cursor-pointer transition-colors flex-1 text-left ${
+                  className={`flex items-center gap-2 p-2 rounded-xl border-2 cursor-pointer transition-colors shrink-0 text-left ${
+                    slides.length <= 2 ? 'flex-1' : 'min-w-[132px]'
+                  } ${
                     activeSlide === idx
                       ? 'border-[#06281E] bg-[#EBF3EE]/60'
                       : 'border-stone-200 bg-white hover:border-stone-300'
@@ -252,13 +249,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   <img
                     src={slide.src}
                     alt={slide.label}
-                    className="w-12 h-12 rounded-lg object-contain bg-white border border-stone-100 shrink-0"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-11 h-11 rounded-lg object-contain bg-white border border-stone-100 shrink-0"
                   />
                   <div className="min-w-0 leading-tight">
                     <div className="text-xs font-bold text-stone-900 truncate">{slide.label}</div>
-                    <div className="text-[10px] text-stone-500">
-                      {idx === 0 ? 'Tap to view item' : 'Store license photo'}
-                    </div>
+                    <div className="text-[10px] text-stone-500 truncate">{slide.sublabel}</div>
                   </div>
                 </button>
               ))}
@@ -356,16 +353,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
             </div>
 
             {/* Description */}
-            {product.description && (
-              <div className="space-y-1">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 font-mono">
-                  About This Item
-                </h2>
-                <p className="text-sm text-stone-700 leading-relaxed">
-                  {product.description}
-                </p>
-              </div>
-            )}
+            <div className="space-y-1.5 rounded-2xl border border-stone-200/80 bg-[#FFFEFB] p-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 font-mono">
+                Product Description
+              </h2>
+              <p className="text-sm text-stone-700 leading-relaxed whitespace-pre-line">
+                {fullDescription}
+              </p>
+            </div>
 
             {/* Action Controls (Quantity + Add to Cart + Buy Now / Ask Rate) */}
             <div className="space-y-3 pt-1">
@@ -469,8 +464,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">
                 <Truck className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-stone-900">Free Delivery ≤5 km Only</div>
-                  <div className="text-stone-600 mt-0.5">Min online order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}. No delivery beyond 5 km.</div>
+                  <div className="font-bold text-stone-900">Delivery Within 6 Hours</div>
+                  <div className="text-stone-600 mt-0.5">Free ≤5 km only (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). No delivery beyond 5 km.</div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">
@@ -504,7 +499,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                 </h2>
                 <button
                   type="button"
-                  onClick={() => goToSlide(1)}
+                  onClick={() => goToSlide(fssaiSlideIndex)}
                   className="text-[11px] font-bold text-[#06281E] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <BadgeCheck className="w-3.5 h-3.5" />

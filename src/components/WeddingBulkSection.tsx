@@ -11,7 +11,7 @@ interface WeddingBulkSectionProps {
   onAddToCart: (product: Product, quantity: number) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
   onSelectForQuote: (productName: string) => void;
-  onNavigateToEstimator: () => void;
+  onOpenQuote: () => void;
   onOpenProduct?: (productId: string) => void;
 }
 
@@ -34,7 +34,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
   onAddToCart,
   onUpdateQuantity,
   onSelectForQuote,
-  onNavigateToEstimator,
+  onOpenQuote,
   onOpenProduct
 }) => {
   const [activeFilter, setActiveFilter] = useState<FunctionFilter>('all');
@@ -80,7 +80,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
 
           <div className="pt-1 flex flex-wrap justify-center gap-3 text-[11px] sm:text-xs text-amber-200/90 font-medium">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-3.5 h-3.5 text-amber-400" /> Free Delivery ≤5 km (Min ₹2,500)
+              <Truck className="w-3.5 h-3.5 text-amber-400" /> Free Delivery ≤5 km · Within 6 Hours (Min ₹2,500)
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5">
@@ -93,23 +93,23 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
           </div>
         </div>
 
-        {/* Feature Banner: Quick Estimator CTA */}
+        {/* Feature Banner: Custom Event Quote CTA */}
         <div className="mb-6 sm:mb-8 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-emerald-900/90 to-emerald-950/80 border border-amber-500/40 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="space-y-0.5 text-center sm:text-left">
             <div className="text-amber-400 font-serif font-bold text-base sm:text-lg">
-              Planning a Feast for 100 to 2,000 Guests?
+              Need Bulk Rates for a Wedding or Dawat?
             </div>
             <p className="text-xs text-stone-300 max-w-xl">
-              Enter your guest count &amp; menu to calculate exact function quantities automatically.
+              Send your event grocery list directly to Aziz&amp;co. — prices are quoted personally (no auto-pricing).
             </p>
           </div>
 
           <button
             type="button"
-            onClick={onNavigateToEstimator}
+            onClick={onOpenQuote}
             className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs sm:text-sm font-bold shadow-md transition-colors active:scale-95 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            <span>Open Planner</span>
+            <span>Request Quote</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
