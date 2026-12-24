@@ -17,7 +17,8 @@ import { CartDrawer } from './components/CartDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
-import { Product, ProductCategory, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
+import { Product, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
+import { CatalogFilter } from './lib/productSorting';
 import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs } from './lib/deliveryZone';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -175,7 +176,7 @@ export default function App() {
   const [cloudQuotes, setCloudQuotes] = useState<WeddingQuoteRecord[]>([]);
 
   // Shared catalog filter & search state
-  const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('all');
+  const [selectedCategory, setSelectedCategory] = useState<CatalogFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Modal / drawer state
@@ -1070,7 +1071,7 @@ export default function App() {
   }, [activePage, navigateToPage]);
 
   const handleShopDaily = useCallback(() => navigateToPage('daily'), [navigateToPage]);
-  const handleSelectCategoryFromHome = useCallback((cat: ProductCategory) => {
+  const handleSelectCategoryFromHome = useCallback((cat: CatalogFilter) => {
     setSelectedCategory(cat);
     navigateToPage('daily');
   }, [navigateToPage]);

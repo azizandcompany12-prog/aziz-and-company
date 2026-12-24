@@ -38,7 +38,7 @@ interface HeroProps {
 const SLIDES = [
   {
     id: 'dryfruits',
-    kicker: 'SINCE 1984',
+    kicker: 'SINCE 1977',
     title: 'Fresh Kirana, Dry Fruits & Event Supply',
     cta: 'Shop Now',
     image: '/images/hero_dryfruits_emerald.jpg',

@@ -2,6 +2,12 @@ import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight } from 'lucide-react';
 import { Product, ProductCategory, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import {
+  CatalogFilter,
+  isRetailRiceItem,
+  sortPantryWithTeaFirst,
+  sortPulsesWithDalFirst
+} from '../lib/productSorting';
 
 interface DailyNeedsGridProps {
   products: Product[];
@@ -13,17 +19,17 @@ interface DailyNeedsGridProps {
   onUpdateQuantity?: (productId: string, quantity: number) => void;
   onSelectForQuote?: (productName: string) => void;
   onOpenProduct?: (productId: string) => void;
-  selectedCategory?: ProductCategory;
-  onSelectCategory?: (cat: ProductCategory) => void;
+  selectedCategory?: CatalogFilter;
+  onSelectCategory?: (cat: CatalogFilter) => void;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
 }
 
-const SHELF_ORDER: { value: ProductCategory; title: string; subtitle: string }[] = [
+const SHELF_ORDER: { value: CatalogFilter; title: string; subtitle: string }[] = [
   {
-    value: 'dry-fruits',
-    title: 'Dry Fruits & Nuts',
-    subtitle: 'Hand-graded kaju, badam, pista, khajoor, anjeer & saffron'
+    value: 'rice',
+    title: 'Rice',
+    subtitle: 'Basmati No. 1, Golden Grain & Abida rice varieties'
   },
   {
     value: 'pulses-staples',
@@ -32,8 +38,18 @@ const SHELF_ORDER: { value: ProductCategory; title: string; subtitle: string }[]
   },
   {
     value: 'flour-grains',
-    title: 'Atta, Rawa, Millets & Rice',
-    subtitle: 'Aashirvaad, RAR, maida, besan, jawari, bajra & retail rice'
+    title: 'Atta, Rawa & Millets',
+    subtitle: 'Aashirvaad, RAR, maida, besan, jawari & bajra'
+  },
+  {
+    value: 'dry-fruits',
+    title: 'Dry Fruits & Nuts',
+    subtitle: 'Hand-graded kaju, badam, pista, khajoor, anjeer & saffron'
+  },
+  {
+    value: 'pantry-snacks',
+    title: 'Tea, Breakfast & Pantry',
+    subtitle: 'Teas, oats, jam, Nutella, noodles, pastas, pickles & sauces'
   },
   {
     value: 'oils-ghee',
@@ -44,11 +60,6 @@ const SHELF_ORDER: { value: ProductCategory; title: string; subtitle: string }[]
     value: 'spices-masalas',
     title: 'Spices, Whole Garam & Masalas',
     subtitle: 'Whole spices, powders, Badshah boxes, pastes & food colors'
-  },
-  {
-    value: 'pantry-snacks',
-    title: 'Tea, Breakfast & Pantry',
-    subtitle: 'Teas, oats, jam, Nutella, noodles, pastas, pickles & sauces'
   }
 ];
 
@@ -252,7 +263,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   searchQuery: controlledSearch,
   onSearchChange
 }) => {
-  const [internalCategory, setInternalCategory] = useState<ProductCategory>('all');
+  const [internalCategory, setInternalCategory] = useState<CatalogFilter>('all');
   const [internalSearch, setInternalSearch] = useState('');
   const [expandedShelves, setExpandedShelves] = useState<Record<string, boolean>>({});
 
@@ -266,9 +277,13 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   }, [products]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: dailyProducts.length };
+    const counts: Record<string, number> = { all: dailyProducts.length, rice: 0 };
     for (const p of dailyProducts) {
-      counts[p.category] = (counts[p.category] || 0) + 1;
+      if (isRetailRiceItem(p)) {
+        counts.rice += 1;
+      } else {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+      }
     }
     return counts;
   }, [dailyProducts]);
@@ -277,8 +292,15 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
 
   const filteredProducts = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return dailyProducts.filter(p => {
-      const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory;
+    const matched = dailyProducts.filter(p => {
+      const matchesCategory =
+        selectedCategory === 'all'
+          ? true
+          : selectedCategory === 'rice'
+          ? isRetailRiceItem(p)
+          : selectedCategory === 'flour-grains'
+          ? p.category === 'flour-grains' && !isRetailRiceItem(p)
+          : p.category === selectedCategory;
       if (!q) return matchesCategory;
       const matchesSearch =
         p.name.toLowerCase().includes(q) ||
@@ -290,29 +312,39 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
         p.description.toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
+    if (selectedCategory === 'pantry-snacks') return sortPantryWithTeaFirst(matched);
+    if (selectedCategory === 'pulses-staples') return sortPulsesWithDalFirst(matched);
+    return matched;
   }, [dailyProducts, selectedCategory, deferredSearch]);
 
   const handleQuickAdd = useCallback((product: Product) => {
     onAddToCart(product, 1);
   }, [onAddToCart]);
 
-  const categoryOptions: { label: string; value: ProductCategory }[] = [
+  const categoryOptions: { label: string; value: CatalogFilter }[] = [
     { label: 'All Items', value: 'all' },
-    { label: 'Dry Fruits', value: 'dry-fruits' },
+    { label: 'Rice', value: 'rice' },
     { label: 'Dals & Staples', value: 'pulses-staples' },
-    { label: 'Atta, Rawa & Rice', value: 'flour-grains' },
-    { label: 'Oils & Ghee', value: 'oils-ghee' },
-    { label: 'Spices & Masalas', value: 'spices-masalas' },
+    { label: 'Atta & Grains', value: 'flour-grains' },
+    { label: 'Dry Fruits', value: 'dry-fruits' },
     { label: 'Tea & Pantry', value: 'pantry-snacks' },
+    { label: 'Oils & Ghee', value: 'oils-ghee' },
+    { label: 'Spices & Masalas', value: 'spices-masalas' }
   ];
 
   const groupedByShelf = useMemo(() => {
-    const map: Partial<Record<ProductCategory, Product[]>> = {};
+    const map: Partial<Record<CatalogFilter, Product[]>> = { rice: [] };
     for (const p of dailyProducts) {
-      const list = map[p.category];
-      if (list) list.push(p);
-      else map[p.category] = [p];
+      if (isRetailRiceItem(p)) {
+        map.rice!.push(p);
+      } else {
+        const list = map[p.category];
+        if (list) list.push(p);
+        else map[p.category] = [p];
+      }
     }
+    if (map['pulses-staples']) map['pulses-staples'] = sortPulsesWithDalFirst(map['pulses-staples']);
+    if (map['pantry-snacks']) map['pantry-snacks'] = sortPantryWithTeaFirst(map['pantry-snacks']);
     return map;
   }, [dailyProducts]);
 

@@ -535,7 +535,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   </tr>
                   <tr>
                     <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Sold By</th>
-                    <td className="py-2.5 px-4 text-stone-900">{SHOP_INFO.name} (Est. 1984)</td>
+                    <td className="py-2.5 px-4 text-stone-900">{SHOP_INFO.name} (Est. 1977)</td>
                   </tr>
                   <tr>
                     <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">FSSAI Reg. No.</th>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Package, ShieldAlert, ShoppingBag, Plus, Minus, ArrowRight, Truck, Sparkles } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import { getFunctionGroup, sortFunctionProducts } from '../lib/productSorting';
 
 interface WeddingBulkSectionProps {
   products: Product[];
@@ -14,24 +15,14 @@ interface WeddingBulkSectionProps {
   onOpenProduct?: (productId: string) => void;
 }
 
-type FunctionFilter = 'all' | 'spices' | 'rice' | 'dry-fruits' | 'oil-ghee' | 'fruits-drinks' | 'kitchen';
-
-function getFunctionGroup(p: Product): Exclude<FunctionFilter, 'all'> {
-  const id = p.id.toLowerCase();
-  if (id.includes('zeera') || id.includes('dalchini') || id.includes('elaichi') || id.includes('laung')) return 'spices';
-  if (id.includes('grain') || id.includes('abida') || id.includes('basmati')) return 'rice';
-  if (id.includes('kaju') || id.includes('badam') || id.includes('qurbani') || id.includes('pista')) return 'dry-fruits';
-  if (id.includes('oil') || id.includes('ghee')) return 'oil-ghee';
-  if (id.includes('fruit') || id.includes('pineapple') || id.includes('mango') || id.includes('crush')) return 'fruits-drinks';
-  return 'kitchen';
-}
+type FunctionFilter = 'all' | 'rice' | 'oil-ghee' | 'spices' | 'dry-fruits' | 'fruits-drinks' | 'kitchen';
 
 const FUNCTION_TABS: { id: FunctionFilter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'spices', label: 'Spices' },
   { id: 'rice', label: 'Rice' },
-  { id: 'dry-fruits', label: 'Dry Fruits' },
   { id: 'oil-ghee', label: 'Oil & Ghee' },
+  { id: 'spices', label: 'Spices' },
+  { id: 'dry-fruits', label: 'Dry Fruits' },
   { id: 'fruits-drinks', label: 'Fruits & Drinks' },
   { id: 'kitchen', label: 'Kitchen' }
 ];
@@ -48,7 +39,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
 }) => {
   const [activeFilter, setActiveFilter] = useState<FunctionFilter>('all');
 
-  const bulkProducts = useMemo(() => products.filter(p => p.isBulk), [products]);
+  const bulkProducts = useMemo(() => sortFunctionProducts(products.filter(p => p.isBulk)), [products]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<string, number> = { all: bulkProducts.length };

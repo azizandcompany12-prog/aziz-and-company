@@ -13,7 +13,7 @@ export const ContactPage: React.FC<ContactPageProps> = React.memo(({ onShopDaily
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2.5">
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 font-mono">
-            Est. 1984 · Hyderabad
+            Est. 1977 · Hyderabad
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#06281E]">
             Visit or Contact Aziz&amp;co.

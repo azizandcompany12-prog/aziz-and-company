@@ -13,7 +13,8 @@ import {
   User,
   Camera
 } from 'lucide-react';
-import { CartItem, ProductCategory } from '../types';
+import { CartItem } from '../types';
+import { CatalogFilter } from '../lib/productSorting';
 
 export type HeaderPage = 'home' | 'daily' | 'functions' | 'planner' | 'quote' | 'product' | 'contact';
 
@@ -22,7 +23,7 @@ interface HeaderProps {
   activePage: HeaderPage;
   onOpenCart: () => void;
   onNavigate: (page: HeaderPage) => void;
-  onSelectCategory: (cat: ProductCategory) => void;
+  onSelectCategory: (cat: CatalogFilter) => void;
   ordersCount: number;
   onOpenOrders: () => void;
   onOpenAccount: () => void;
@@ -59,7 +60,7 @@ export const Header: React.FC<HeaderProps> = ({
     setDrawerOpen(false);
   };
 
-  const handleCategoryJump = (cat: ProductCategory) => {
+  const handleCategoryJump = (cat: CatalogFilter) => {
     onSelectCategory(cat);
     onNavigate('daily');
     setDrawerOpen(false);
@@ -361,12 +362,14 @@ export const Header: React.FC<HeaderProps> = ({
                     Categories
                   </p>
                   {[
-                    { label: 'All Daily Essentials', value: 'all' as ProductCategory },
-                    { label: 'Dry Fruits & Nuts', value: 'dry-fruits' as ProductCategory },
-                    { label: 'Flour & Grains', value: 'flour-grains' as ProductCategory },
-                    { label: 'Oils & Desi Ghee', value: 'oils-ghee' as ProductCategory },
-                    { label: 'Spices & Saffron', value: 'spices-masalas' as ProductCategory },
-                    { label: 'Pulses & Staples', value: 'pulses-staples' as ProductCategory }
+                    { label: 'All Daily Essentials', value: 'all' as CatalogFilter },
+                    { label: 'Rice', value: 'rice' as CatalogFilter },
+                    { label: 'Dals & Staples', value: 'pulses-staples' as CatalogFilter },
+                    { label: 'Atta & Grains', value: 'flour-grains' as CatalogFilter },
+                    { label: 'Dry Fruits & Nuts', value: 'dry-fruits' as CatalogFilter },
+                    { label: 'Tea & Pantry', value: 'pantry-snacks' as CatalogFilter },
+                    { label: 'Oils & Desi Ghee', value: 'oils-ghee' as CatalogFilter },
+                    { label: 'Spices & Saffron', value: 'spices-masalas' as CatalogFilter }
                   ].map((cat) => (
                     <button
                       key={cat.value}
@@ -413,7 +416,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             <div className="p-4 border-t border-stone-100 bg-stone-50 text-[11px] text-stone-500 space-y-1">
-              <div>Aziz&amp;co. Provisions · Est. 1984 · 7 AM – 10 PM Daily</div>
+              <div>Aziz&amp;co. Provisions · Est. 1977 · 7 AM – 10 PM Daily</div>
               <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-stone-700">
                 <a href="tel:+917416188179" className="hover:text-[#06281E]">+91 74161 88179</a>
                 <span>·</span>

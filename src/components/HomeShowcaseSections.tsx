@@ -13,13 +13,19 @@ import {
   Truck,
   MessageSquareQuote
 } from 'lucide-react';
-import { Product, ProductCategory } from '../types';
+import { Product } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
+import {
+  CatalogFilter,
+  isRetailRiceItem,
+  isTeaItem,
+  sortFunctionProducts
+} from '../lib/productSorting';
 
 interface HomeShowcaseSectionsProps {
   products: Product[];
   cartQuantities: Record<string, number>;
-  onSelectCategory: (category: ProductCategory) => void;
+  onSelectCategory: (category: CatalogFilter) => void;
   onOpenProduct: (productId: string) => void;
   onAddToCart: (product: Product, quantity: number) => void;
   onUpdateQuantity: (productId: string, quantity: number) => void;
@@ -31,12 +37,12 @@ interface HomeShowcaseSectionsProps {
   onOpenContact: () => void;
 }
 
-const CATEGORY_CARDS: { value: ProductCategory; label: string; tagline: string; fallbackImg: string }[] = [
+const CATEGORY_CARDS: { value: CatalogFilter; label: string; tagline: string; fallbackImg: string }[] = [
   {
-    value: 'dry-fruits',
-    label: 'Dry Fruits & Nuts',
-    tagline: 'Kaju, badam, pista & dates',
-    fallbackImg: '/images/hero_dryfruits_emerald.jpg'
+    value: 'rice',
+    label: 'Rice',
+    tagline: 'Basmati, Golden Grain & Abida',
+    fallbackImg: '/images/hero_grocery_store.jpg'
   },
   {
     value: 'pulses-staples',
@@ -46,8 +52,20 @@ const CATEGORY_CARDS: { value: ProductCategory; label: string; tagline: string; 
   },
   {
     value: 'flour-grains',
-    label: 'Atta, Rawa & Rice',
-    tagline: 'Flours, millets & rice',
+    label: 'Atta & Grains',
+    tagline: 'Aashirvaad, rawa & millets',
+    fallbackImg: '/images/hero_grocery_store.jpg'
+  },
+  {
+    value: 'dry-fruits',
+    label: 'Dry Fruits & Nuts',
+    tagline: 'Kaju, badam, pista & dates',
+    fallbackImg: '/images/hero_dryfruits_emerald.jpg'
+  },
+  {
+    value: 'pantry-snacks',
+    label: 'Tea & Pantry',
+    tagline: 'Tea, breakfast & sauces',
     fallbackImg: '/images/hero_grocery_store.jpg'
   },
   {
@@ -61,12 +79,6 @@ const CATEGORY_CARDS: { value: ProductCategory; label: string; tagline: string; 
     label: 'Spices & Masalas',
     tagline: 'Whole garam & powders',
     fallbackImg: '/images/hero_dryfruits_emerald.jpg'
-  },
-  {
-    value: 'pantry-snacks',
-    label: 'Tea & Pantry',
-    tagline: 'Breakfast, sauces & tea',
-    fallbackImg: '/images/hero_grocery_store.jpg'
   }
 ];
 
@@ -85,13 +97,20 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   onOpenContact
 }) => {
   const categoryData = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const counts: Record<string, number> = { rice: 0 };
     const sampleImg: Record<string, string> = {};
     for (const p of products) {
       if (p.isBulk) continue;
-      counts[p.category] = (counts[p.category] || 0) + 1;
-      if (!sampleImg[p.category] && p.image) {
-        sampleImg[p.category] = p.image;
+      if (isRetailRiceItem(p)) {
+        counts.rice += 1;
+        if (!sampleImg.rice && p.image) sampleImg.rice = p.image;
+      } else {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+        if (p.category === 'pantry-snacks' && isTeaItem(p) && p.image) {
+          sampleImg['pantry-snacks'] = p.image;
+        } else if (!sampleImg[p.category] && p.image) {
+          sampleImg[p.category] = p.image;
+        }
       }
     }
     return CATEGORY_CARDS.map((card) => ({
@@ -102,7 +121,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   }, [products]);
 
   const featuredBulk = useMemo(() => {
-    return products.filter((p) => p.isBulk).slice(0, 4);
+    return sortFunctionProducts(products.filter((p) => p.isBulk)).slice(0, 4);
   }, [products]);
 
   return (
@@ -128,7 +147,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3">
           {categoryData.map((cat) => (
             <button
               key={cat.value}
@@ -369,7 +388,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
         </div>
       </section>
 
-      {/* 4. TRUSTED STORE & FSSAI CARD (SINCE 1984) */}
+      {/* 4. TRUSTED STORE & FSSAI CARD (SINCE 1977) */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-10 sm:pb-12">
         <div className="rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-4 sm:p-6 flex flex-col md:flex-row items-center gap-5 shadow-xs">
           <img
@@ -383,7 +402,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           <div className="flex-1 text-center md:text-left space-y-1.5 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#06281E]">
               <ShieldCheck className="w-4 h-4 text-emerald-800" />
-              <span>Trusted Since 1984 · FSSAI Registered</span>
+              <span>Trusted Since 1977 · FSSAI Registered</span>
             </div>
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
               {SHOP_INFO.name} — Alinagar, Hyderabad

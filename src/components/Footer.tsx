@@ -27,7 +27,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 Aziz&amp;co.
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 uppercase tracking-widest font-mono">
-                Est. 1984
+                Est. 1977
               </span>
             </div>
 
