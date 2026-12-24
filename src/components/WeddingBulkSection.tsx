@@ -153,9 +153,9 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
           {SHOP_INFO.imageDisclaimer}
         </p>
 
-        {/* Function Products Grid (2-col mobile, 3-col desktop — FSSAI card after every 2nd product gives full rows) */}
+        {/* Function Products Grid (2-col mobile, 3-col desktop) */}
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5 lg:gap-6">
-          {visibleProducts.map((product, idx) => {
+          {visibleProducts.map((product) => {
             const qtyInCart = cartQuantities[product.id] || 0;
             const gstRate = getProductGstRate(product, storeSettings);
             const isEdgeToEdgePhoto =
@@ -164,8 +164,8 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
               product.image.includes('item_cloves_only');
 
             return (
-              <React.Fragment key={product.id}>
               <div
+                key={product.id}
                 className="rounded-xl sm:rounded-2xl bg-[#032019] border border-emerald-800/80 overflow-hidden hover:border-amber-400/60 transition-colors duration-200 flex flex-col justify-between group shadow-md"
               >
                 {/* Visual Image */}
@@ -311,27 +311,6 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                   </div>
                 </div>
               </div>
-              {(idx + 1) % 2 === 0 && (
-                <div className="col-span-2 lg:col-span-1 rounded-xl sm:rounded-2xl bg-[#FFFDF7] border border-amber-400/40 p-3 sm:p-5 flex lg:flex-col items-center justify-center gap-3 sm:gap-3 shadow-md">
-                  <img
-                    src={SHOP_INFO.fssaiImage}
-                    alt={`FSSAI Registration Number ${SHOP_INFO.fssai}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-20 h-20 lg:w-full lg:max-w-[210px] lg:h-auto lg:aspect-square object-contain rounded-lg shrink-0"
-                  />
-                  <div className="text-left lg:text-center leading-snug text-stone-900">
-                    <div className="text-xs sm:text-sm font-bold text-[#06281E]">FSSAI Registered Store</div>
-                    <div className="text-[11px] font-mono text-stone-700 tabular-nums mt-0.5">
-                      Reg. No: {SHOP_INFO.fssai}
-                    </div>
-                    <div className="text-[10px] text-stone-500 mt-0.5">
-                      GSTIN: {SHOP_INFO.gstin} · Quality Assured
-                    </div>
-                  </div>
-                </div>
-              )}
-              </React.Fragment>
             );
           })}
         </div>

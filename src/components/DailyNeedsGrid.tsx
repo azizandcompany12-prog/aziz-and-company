@@ -67,27 +67,6 @@ interface BestSellerStyleCardProps {
 
 const POPULAR_CHIPS = ['Basmati', 'Ghee', 'Gold Drop', 'Kaju', 'Badam', 'Elaichi', 'Atta', 'Dal', 'Sugar'];
 
-const FssaiLicenseGridCard: React.FC = React.memo(() => (
-  <div className="col-span-2 sm:col-span-1 rounded-xl border border-emerald-900/15 bg-[#FFFDF7] p-2.5 sm:p-3 flex sm:flex-col items-center justify-center gap-3 sm:gap-2 shadow-2xs">
-    <img
-      src={SHOP_INFO.fssaiImage}
-      alt={`FSSAI Registration Number ${SHOP_INFO.fssai}`}
-      loading="lazy"
-      decoding="async"
-      className="w-16 h-16 sm:w-full sm:h-auto sm:aspect-square object-contain rounded-lg shrink-0"
-    />
-    <div className="text-left sm:text-center min-w-0 leading-tight">
-      <div className="text-[11px] font-bold text-[#06281E]">FSSAI Registered</div>
-      <div className="text-[10px] font-mono text-stone-600 tabular-nums mt-0.5">
-        Reg: {SHOP_INFO.fssai}
-      </div>
-      <div className="text-[10px] text-stone-500 mt-0.5">
-        Quality Assured · {SHOP_INFO.name}
-      </div>
-    </div>
-  </div>
-));
-
 const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   product,
   isWishlisted,
@@ -479,24 +458,20 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-                    {visibleItems.map((product, idx) => (
-                      <React.Fragment key={product.id}>
-                        <BestSellerStyleCard
-                          product={product}
-                          isWishlisted={wishlist.includes(product.id)}
-                          qtyInCart={cartQuantities[product.id] || 0}
-                          gstRate={getProductGstRate(product, storeSettings)}
-                          gstEnabled={storeSettings.gstEnabled}
-                          onToggleWishlist={onToggleWishlist}
-                          onQuickAdd={handleQuickAdd}
-                          onUpdateQuantity={onUpdateQuantity}
-                          onSelectForQuote={onSelectForQuote}
-                          onOpenProduct={onOpenProduct}
-                        />
-                        {(idx + 1) % 2 === 0 && (
-                          <FssaiLicenseGridCard />
-                        )}
-                      </React.Fragment>
+                    {visibleItems.map((product) => (
+                      <BestSellerStyleCard
+                        key={product.id}
+                        product={product}
+                        isWishlisted={wishlist.includes(product.id)}
+                        qtyInCart={cartQuantities[product.id] || 0}
+                        gstRate={getProductGstRate(product, storeSettings)}
+                        gstEnabled={storeSettings.gstEnabled}
+                        onToggleWishlist={onToggleWishlist}
+                        onQuickAdd={handleQuickAdd}
+                        onUpdateQuantity={onUpdateQuantity}
+                        onSelectForQuote={onSelectForQuote}
+                        onOpenProduct={onOpenProduct}
+                      />
                     ))}
                   </div>
 
@@ -518,24 +493,20 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
         ) : (
           /* FILTERED CATEGORY OR SEARCH GRID */
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-            {filteredProducts.map((product, idx) => (
-              <React.Fragment key={product.id}>
-                <BestSellerStyleCard
-                  product={product}
-                  isWishlisted={wishlist.includes(product.id)}
-                  qtyInCart={cartQuantities[product.id] || 0}
-                  gstRate={getProductGstRate(product, storeSettings)}
-                  gstEnabled={storeSettings.gstEnabled}
-                  onToggleWishlist={onToggleWishlist}
-                  onQuickAdd={handleQuickAdd}
-                  onUpdateQuantity={onUpdateQuantity}
-                  onSelectForQuote={onSelectForQuote}
-                  onOpenProduct={onOpenProduct}
-                />
-                {(idx + 1) % 2 === 0 && (
-                  <FssaiLicenseGridCard />
-                )}
-              </React.Fragment>
+            {filteredProducts.map((product) => (
+              <BestSellerStyleCard
+                key={product.id}
+                product={product}
+                isWishlisted={wishlist.includes(product.id)}
+                qtyInCart={cartQuantities[product.id] || 0}
+                gstRate={getProductGstRate(product, storeSettings)}
+                gstEnabled={storeSettings.gstEnabled}
+                onToggleWishlist={onToggleWishlist}
+                onQuickAdd={handleQuickAdd}
+                onUpdateQuantity={onUpdateQuantity}
+                onSelectForQuote={onSelectForQuote}
+                onOpenProduct={onOpenProduct}
+              />
             ))}
           </div>
         )}
