@@ -283,7 +283,13 @@ export default function App() {
         errors.push(qtRes.error.message || 'Could not load quotes');
       }
       if (errors.length > 0) {
-        setCloudSyncError(errors[0]);
+        const joined = errors.join(' · ');
+        const tablesMissing = /PGRST205|Could not find the table|does not exist/i.test(joined);
+        setCloudSyncError(
+          tablesMissing
+            ? 'Supabase tables are not created yet (PGRST205). Run Setup SQL in Supabase once to activate live sync.'
+            : errors[0]
+        );
       } else {
         setCloudSyncError(null);
         setLastSyncedAt(
@@ -1478,8 +1484,20 @@ export default function App() {
             onClose={() => setIsOwnerModalOpen(false)}
             products={allProducts}
             customProductIds={customProductIds}
-            orders={isOwnerEmail(ownerEmail) ? cloudOrders : orders}
-            quotes={isOwnerEmail(ownerEmail) ? cloudQuotes : quotes}
+            orders={
+              isOwnerEmail(ownerEmail)
+                ? cloudReady
+                  ? cloudOrders
+                  : orders
+                : orders
+            }
+            quotes={
+              isOwnerEmail(ownerEmail)
+                ? cloudReady
+                  ? cloudQuotes
+                  : quotes
+                : quotes
+            }
             ownerEmail={ownerEmail}
             cloudReady={cloudReady}
             isSyncingCloud={isSyncingCloud}

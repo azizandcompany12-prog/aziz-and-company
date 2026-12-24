@@ -349,4 +349,5 @@ $$;
 revoke all on function public.cancel_customer_order(text, text) from public;
 grant execute on function public.cancel_customer_order(text, text) to anon, authenticated;
 
-
+-- 9. Refresh PostgREST schema cache immediately
+notify pgrst, 'reload schema';

@@ -50,6 +50,7 @@ import {
   isSupabaseConfigured,
   supabase
 } from '../lib/supabase';
+import schemaSql from '../../supabase/schema.sql?raw';
 
 interface OwnerDashboardModalProps {
   isOpen: boolean;
@@ -250,6 +251,73 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   };
 
   // KPI & Analytics
+  const isTablesMissing = Boolean(
+    cloudSyncError && /PGRST205|not created yet|does not exist|Could not find the table/i.test(cloudSyncError)
+  );
+
+  const handleCopySetupSql = () => {
+    navigator.clipboard.writeText(schemaSql).then(
+      () => flashFeedback('Setup SQL copied! Paste & Run in Supabase SQL Editor'),
+      () => flashFeedback('Could not copy SQL — open supabase/schema.sql in GitHub')
+    );
+  };
+
+  const renderSetupBanner = () => {
+    if (!isCloudAuthMode) return null;
+    if (!isTablesMissing && !cloudSyncError && cloudReady) return null;
+    if (isTablesMissing) {
+      return (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-2.5">
+          <div className="font-bold text-sm text-amber-950">
+            One-time Supabase setup needed to turn on live sync
+          </div>
+          <p className="leading-relaxed text-amber-900">
+            Your Supabase database tables haven&apos;t been created yet, so orders and quotes are only saved on each customer&apos;s own phone right now.
+            Tap <strong>Copy Setup SQL</strong> below, open <strong>Supabase Dashboard → SQL Editor → New Query</strong>, paste it, click <strong>Run</strong>, and then tap <strong>Sync Now</strong>.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopySetupSql}
+              className="px-3.5 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy Setup SQL</span>
+            </button>
+            {onRefreshCloud && (
+              <button
+                type="button"
+                onClick={onRefreshCloud}
+                disabled={isSyncingCloud}
+                className="px-3.5 py-2 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                <span>{isSyncingCloud ? 'Checking...' : 'Check Again'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+    if (cloudSyncError) {
+      return (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium">Sync issue: {cloudSyncError}</span>
+          {onRefreshCloud && (
+            <button
+              type="button"
+              onClick={onRefreshCloud}
+              className="font-bold underline cursor-pointer shrink-0"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      );
+    }
+    return null;
+  };
+
   const metrics = useMemo(() => {
     const todayKey = new Date().toISOString().slice(0, 10);
     let totalSales = 0;
@@ -1024,6 +1092,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
               {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-5">
+                  {renderSetupBanner()}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
                       <div className="flex items-center justify-between text-xs text-stone-500">
@@ -1452,30 +1521,26 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 <div className="space-y-4">
                   {/* Live Sync Status & Error Notice */}
                   {isCloudAuthMode && (
-                    <div
-                      className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
-                        cloudSyncError
-                          ? 'bg-rose-50 border-rose-200 text-rose-900'
-                          : 'bg-[#EBF3EE] border-emerald-900/15 text-[#06281E]'
-                      }`}
-                    >
-                      <span className="font-medium">
-                        {cloudSyncError
-                          ? `Sync issue: ${cloudSyncError}`
-                          : cloudReady
-                          ? `Live sync active${lastSyncedAt ? ` · Last updated ${lastSyncedAt}` : ''} (auto-refreshes every 15s)`
-                          : 'Connecting to cloud orders...'}
-                      </span>
-                      {onRefreshCloud && (
-                        <button
-                          type="button"
-                          onClick={onRefreshCloud}
-                          className="font-bold underline cursor-pointer shrink-0"
-                        >
-                          Sync Now
-                        </button>
-                      )}
-                    </div>
+                    isTablesMissing || cloudSyncError ? (
+                      renderSetupBanner()
+                    ) : (
+                      <div className="rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 bg-[#EBF3EE] border-emerald-900/15 text-[#06281E]">
+                        <span className="font-medium">
+                          {cloudReady
+                            ? `Live sync active${lastSyncedAt ? ` · Last updated ${lastSyncedAt}` : ''} (auto-refreshes every 15s)`
+                            : 'Connecting to cloud orders...'}
+                        </span>
+                        {onRefreshCloud && (
+                          <button
+                            type="button"
+                            onClick={onRefreshCloud}
+                            className="font-bold underline cursor-pointer shrink-0"
+                          >
+                            Sync Now
+                          </button>
+                        )}
+                      </div>
+                    )
                   )}
 
                   {/* Quick One-Tap Status Filter Pills */}
@@ -2586,15 +2651,27 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       <p className={`text-xs px-3 py-2 rounded-lg border ${cloudReady ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
                         {cloudReady
                           ? 'Live database connected — orders, quotes, prices, stock, and notices sync across all devices automatically.'
-                          : 'Database tables not detected yet — run the setup script in Supabase SQL Editor once to activate cross-device sync.'}
+                          : 'Database tables not detected yet — copy the Setup SQL below and run it in Supabase SQL Editor once to activate cross-device sync.'}
                       </p>
-                      <button
-                        type="button"
-                        onClick={handleSignOut}
-                        className="px-4 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-800 cursor-pointer"
-                      >
-                        Sign Out
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!cloudReady && (
+                          <button
+                            type="button"
+                            onClick={handleCopySetupSql}
+                            className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy Setup SQL</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleSignOut}
+                          className="px-4 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-800 cursor-pointer"
+                        >
+                          Sign Out
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <form onSubmit={handleChangePin} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
