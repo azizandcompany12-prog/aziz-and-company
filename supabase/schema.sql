@@ -349,5 +349,37 @@ $$;
 revoke all on function public.cancel_customer_order(text, text) from public;
 grant execute on function public.cancel_customer_order(text, text) to anon, authenticated;
 
--- 9. Refresh PostgREST schema cache immediately
+-- 9. Explicit least-privilege role grants (required on Supabase projects where default grants are off)
+-- RLS policies above strictly enforce who can read/write each row.
+grant usage on schema public to anon, authenticated;
+grant execute on function public.is_az_owner() to anon, authenticated;
+
+-- Public catalog & store settings: everyone can read; only owner passes RLS to write
+revoke all on table public.catalog_overrides from anon, authenticated;
+grant select on table public.catalog_overrides to anon;
+grant select, insert, update, delete on table public.catalog_overrides to authenticated;
+
+revoke all on table public.custom_products from anon, authenticated;
+grant select on table public.custom_products to anon;
+grant select, insert, update, delete on table public.custom_products to authenticated;
+
+revoke all on table public.store_settings from anon, authenticated;
+grant select on table public.store_settings to anon;
+grant select, insert, update, delete on table public.store_settings to authenticated;
+
+-- Orders: guests can INSERT only (cannot read/edit); signed-in users & owner are filtered by RLS
+revoke all on table public.orders from anon, authenticated;
+grant insert on table public.orders to anon;
+grant select, insert, update, delete on table public.orders to authenticated;
+
+-- Quotes: guests can INSERT only (cannot read/edit); signed-in users & owner are filtered by RLS
+revoke all on table public.quotes from anon, authenticated;
+grant insert on table public.quotes to anon;
+grant select, insert, update, delete on table public.quotes to authenticated;
+
+-- Customer profiles: strictly signed-in users only (RLS restricts to id = auth.uid())
+revoke all on table public.customer_profiles from anon, authenticated;
+grant select, insert, update, delete on table public.customer_profiles to authenticated;
+
+-- 10. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

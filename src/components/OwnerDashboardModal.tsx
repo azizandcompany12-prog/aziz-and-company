@@ -254,26 +254,41 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const isTablesMissing = Boolean(
     cloudSyncError && /PGRST205|not created yet|does not exist|Could not find the table/i.test(cloudSyncError)
   );
+  const isPermissionDenied = Boolean(
+    cloudSyncError && /42501|permission denied/i.test(cloudSyncError)
+  );
+  const needsSetupSql = isTablesMissing || isPermissionDenied;
 
   const handleCopySetupSql = () => {
     navigator.clipboard.writeText(schemaSql).then(
-      () => flashFeedback('Setup SQL copied! Paste & Run in Supabase SQL Editor'),
+      () => flashFeedback('Updated SQL copied! Paste & Run in Supabase SQL Editor'),
       () => flashFeedback('Could not copy SQL — open supabase/schema.sql in GitHub')
     );
   };
 
   const renderSetupBanner = () => {
     if (!isCloudAuthMode) return null;
-    if (!isTablesMissing && !cloudSyncError && cloudReady) return null;
-    if (isTablesMissing) {
+    if (!needsSetupSql && !cloudSyncError && cloudReady) return null;
+    if (needsSetupSql) {
       return (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-2.5">
           <div className="font-bold text-sm text-amber-950">
-            One-time Supabase setup needed to turn on live sync
+            {isPermissionDenied
+              ? 'One-time permission fix needed in Supabase'
+              : 'One-time Supabase setup needed to turn on live sync'}
           </div>
           <p className="leading-relaxed text-amber-900">
-            Your Supabase database tables haven&apos;t been created yet, so orders and quotes are only saved on each customer&apos;s own phone right now.
-            Tap <strong>Copy Setup SQL</strong> below, open <strong>Supabase Dashboard → SQL Editor → New Query</strong>, paste it, click <strong>Run</strong>, and then tap <strong>Sync Now</strong>.
+            {isPermissionDenied ? (
+              <>
+                Your tables exist, but Supabase hasn&apos;t granted read/write access yet (<code>permission denied</code>).
+                Tap <strong>Copy Setup SQL</strong> below, paste &amp; click <strong>Run</strong> in <strong>Supabase Dashboard → SQL Editor</strong>, then tap <strong>Check Again</strong>.
+              </>
+            ) : (
+              <>
+                Your Supabase database tables haven&apos;t been created yet, so orders and quotes are only saved on each customer&apos;s own phone right now.
+                Tap <strong>Copy Setup SQL</strong> below, open <strong>Supabase Dashboard → SQL Editor → New Query</strong>, paste it, click <strong>Run</strong>, and then tap <strong>Sync Now</strong>.
+              </>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button

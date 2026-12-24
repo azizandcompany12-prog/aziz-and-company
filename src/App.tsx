@@ -285,9 +285,12 @@ export default function App() {
       if (errors.length > 0) {
         const joined = errors.join(' · ');
         const tablesMissing = /PGRST205|Could not find the table|does not exist/i.test(joined);
+        const permissionDenied = /42501|permission denied/i.test(joined);
         setCloudSyncError(
           tablesMissing
             ? 'Supabase tables are not created yet (PGRST205). Run Setup SQL in Supabase once to activate live sync.'
+            : permissionDenied
+            ? 'Database permission missing (42501). Tap Copy Setup SQL and run it in Supabase SQL Editor once to enable permissions.'
             : errors[0]
         );
       } else {
