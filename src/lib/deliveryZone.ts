@@ -10,7 +10,7 @@ export const SHOP_INFO = {
   email: 'azizandcompany12@gmail.com',
   hours: 'Open daily 7:00 AM – 10:00 PM',
   deliveryTime: 'Within 6 hours',
-  minOnlineOrder: 2500,
+  minOnlineOrder: 2000,
   gstin: '36ALOPU8967D2Z8',
   fssai: '23626034002316',
   fssaiImage: '/assets/aistudio/IMG-20261222-WA0118_1dbef67f.jpg',

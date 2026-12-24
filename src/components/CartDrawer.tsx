@@ -470,7 +470,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </>
                     ) : (
                       <>
-                        <strong>Pickup counter:</strong> {SHOP_INFO.address} ({SHOP_INFO.hours}). Min online order ₹2,500.
+                        <strong>Pickup counter:</strong> {SHOP_INFO.address} ({SHOP_INFO.hours}). Min online order ₹2,000.
                       </>
                     )}
                   </div>
@@ -799,7 +799,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {/* Footer with Calculations & In-App CTAs */}
           {checkoutStep !== 'success' && cart.length > 0 && (
             <div className="p-5 border-t border-stone-200 bg-[#FAF9F5] space-y-3">
-              {/* Minimum ₹2,500 Online Order Progress Bar */}
+              {/* Minimum ₹2,000 Online Order Progress Bar */}
               <div
                 className={`p-2.5 rounded-lg border text-[11px] space-y-1.5 ${
                   meetsMinimum
@@ -830,7 +830,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <p className="text-[10px] opacity-90 leading-snug">
                   {meetsMinimum
                     ? 'Delivery within 6 hours · Free strictly within 5 km only (no delivery beyond 5 km, even paid).'
-                    : 'Orders below ₹2,500 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
+                    : 'Orders below ₹2,000 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
                 </p>
               </div>
 
@@ -871,7 +871,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="flex justify-between">
                   <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
                   <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
-                    {meetsMinimum ? 'FREE' : 'Min ₹2,500'}
+                    {meetsMinimum ? 'FREE' : 'Min ₹2,000'}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">

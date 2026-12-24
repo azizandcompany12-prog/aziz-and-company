@@ -80,7 +80,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
 
           <div className="pt-1 flex flex-wrap justify-center gap-3 text-[11px] sm:text-xs text-amber-200/90 font-medium">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-3.5 h-3.5 text-amber-400" /> Free Delivery ≤5 km · Within 6 Hours (Min ₹2,500)
+              <Truck className="w-3.5 h-3.5 text-amber-400" /> Free Delivery ≤5 km · Within 6 Hours (Min ₹2,000)
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5">

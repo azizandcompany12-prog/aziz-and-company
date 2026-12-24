@@ -66,7 +66,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({
           <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 text-xs text-emerald-950 leading-relaxed">
             <strong className="block">Free Delivery ≤5 km Only · Min Order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
             <span className="text-[11px] text-stone-700">
-              No delivery beyond 5 km of <strong>{SHOP_INFO.address}</strong> (even paid). Online orders are accepted for ₹2,500 or more only; smaller orders welcome at the store.
+              No delivery beyond 5 km of <strong>{SHOP_INFO.address}</strong> (even paid). Online orders are accepted for ₹2,000 or more only; smaller orders welcome at the store.
             </span>
           </div>
 
@@ -102,14 +102,14 @@ export const LocationModal: React.FC<LocationModalProps> = ({
                   <>
                     <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                     <span>
-                      <strong>{customPincode} is inside our free 5 km zone.</strong> Orders of ₹2,500+ qualify for free delivery.
+                      <strong>{customPincode} is inside our free 5 km zone.</strong> Orders of ₹2,000+ qualify for free delivery.
                     </span>
                   </>
                 ) : (
                   <>
                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>{customPincode} looks outside 5 km.</strong> No delivery beyond 5 km (even paid)—you can still place a ₹2,500+ order for <strong>Store Pickup</strong>.
+                      <strong>{customPincode} looks outside 5 km.</strong> No delivery beyond 5 km (even paid)—you can still place a ₹2,000+ order for <strong>Store Pickup</strong>.
                     </span>
                   </>
                 )}

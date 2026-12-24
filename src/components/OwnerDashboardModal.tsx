@@ -1955,7 +1955,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
-                        placeholder="Search English, Hindi, or Urdu name..."
+                        placeholder="Search English, Urdu, or Telugu name..."
                         value={catalogSearch}
                         onChange={(e) => setCatalogSearch(e.target.value)}
                         className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
@@ -2067,7 +2067,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="font-semibold text-stone-700">Hindi / Urdu Name</span>
+                          <span className="font-semibold text-stone-700">Urdu / Telugu Name</span>
                           <input
                             type="text"
                             value={newRegional}

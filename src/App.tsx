@@ -18,6 +18,7 @@ import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
 import { Product, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
 import { CatalogFilter } from './lib/productSorting';
+import { getVariantOptionsForProduct } from './lib/productVariants';
 import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs } from './lib/deliveryZone';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -380,6 +381,11 @@ export default function App() {
     if (!selectedProductId) return null;
     return allProducts.find((p) => p.id === selectedProductId) || null;
   }, [allProducts, selectedProductId]);
+
+  const selectedProductVariants = useMemo(() => {
+    if (!selectedProduct) return [];
+    return getVariantOptionsForProduct(selectedProduct, allProducts);
+  }, [selectedProduct, allProducts]);
 
   const relatedProducts = useMemo(() => {
     if (!selectedProduct) return [];
@@ -1338,6 +1344,7 @@ export default function App() {
         {activePage === 'product' && selectedProduct && (
           <ProductDetailPage
             product={selectedProduct}
+            variantOptions={selectedProductVariants}
             relatedProducts={relatedProducts}
             isWishlisted={wishlist.includes(selectedProduct.id)}
             qtyInCart={cartQtyMap[selectedProduct.id] || 0}
@@ -1518,7 +1525,7 @@ export default function App() {
           type="button"
           onClick={() => setIsCartOpen(true)}
           className={`fixed bottom-[72px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-colors lg:min-w-[300px] ${
-            cartSubtotal >= 2500
+            cartSubtotal >= 2000
               ? 'bg-[#06281E] hover:bg-[#0b3e2f] text-white border-[#EBC986]/40'
               : 'bg-stone-900 hover:bg-stone-950 text-white border-amber-400/40'
           }`}
@@ -1532,15 +1539,15 @@ export default function App() {
                 ₹{cartSubtotal.toLocaleString('en-IN')}
               </div>
               <div className="text-[10px] sm:text-[11px] text-emerald-100/85 truncate">
-                {cartSubtotal >= 2500
+                {cartSubtotal >= 2000
                   ? 'Free delivery ≤5 km unlocked'
-                  : `Add ₹${(2500 - cartSubtotal).toLocaleString('en-IN')} for online order`}
+                  : `Add ₹${(2000 - cartSubtotal).toLocaleString('en-IN')} for online order`}
               </div>
             </div>
           </div>
           <span className="text-xs font-bold text-[#EBC986] whitespace-nowrap shrink-0 flex items-center gap-1">
             <ShoppingBag className="w-4 h-4" />
-            <span>{cartSubtotal >= 2500 ? 'Checkout' : 'View Cart'}</span>
+            <span>{cartSubtotal >= 2000 ? 'Checkout' : 'View Cart'}</span>
           </span>
         </button>
       )}

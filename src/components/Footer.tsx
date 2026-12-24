@@ -99,7 +99,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-stone-200 block">Online Orders &amp; Delivery:</strong>
-                  <span className="text-stone-300">Minimum online order is ₹2,500. Free delivery within 5 km of Alinagar, Jahanuma Road (delivered within 6 hours)—no delivery beyond 5 km even paid. Store pickup available.</span>
+                  <span className="text-stone-300">Minimum online order is ₹2,000. Free delivery within 5 km of Alinagar, Jahanuma Road (delivered within 6 hours)—no delivery beyond 5 km even paid. Store pickup available.</span>
                 </div>
               </div>
 
@@ -124,7 +124,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
             <div className="space-y-2.5 text-xs text-stone-400">
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>Minimum online order ₹2,500 (visit store for smaller orders)</span>
+                <span>Minimum online order ₹2,000 (visit store for smaller orders)</span>
               </div>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

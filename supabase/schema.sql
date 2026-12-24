@@ -1,14 +1,14 @@
 -- AZ & Co. Supabase Database Schema & Security Policies
 -- Paste this whole script into Supabase Dashboard -> SQL Editor -> New Query -> Run
 
--- 1. Orders table (min Rs 2,500 online order & free Rs 0 delivery enforced by DB)
+-- 1. Orders table (min Rs 2,000 online order & free Rs 0 delivery enforced by DB)
 create table if not exists public.orders (
   id text primary key,
   created_at timestamptz not null default now(),
   items jsonb not null,
-  subtotal integer not null check (subtotal >= 2500),
+  subtotal integer not null check (subtotal >= 2000),
   delivery_fee integer not null default 0 check (delivery_fee = 0),
-  grand_total integer not null check (grand_total >= 2500),
+  grand_total integer not null check (grand_total >= 2000),
   delivery_mode text not null check (delivery_mode in ('delivery', 'pickup')),
   customer_name text not null,
   customer_phone text not null,
@@ -93,8 +93,8 @@ create policy "Public can place orders"
   to anon, authenticated
   with check (
     status = 'Confirmed'
-    and subtotal >= 2500
-    and grand_total >= 2500
+    and subtotal >= 2000
+    and grand_total >= 2000
     and delivery_fee = 0
   );
 
@@ -194,7 +194,9 @@ alter table public.orders add column if not exists discount_value numeric not nu
 alter table public.orders add column if not exists discount_amount integer not null default 0;
 alter table public.orders add column if not exists discount_label text;
 
--- Relax grand_total check so valid Rs 2,500+ subtotal orders with discounts save cleanly
+-- Relax grand_total check so valid Rs 2,000+ subtotal orders with discounts save cleanly
+alter table public.orders drop constraint if exists orders_subtotal_check;
+alter table public.orders add constraint orders_subtotal_check check (subtotal >= 2000);
 alter table public.orders drop constraint if exists orders_grand_total_check;
 alter table public.orders add constraint orders_grand_total_check check (grand_total >= 0);
 
@@ -204,7 +206,7 @@ create policy "Public can place orders"
   to anon, authenticated
   with check (
     status = 'Confirmed'
-    and subtotal >= 2500
+    and subtotal >= 2000
     and grand_total >= 0
     and delivery_fee = 0
   );
@@ -250,7 +252,7 @@ create policy "Public can place orders"
   to anon, authenticated
   with check (
     status = 'Confirmed'
-    and subtotal >= 2500
+    and subtotal >= 2000
     and grand_total >= 0
     and delivery_fee = 0
     and (user_id is null or user_id = auth.uid())

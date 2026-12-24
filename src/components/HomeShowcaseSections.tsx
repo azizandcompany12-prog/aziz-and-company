@@ -393,7 +393,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           <div className="flex-1 text-center md:text-left space-y-1.5 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#06281E]">
               <ShieldCheck className="w-4 h-4 text-emerald-800" />
-              <span>Trusted Since 1977 · FSSAI Registered</span>
+              <span>Trusted Since 1977</span>
             </div>
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
               {SHOP_INFO.name} — Alinagar, Hyderabad

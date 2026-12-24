@@ -20,9 +20,11 @@ import {
 import { Product, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
 import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
+import { VariantOption } from '../lib/productVariants';
 
 interface ProductDetailPageProps {
   product: Product;
+  variantOptions?: VariantOption[];
   relatedProducts: Product[];
   isWishlisted: boolean;
   qtyInCart: number;
@@ -49,6 +51,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
   product,
+  variantOptions = [],
   relatedProducts,
   isWishlisted,
   qtyInCart,
@@ -307,6 +310,38 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   <span>Origin / Brand: <strong className="text-stone-900">{product.origin}</strong></span>
                 )}
               </div>
+
+              {variantOptions.length > 1 && (
+                <div className="pt-3 space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-stone-500 font-mono">
+                    Select Pack Size
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {variantOptions.map((opt) => {
+                      const active = opt.product.id === product.id;
+                      return (
+                        <button
+                          key={opt.product.id}
+                          type="button"
+                          onClick={() => onSelectProduct(opt.product.id)}
+                          className={`px-3.5 py-2 rounded-xl border-2 text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#06281E] bg-[#EBF3EE]/70 text-[#06281E]'
+                              : 'border-stone-200 bg-white text-stone-800 hover:border-stone-400'
+                          }`}
+                        >
+                          <div className="text-xs font-bold leading-tight">{opt.label}</div>
+                          {!opt.product.pricePending && (
+                            <div className="text-[11px] font-mono text-stone-600 tabular-nums mt-0.5">
+                              ₹{opt.product.price.toLocaleString('en-IN')}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Price Box */}

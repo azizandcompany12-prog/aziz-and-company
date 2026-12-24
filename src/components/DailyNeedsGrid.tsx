@@ -8,6 +8,11 @@ import {
   sortPantryWithTeaFirst,
   sortPulsesWithDalFirst
 } from '../lib/productSorting';
+import {
+  GroupedProductEntry,
+  VariantOption,
+  groupProductsByVariant
+} from '../lib/productVariants';
 
 interface DailyNeedsGridProps {
   products: Product[];
@@ -65,6 +70,9 @@ const SHELF_ORDER: { value: CatalogFilter; title: string; subtitle: string }[] =
 
 interface BestSellerStyleCardProps {
   product: Product;
+  displayTitle: string;
+  variants: VariantOption[];
+  onSelectVariant: (productId: string) => void;
   isWishlisted: boolean;
   qtyInCart: number;
   gstRate: number;
@@ -80,6 +88,9 @@ const POPULAR_CHIPS = ['Basmati', 'Ghee', 'Gold Drop', 'Kaju', 'Badam', 'Elaichi
 
 const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   product,
+  displayTitle,
+  variants,
+  onSelectVariant,
   isWishlisted,
   qtyInCart,
   gstRate,
@@ -90,6 +101,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   onSelectForQuote,
   onOpenProduct
 }) => {
+  const hasMultipleSizes = variants.length > 1;
   return (
     <div className="bg-white rounded-xl border border-stone-200 p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition-shadow">
       <div>
@@ -157,7 +169,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           className="w-full text-left cursor-pointer focus:outline-none group"
         >
           <h3 className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-tight line-clamp-2 min-h-[2rem] sm:min-h-[2.4rem]">
-            {product.shortName || product.name}
+            {hasMultipleSizes ? displayTitle : (product.shortName || product.name)}
           </h3>
         </button>
         {(product.subtitle || product.regionalName) && (
@@ -165,9 +177,31 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
             {product.subtitle || product.regionalName}
           </p>
         )}
-        <p className="text-[10px] sm:text-xs text-stone-500 mt-0.5 truncate">
-          {product.packageSize}
-        </p>
+        {hasMultipleSizes ? (
+          <div className="flex flex-wrap items-center gap-1 mt-1.5" role="group" aria-label={`Select pack size for ${displayTitle}`}>
+            {variants.map((v) => {
+              const active = v.product.id === product.id;
+              return (
+                <button
+                  key={v.product.id}
+                  type="button"
+                  onClick={() => onSelectVariant(v.product.id)}
+                  className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#06281E] text-[#F5E1B5] border-[#06281E]'
+                      : 'bg-stone-50 text-stone-700 border-stone-300 hover:border-[#06281E]'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-[10px] sm:text-xs text-stone-500 mt-0.5 truncate">
+            {product.packageSize}
+          </p>
+        )}
       </div>
 
       {/* Price + Rounded Emerald + Add Button */}
@@ -266,6 +300,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   const [internalCategory, setInternalCategory] = useState<CatalogFilter>('all');
   const [internalSearch, setInternalSearch] = useState('');
   const [expandedShelves, setExpandedShelves] = useState<Record<string, boolean>>({});
+  const [selectedVariantByGroup, setSelectedVariantByGroup] = useState<Record<string, string>>({});
 
   const selectedCategory = controlledCategory ?? internalCategory;
   const setSelectedCategory = onSelectCategory ?? setInternalCategory;
@@ -277,14 +312,25 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   }, [products]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: dailyProducts.length, rice: 0 };
+    const counts: Record<string, number> = { all: 0, rice: 0 };
+    const buckets: Partial<Record<CatalogFilter, Product[]>> = { rice: [] };
     for (const p of dailyProducts) {
       if (isRetailRiceItem(p)) {
-        counts.rice += 1;
+        buckets.rice!.push(p);
       } else {
-        counts[p.category] = (counts[p.category] || 0) + 1;
+        const list = buckets[p.category];
+        if (list) list.push(p);
+        else buckets[p.category] = [p];
       }
     }
+    let total = 0;
+    for (const [k, list] of Object.entries(buckets)) {
+      if (!list) continue;
+      const gCount = groupProductsByVariant(list).length;
+      counts[k] = gCount;
+      total += gCount;
+    }
+    counts.all = total;
     return counts;
   }, [dailyProducts]);
 
@@ -332,6 +378,11 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
     { label: 'Spices & Masalas', value: 'spices-masalas' }
   ];
 
+  const groupedFiltered = useMemo(
+    () => groupProductsByVariant(filteredProducts),
+    [filteredProducts]
+  );
+
   const groupedByShelf = useMemo(() => {
     const map: Partial<Record<CatalogFilter, Product[]>> = { rice: [] };
     for (const p of dailyProducts) {
@@ -345,7 +396,12 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
     }
     if (map['pulses-staples']) map['pulses-staples'] = sortPulsesWithDalFirst(map['pulses-staples']);
     if (map['pantry-snacks']) map['pantry-snacks'] = sortPantryWithTeaFirst(map['pantry-snacks']);
-    return map;
+
+    const grouped: Partial<Record<CatalogFilter, GroupedProductEntry[]>> = {};
+    for (const [k, list] of Object.entries(map)) {
+      if (list) grouped[k as CatalogFilter] = groupProductsByVariant(list);
+    }
+    return grouped;
   }, [dailyProducts]);
 
   const isGroupedMode = selectedCategory === 'all' && searchQuery.trim().length === 0;
@@ -358,7 +414,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-stone-200">
           <div>
             <p className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider mb-1">
-              Aziz&amp;co. Full Store · {dailyProducts.length} Items
+              Aziz&amp;co. Full Store · {categoryCounts.all} Items
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
               Shop All Everyday Essentials
@@ -490,21 +546,32 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-                    {visibleItems.map((product) => (
-                      <BestSellerStyleCard
-                        key={product.id}
-                        product={product}
-                        isWishlisted={wishlist.includes(product.id)}
-                        qtyInCart={cartQuantities[product.id] || 0}
-                        gstRate={getProductGstRate(product, storeSettings)}
-                        gstEnabled={storeSettings.gstEnabled}
-                        onToggleWishlist={onToggleWishlist}
-                        onQuickAdd={handleQuickAdd}
-                        onUpdateQuantity={onUpdateQuantity}
-                        onSelectForQuote={onSelectForQuote}
-                        onOpenProduct={onOpenProduct}
-                      />
-                    ))}
+                    {visibleItems.map((entry) => {
+                      const activeId = selectedVariantByGroup[entry.groupKey];
+                      const activeProduct =
+                        entry.variants.find((v) => v.product.id === activeId)?.product ||
+                        entry.variants[0].product;
+                      return (
+                        <BestSellerStyleCard
+                          key={entry.groupKey}
+                          product={activeProduct}
+                          displayTitle={entry.displayTitle}
+                          variants={entry.variants}
+                          onSelectVariant={(pid) =>
+                            setSelectedVariantByGroup((prev) => ({ ...prev, [entry.groupKey]: pid }))
+                          }
+                          isWishlisted={wishlist.includes(activeProduct.id)}
+                          qtyInCart={cartQuantities[activeProduct.id] || 0}
+                          gstRate={getProductGstRate(activeProduct, storeSettings)}
+                          gstEnabled={storeSettings.gstEnabled}
+                          onToggleWishlist={onToggleWishlist}
+                          onQuickAdd={handleQuickAdd}
+                          onUpdateQuantity={onUpdateQuantity}
+                          onSelectForQuote={onSelectForQuote}
+                          onOpenProduct={onOpenProduct}
+                        />
+                      );
+                    })}
                   </div>
 
                   {hiddenCount > 0 && (
@@ -525,21 +592,32 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
         ) : (
           /* FILTERED CATEGORY OR SEARCH GRID */
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-            {filteredProducts.map((product) => (
-              <BestSellerStyleCard
-                key={product.id}
-                product={product}
-                isWishlisted={wishlist.includes(product.id)}
-                qtyInCart={cartQuantities[product.id] || 0}
-                gstRate={getProductGstRate(product, storeSettings)}
-                gstEnabled={storeSettings.gstEnabled}
-                onToggleWishlist={onToggleWishlist}
-                onQuickAdd={handleQuickAdd}
-                onUpdateQuantity={onUpdateQuantity}
-                onSelectForQuote={onSelectForQuote}
-                onOpenProduct={onOpenProduct}
-              />
-            ))}
+            {groupedFiltered.map((entry) => {
+              const activeId = selectedVariantByGroup[entry.groupKey];
+              const activeProduct =
+                entry.variants.find((v) => v.product.id === activeId)?.product ||
+                entry.variants[0].product;
+              return (
+                <BestSellerStyleCard
+                  key={entry.groupKey}
+                  product={activeProduct}
+                  displayTitle={entry.displayTitle}
+                  variants={entry.variants}
+                  onSelectVariant={(pid) =>
+                    setSelectedVariantByGroup((prev) => ({ ...prev, [entry.groupKey]: pid }))
+                  }
+                  isWishlisted={wishlist.includes(activeProduct.id)}
+                  qtyInCart={cartQuantities[activeProduct.id] || 0}
+                  gstRate={getProductGstRate(activeProduct, storeSettings)}
+                  gstEnabled={storeSettings.gstEnabled}
+                  onToggleWishlist={onToggleWishlist}
+                  onQuickAdd={handleQuickAdd}
+                  onUpdateQuantity={onUpdateQuantity}
+                  onSelectForQuote={onSelectForQuote}
+                  onOpenProduct={onOpenProduct}
+                />
+              );
+            })}
           </div>
         )}
       </div>
