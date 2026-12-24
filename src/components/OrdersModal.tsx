@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw } from 'lucide-react';
+import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw, XCircle } from 'lucide-react';
 import { Order, WeddingQuoteRecord } from '../types';
-import { formatPaymentLabel } from '../lib/deliveryZone';
-import { SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
+import { formatPaymentLabel, SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
+import { OrderCancelControl } from './OrderCancelControl';
 
 interface OrdersModalProps {
   isOpen: boolean;
@@ -11,6 +11,7 @@ interface OrdersModalProps {
   quotes: WeddingQuoteRecord[];
   activeTabDefault?: 'orders' | 'quotes';
   onRepeatOrder?: (order: Order) => void;
+  onCancelOrder?: (order: Order) => Promise<{ ok: boolean; errorMessage?: string }>;
 }
 
 export const OrdersModal: React.FC<OrdersModalProps> = ({
@@ -19,7 +20,8 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
   orders,
   quotes,
   activeTabDefault = 'orders',
-  onRepeatOrder
+  onRepeatOrder,
+  onCancelOrder
 }) => {
   const [activeTab, setActiveTab] = useState<'orders' | 'quotes'>(activeTabDefault);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(
@@ -44,8 +46,17 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
       case 'Packing at Godown': return 2;
       case 'Out for Delivery': return 3;
       case 'Delivered': return 4;
+      case 'Cancelled': return 0;
       default: return 1;
     }
+  };
+
+  const getOrderPillClass = (status: Order['status']) => {
+    if (status === 'Cancelled') return 'bg-rose-100 text-rose-800';
+    if (status === 'Delivered') return 'bg-emerald-100 text-emerald-900';
+    if (status === 'Out for Delivery') return 'bg-sky-100 text-sky-900';
+    if (status === 'Packing at Godown') return 'bg-amber-100 text-amber-900';
+    return 'bg-emerald-100 text-emerald-800';
   };
 
   return (
@@ -162,7 +173,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                             <span className="font-mono font-bold text-xs text-stone-900">
                               {o.id}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold font-mono">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold font-mono ${getOrderPillClass(o.status)}`}>
                               {o.status}
                             </span>
                           </div>
@@ -227,48 +238,62 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                     <div className="space-y-3 bg-white p-4 rounded-xl border border-stone-200">
                       <div className="flex items-center justify-between text-xs font-semibold text-stone-800">
                         <span className="flex items-center gap-1.5">
-                          <Truck className="w-4 h-4 text-emerald-700" />
+                          {currentOrder.status === 'Cancelled' ? (
+                            <XCircle className="w-4 h-4 text-rose-600" />
+                          ) : (
+                            <Truck className="w-4 h-4 text-emerald-700" />
+                          )}
                           <span>Fulfillment Status</span>
                         </span>
-                        <span className="font-mono text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded text-[11px]">
+                        <span className={`font-mono px-2 py-0.5 rounded text-[11px] ${getOrderPillClass(currentOrder.status)}`}>
                           {currentOrder.status}
                         </span>
                       </div>
 
-                      {/* 4-step progress bar */}
-                      <div className="grid grid-cols-4 gap-2 pt-2 text-center text-[10px] font-medium text-stone-600">
-                        {[
-                          { title: '1. Confirmed', desc: 'Order logged' },
-                          { title: '2. Godown Packing', desc: 'Sacks sealed' },
-                          { title: '3. Out for Dispatch', desc: 'Van en-route' },
-                          { title: '4. Delivered', desc: 'Completed' },
-                        ].map((step, idx) => {
-                          const currentStepNum = getStatusStep(currentOrder.status);
-                          const isDone = currentStepNum >= idx + 1;
-                          const isCurrent = currentStepNum === idx + 1;
+                      {currentOrder.status !== 'Cancelled' && (
+                        <>
+                          {/* 4-step progress bar */}
+                          <div className="grid grid-cols-4 gap-2 pt-2 text-center text-[10px] font-medium text-stone-600">
+                            {[
+                              { title: '1. Confirmed', desc: 'Order logged' },
+                              { title: '2. Godown Packing', desc: 'Sacks sealed' },
+                              { title: currentOrder.deliveryMode === 'pickup' ? '3. Ready Pickup' : '3. Out for Dispatch', desc: currentOrder.deliveryMode === 'pickup' ? 'Visit store' : 'Van en-route' },
+                              { title: currentOrder.deliveryMode === 'pickup' ? '4. Picked Up' : '4. Delivered', desc: 'Completed' },
+                            ].map((step, idx) => {
+                              const currentStepNum = getStatusStep(currentOrder.status);
+                              const isDone = currentStepNum >= idx + 1;
+                              const isCurrent = currentStepNum === idx + 1;
 
-                          return (
-                            <div key={idx} className="space-y-1">
-                              <div
-                                className={`h-1.5 rounded-full transition-colors ${
-                                  isDone ? 'bg-emerald-700' : 'bg-stone-200'
-                                }`}
-                              />
-                              <span className={`block font-semibold ${isCurrent ? 'text-emerald-950 font-bold' : isDone ? 'text-stone-800' : 'text-stone-400'}`}>
-                                {step.title}
-                              </span>
-                              <span className="block text-[9px] text-stone-400 hidden sm:block">
-                                {step.desc}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
+                              return (
+                                <div key={idx} className="space-y-1">
+                                  <div
+                                    className={`h-1.5 rounded-full transition-colors ${
+                                      isDone ? 'bg-emerald-700' : 'bg-stone-200'
+                                    }`}
+                                  />
+                                  <span className={`block font-semibold ${isCurrent ? 'text-emerald-950 font-bold' : isDone ? 'text-stone-800' : 'text-stone-400'}`}>
+                                    {step.title}
+                                  </span>
+                                  <span className="block text-[9px] text-stone-400 hidden sm:block">
+                                    {step.desc}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
 
-                      <div className="pt-2 border-t border-stone-100 text-xs text-stone-600 flex items-center justify-between">
-                        <span>Expected Delivery Window:</span>
-                        <span className="font-semibold text-stone-900">{currentOrder.estimatedDelivery}</span>
-                      </div>
+                          <div className="pt-2 border-t border-stone-100 text-xs text-stone-600 flex items-center justify-between">
+                            <span>Expected Delivery Window:</span>
+                            <span className="font-semibold text-stone-900">{currentOrder.estimatedDelivery}</span>
+                          </div>
+                        </>
+                      )}
+
+                      {onCancelOrder && (
+                        <div className="pt-2">
+                          <OrderCancelControl order={currentOrder} onCancelOrder={onCancelOrder} />
+                        </div>
+                      )}
                     </div>
 
                     {/* Itemized Table */}
@@ -472,7 +497,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                       <div className="pt-2 border-t border-stone-200 flex items-center justify-between text-xs">
                         <span className="text-stone-500">Contact: {q.fullName} ({q.phoneNumber})</span>
                         <span className="font-bold text-emerald-800">
-                          Mandi Clearance Active
+                          Custom Rate on Request
                         </span>
                       </div>
                     </div>

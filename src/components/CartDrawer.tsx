@@ -11,6 +11,8 @@ import {
   isPincodeWithinFiveKm
 } from '../lib/deliveryZone';
 
+import { OrderCancelControl } from './OrderCancelControl';
+
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -22,6 +24,7 @@ interface CartDrawerProps {
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
   onPlaceOrder: (order: Order) => void;
+  onCancelOrder?: (order: Order) => Promise<{ ok: boolean; errorMessage?: string }>;
   onViewOrders: () => void;
 }
 
@@ -48,6 +51,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onClearCart,
   onPlaceOrder,
+  onCancelOrder,
   onViewOrders
 }) => {
   const savedCustomer = (() => {
@@ -279,17 +283,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             
             {/* STEP 3: SUCCESS CONFIRMATION */}
             {checkoutStep === 'success' && lastPlacedOrder ? (
-              <div className="py-6 text-center space-y-5 animate-in fade-in">
+              <div className="py-6 text-center space-y-5">
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-800 mx-auto flex items-center justify-center">
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
 
                 <div>
                   <h3 className="font-serif text-2xl font-bold text-stone-900">
-                    Order Confirmed!
+                    {lastPlacedOrder.status === 'Cancelled' ? 'Order Cancelled' : 'Order Confirmed!'}
                   </h3>
                   <p className="text-xs text-stone-500 mt-1">
-                    Aziz&amp;co. has received your order and will prepare it shortly.
+                    {lastPlacedOrder.status === 'Cancelled'
+                      ? 'Your order has been cancelled and will not be packed.'
+                      : 'Aziz&co. has received your order and will prepare it shortly.'}
                   </p>
                 </div>
 
@@ -349,7 +355,30 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-2.5 pt-2">
+                {onCancelOrder && (
+                  <OrderCancelControl
+                    order={lastPlacedOrder}
+                    compact
+                    onCancelOrder={async (ord) => {
+                      const res = await onCancelOrder(ord);
+                      if (res.ok) {
+                        setLastPlacedOrder((prev) =>
+                          prev && prev.id === ord.id
+                            ? {
+                                ...prev,
+                                status: 'Cancelled',
+                                cancelledAt: new Date().toISOString(),
+                                cancelledBy: 'customer',
+                              }
+                            : prev
+                        );
+                      }
+                      return res;
+                    }}
+                  />
+                )}
+
+                <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => {

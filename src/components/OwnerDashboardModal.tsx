@@ -29,13 +29,17 @@ import {
   RefreshCw,
   Camera,
   ImagePlus,
-  Loader2
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  MessageSquare
 } from 'lucide-react';
 import { Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
   calculateCartBill,
+  formatCustomerStatusMessage,
   formatOrderPlainTextSlip,
   formatPaymentLabel,
   getBaseProductGstRate
@@ -56,6 +60,9 @@ interface OwnerDashboardModalProps {
   quotes: WeddingQuoteRecord[];
   ownerEmail?: string | null;
   cloudReady?: boolean;
+  isSyncingCloud?: boolean;
+  cloudSyncError?: string | null;
+  lastSyncedAt?: string | null;
   onRefreshCloud?: () => void;
   storeSettings?: StoreSettings;
   onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
@@ -94,7 +101,8 @@ const ORDER_STATUSES: OrderStatus[] = [
   'Confirmed',
   'Packing at Godown',
   'Out for Delivery',
-  'Delivered'
+  'Delivered',
+  'Cancelled'
 ];
 
 const QUOTE_STATUSES: WeddingQuoteRecord['status'][] = [
@@ -113,9 +121,30 @@ function getStatusBadgeClass(status: string): string {
       return 'bg-sky-50 text-sky-900 border-sky-200';
     case 'Packing at Godown':
       return 'bg-amber-50 text-amber-900 border-amber-200';
+    case 'Cancelled':
+      return 'bg-rose-50 text-rose-800 border-rose-200';
     default:
       return 'bg-stone-100 text-stone-800 border-stone-200';
   }
+}
+
+function getNextStepAction(order: Order): { status: OrderStatus; label: string } | null {
+  if (order.status === 'Confirmed') {
+    return { status: 'Packing at Godown', label: 'Start Packing' };
+  }
+  if (order.status === 'Packing at Godown') {
+    return {
+      status: 'Out for Delivery',
+      label: order.deliveryMode === 'pickup' ? 'Ready for Pickup' : 'Out for Delivery',
+    };
+  }
+  if (order.status === 'Out for Delivery') {
+    return {
+      status: 'Delivered',
+      label: order.deliveryMode === 'pickup' ? 'Mark Picked Up' : 'Mark Delivered',
+    };
+  }
+  return null;
 }
 
 export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
@@ -127,6 +156,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   quotes,
   ownerEmail = null,
   cloudReady = false,
+  isSyncingCloud = false,
+  cloudSyncError = null,
+  lastSyncedAt = null,
   onRefreshCloud,
   storeSettings = DEFAULT_STORE_SETTINGS,
   onUpdateStoreSettings,
@@ -227,15 +259,17 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       Confirmed: 0,
       'Packing at Godown': 0,
       'Out for Delivery': 0,
-      Delivered: 0
+      Delivered: 0,
+      Cancelled: 0
     };
     const itemMap: Record<string, { name: string; qty: number; revenue: number }> = {};
 
     for (const o of orders) {
+      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
+      if (o.status === 'Cancelled') continue;
       totalSales += o.grandTotal;
       if (o.createdAt.slice(0, 10) === todayKey) todaySales += o.grandTotal;
       if (o.status === 'Delivered') deliveredCount += 1;
-      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
       for (const it of o.items) {
         const key = it.product.id;
         if (!itemMap[key]) {
@@ -349,7 +383,12 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         password: authPassword
       });
       if (error) {
-        setAuthError(error.message || 'Sign in failed. Check your email and password.');
+        const msg = error.message || '';
+        if (/confirm/i.test(msg)) {
+          setAuthError('Please confirm your email link in Gmail (or tap "Continue with Google" below) to unlock the dashboard.');
+        } else {
+          setAuthError(msg || 'Sign in failed. Check your email and password.');
+        }
       } else {
         setNoticeDraft(storeSettings.noticeBanner || '');
         setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
@@ -362,6 +401,49 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setAuthError('Could not reach sign-in service. Check your internet connection.');
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const handleOwnerGoogleSignIn = async () => {
+    if (!supabase) return;
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) {
+        setAuthError(error.message || 'Could not start Google Sign-In.');
+        setAuthLoading(false);
+      }
+    } catch {
+      setAuthError('Could not reach Google Sign-In right now.');
+      setAuthLoading(false);
+    }
+  };
+
+  const handleCopyStatusUpdate = async (order: Order) => {
+    const text = formatCustomerStatusMessage(order);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      flashFeedback(`Copied update for ${order.customerName} — paste in WhatsApp`);
+    } catch {
+      flashFeedback('Copy unavailable on this browser');
     }
   };
 
@@ -724,13 +806,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 type="button"
                 onClick={() => {
                   onRefreshCloud();
-                  flashFeedback('Synced latest orders');
+                  flashFeedback('Syncing latest orders...');
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                disabled={isSyncingCloud}
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-60 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Refresh orders and quotes"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Refresh</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isSyncingCloud ? 'Syncing' : 'Sync Now'}</span>
               </button>
             )}
             {isAuthorizedOwner && (
@@ -817,11 +900,32 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                   disabled={authLoading}
                   className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer"
                 >
-                  {authLoading ? 'Signing in...' : 'Sign In to Dashboard'}
+                  {authLoading ? 'Signing in...' : 'Sign In with Email'}
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <div className="h-px flex-1 bg-stone-200" />
+                  <span className="text-[11px] text-stone-400 font-medium">or</span>
+                  <div className="h-px flex-1 bg-stone-200" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={handleOwnerGoogleSignIn}
+                  className="w-full py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-60 text-stone-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                  </svg>
+                  <span>Continue with Google</span>
                 </button>
 
                 <p className="text-[11px] text-stone-500 text-center leading-relaxed">
-                  First time? Create <span className="font-mono text-stone-700">{OWNER_EMAIL}</span> under Supabase Authentication → Users.
+                  Only <span className="font-mono text-stone-700">{OWNER_EMAIL}</span> can unlock the store dashboard.
                 </p>
               </form>
             </div>
@@ -1014,12 +1118,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                 <span className="font-medium text-stone-700">{st}</span>
                                 <span className="font-mono font-bold text-stone-900 tabular-nums">{count}</span>
                               </div>
-                              <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-[#06281E]"
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
+                              <progress
+                                value={pct}
+                                max={100}
+                                className="w-full h-2 rounded-full overflow-hidden accent-[#06281E]"
+                              />
                             </div>
                           );
                         })}
@@ -1347,6 +1450,67 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 </div>
               ) : activeTab === 'orders' ? (
                 <div className="space-y-4">
+                  {/* Live Sync Status & Error Notice */}
+                  {isCloudAuthMode && (
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                        cloudSyncError
+                          ? 'bg-rose-50 border-rose-200 text-rose-900'
+                          : 'bg-[#EBF3EE] border-emerald-900/15 text-[#06281E]'
+                      }`}
+                    >
+                      <span className="font-medium">
+                        {cloudSyncError
+                          ? `Sync issue: ${cloudSyncError}`
+                          : cloudReady
+                          ? `Live sync active${lastSyncedAt ? ` · Last updated ${lastSyncedAt}` : ''} (auto-refreshes every 15s)`
+                          : 'Connecting to cloud orders...'}
+                      </span>
+                      {onRefreshCloud && (
+                        <button
+                          type="button"
+                          onClick={onRefreshCloud}
+                          className="font-bold underline cursor-pointer shrink-0"
+                        >
+                          Sync Now
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Quick One-Tap Status Filter Pills */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {(
+                      [
+                        { id: 'all' as const, label: 'All', count: orders.length },
+                        { id: 'Confirmed' as const, label: 'New', count: metrics.statusCounts.Confirmed },
+                        { id: 'Packing at Godown' as const, label: 'Packing', count: metrics.statusCounts['Packing at Godown'] },
+                        { id: 'Out for Delivery' as const, label: 'Out / Ready', count: metrics.statusCounts['Out for Delivery'] },
+                        { id: 'Delivered' as const, label: 'Delivered', count: metrics.statusCounts.Delivered },
+                        { id: 'Cancelled' as const, label: 'Cancelled', count: metrics.statusCounts.Cancelled }
+                      ] as const
+                    ).map((pill) => {
+                      const active = orderStatusFilter === pill.id;
+                      return (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setOrderStatusFilter(pill.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#06281E] text-[#F5E1B5] border-[#06281E]'
+                              : 'bg-white text-stone-700 border-stone-200 hover:border-emerald-700'
+                          }`}
+                        >
+                          <span>{pill.label}</span>
+                          <span className={`font-mono text-[10px] ${active ? 'text-[#EBC986]' : 'text-stone-400'}`}>
+                            {pill.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
                       <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1358,16 +1522,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                       />
                     </div>
-                    <select
-                      value={orderStatusFilter}
-                      onChange={(e) => setOrderStatusFilter(e.target.value as 'all' | OrderStatus)}
-                      className="px-3 py-2 text-xs sm:text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
-                    >
-                      <option value="all">All Statuses</option>
-                      {ORDER_STATUSES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
                   </div>
 
                   {filteredOrders.length === 0 ? (
@@ -1376,42 +1530,136 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {filteredOrders.map((order) => (
-                        <div key={order.id} className="bg-white rounded-xl border border-stone-200 p-4 space-y-3">
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap text-xs">
-                                <span className="font-mono text-sm font-bold text-[#06281E] tabular-nums">{order.id}</span>
-                                <span aria-hidden="true" className="text-stone-300">·</span>
-                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${getStatusBadgeClass(order.status)}`}>
-                                  {order.status}
-                                </span>
+                      {filteredOrders.map((order) => {
+                        const nextAction = getNextStepAction(order);
+                        return (
+                          <div
+                            key={order.id}
+                            className={`bg-white rounded-xl border p-4 space-y-3 ${
+                              order.status === 'Cancelled'
+                                ? 'border-rose-200 opacity-85'
+                                : order.status === 'Confirmed'
+                                ? 'border-emerald-700/50 shadow-2xs'
+                                : 'border-stone-200'
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-stone-100">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap text-xs">
+                                  <span className="font-mono text-sm font-bold text-[#06281E] tabular-nums">{order.id}</span>
+                                  <span aria-hidden="true" className="text-stone-300">·</span>
+                                  <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${getStatusBadgeClass(order.status)}`}>
+                                    {order.status === 'Out for Delivery' && order.deliveryMode === 'pickup'
+                                      ? 'Ready for Pickup'
+                                      : order.status}
+                                  </span>
+                                  {order.status === 'Cancelled' && order.cancelledBy && (
+                                    <span className="text-[10px] text-rose-700 font-medium">
+                                      ({order.cancelledBy === 'customer' ? 'by customer' : 'by store'})
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-stone-500 mt-0.5">
+                                  {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {formatPaymentLabel(order.paymentMethod)}
+                                  {order.deliveryMode === 'pickup' ? ' · Store Pickup' : ' · Free ≤5 km'}
+                                </div>
                               </div>
-                              <div className="text-[11px] text-stone-500 mt-0.5">
-                                {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {formatPaymentLabel(order.paymentMethod)}
-                                {order.deliveryMode === 'pickup' ? ' · Store Pickup' : ' · Free ≤5 km'}
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className={`font-mono text-sm sm:text-base font-bold tabular-nums mr-1 ${order.status === 'Cancelled' ? 'text-stone-400 line-through' : 'text-[#D91F26]'}`}>
+                                  ₹{order.grandTotal.toLocaleString('en-IN')}
+                                </span>
+
+                                {nextAction && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onUpdateOrderStatus(order.id, nextAction.status);
+                                      flashFeedback(`Order ${order.id} → ${nextAction.label}`);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>{nextAction.label}</span>
+                                  </button>
+                                )}
+
+                                {order.status === 'Delivered' && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 px-2 py-1">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Completed
+                                  </span>
+                                )}
+
+                                {order.status === 'Cancelled' && (
+                                  <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 px-2 py-1">
+                                    <XCircle className="w-3.5 h-3.5" />
+                                    Cancelled
+                                  </span>
+                                )}
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-sm sm:text-base font-bold text-[#D91F26] tabular-nums mr-1">
-                                ₹{order.grandTotal.toLocaleString('en-IN')}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => openPackingSlip(order)}
-                                className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                              >
-                                <Printer className="w-3.5 h-3.5 text-[#06281E]" />
-                                <span>Packing Slip</span>
-                              </button>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                              <div className="space-y-1 text-stone-600">
+                                <div className="font-bold text-stone-900">{order.customerName}</div>
+                                <a href={`tel:${order.customerPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 text-[#06281E] font-mono hover:underline tabular-nums">
+                                  <Phone className="w-3 h-3" />
+                                  {order.customerPhone}
+                                </a>
+                                {order.customerAddress && <div className="text-stone-600">{order.customerAddress}</div>}
+                                <div className="text-[11px] text-stone-500">{order.deliverySlot}</div>
+                              </div>
+
+                              <div className="bg-stone-50 rounded-lg p-2.5 space-y-1 text-[11px]">
+                                {order.items.map((it) => (
+                                  <div key={it.product.id} className="flex justify-between gap-2">
+                                    <span className="text-stone-700">
+                                      {it.quantity}× {it.product.shortName || it.product.name}
+                                    </span>
+                                    <span className="font-mono font-semibold text-stone-900 shrink-0 tabular-nums">
+                                      ₹{(it.product.price * it.quantity).toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Secondary Lazy Actions Row */}
+                            <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openPackingSlip(order)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                                >
+                                  <Printer className="w-3.5 h-3.5 text-[#06281E]" />
+                                  <span>Packing Slip</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyStatusUpdate(order)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5 text-emerald-700" />
+                                  <span>Copy Update</span>
+                                </button>
+                                <a
+                                  href={`tel:${order.customerPhone.replace(/\s+/g, '')}`}
+                                  className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                                >
+                                  <Phone className="w-3.5 h-3.5 text-[#06281E]" />
+                                  <span>Call</span>
+                                </a>
+                              </div>
+
                               <select
                                 value={order.status}
                                 onChange={(e) => {
                                   onUpdateOrderStatus(order.id, e.target.value as OrderStatus);
                                   flashFeedback(`Order ${order.id} → ${e.target.value}`);
                                 }}
-                                aria-label={`Update status for ${order.id}`}
+                                aria-label={`Change status for ${order.id}`}
                                 className="px-2.5 py-1.5 text-xs font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] cursor-pointer"
                               >
                                 {ORDER_STATUSES.map((s) => (
@@ -1420,33 +1668,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                               </select>
                             </div>
                           </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                            <div className="space-y-0.5 text-stone-600">
-                              <div className="font-bold text-stone-900">{order.customerName}</div>
-                              <a href={`tel:${order.customerPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 text-[#06281E] font-mono hover:underline tabular-nums">
-                                <Phone className="w-3 h-3" />
-                                {order.customerPhone}
-                              </a>
-                              {order.customerAddress && <div className="text-stone-600">{order.customerAddress}</div>}
-                              <div className="text-[11px] text-stone-500">{order.deliverySlot}</div>
-                            </div>
-
-                            <div className="bg-stone-50 rounded-lg p-2.5 space-y-1 text-[11px]">
-                              {order.items.map((it) => (
-                                <div key={it.product.id} className="flex justify-between gap-2">
-                                  <span className="text-stone-700">
-                                    {it.quantity}× {it.product.shortName || it.product.name}
-                                  </span>
-                                  <span className="font-mono font-semibold text-stone-900 shrink-0 tabular-nums">
-                                    ₹{(it.product.price * it.quantity).toLocaleString('en-IN')}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

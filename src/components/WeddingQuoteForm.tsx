@@ -121,7 +121,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
       customGroceryList: formData.customGroceryList || 'Standard function catering essentials list',
       urgentDispatch: formData.urgentDispatch,
       status: 'Received',
-      estimatedCost: formData.guestCount * 145,
+      estimatedCost: 0,
       attachedListPhoto: attachedPhoto,
       source: attachedPhoto ? 'scanned-photo' : 'manual'
     };
@@ -133,7 +133,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
   };
 
   return (
-    <section id="wedding-quote" className="cv-auto py-16 sm:py-24 bg-[#FAF9F5] border-b border-stone-200">
+    <section id="wedding-quote" className="py-10 sm:py-16 bg-[#FAF9F5] border-b border-stone-200">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Header */}
@@ -148,8 +148,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
           </h2>
 
           <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
-            Paste your caterer's handwritten grocery slip, or specify your event details. 
-            Our event supply team prepares a transparent line-item rate sheet within 2 hours.
+            Paste your caterer's grocery list or scan a slip. Prices are never auto-calculated—our team shares your personalized custom quote directly within 2 hours.
           </p>
         </div>
 
@@ -392,7 +391,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
           {/* Submit Action */}
           <div className="pt-4 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-xs text-stone-500 text-center sm:text-left">
-              Receive official line-item quotation with mandi rates, sack weights, and delivery slot details.
+              No automatic prices are calculated online—Aziz&amp;co. contacts you with your custom personal rates, packing weights, and delivery slot.
             </p>
 
             <button

@@ -9,7 +9,7 @@ interface MobileBottomNavProps {
   ordersCount: number;
 }
 
-export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
   activeTab,
   onSelectTab,
   ordersCount
@@ -63,4 +63,4 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </div>
     </nav>
   );
-};
+});

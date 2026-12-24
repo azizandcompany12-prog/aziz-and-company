@@ -4,18 +4,21 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
-import { Header } from './components/Header';
+import { Header, HeaderPage } from './components/Header';
 import { Hero } from './components/Hero';
+import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { DailyNeedsGrid } from './components/DailyNeedsGrid';
 import { WeddingBulkSection } from './components/WeddingBulkSection';
 import { BulkEstimator } from './components/BulkEstimator';
 import { WeddingQuoteForm } from './components/WeddingQuoteForm';
+import { ProductDetailPage } from './components/ProductDetailPage';
+import { ContactPage } from './components/ContactPage';
 import { CartDrawer } from './components/CartDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
 import { Product, ProductCategory, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
-import { DEFAULT_STORE_SETTINGS } from './lib/deliveryZone';
+import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs } from './lib/deliveryZone';
 import type { User } from '@supabase/supabase-js';
 import {
   supabase,
@@ -24,6 +27,7 @@ import {
   fetchPublicCatalogState,
   fetchCustomerAccountData,
   upsertCustomerProfile,
+  cancelCustomerOrderInCloud,
   orderToRow,
   rowToOrder,
   quoteToRow,
@@ -39,7 +43,34 @@ const AccountModal = lazy(() => import('./components/AccountModal').then((m) => 
 const ScanListModal = lazy(() => import('./components/ScanListModal').then((m) => ({ default: m.ScanListModal })));
 const OwnerDashboardModal = lazy(() => import('./components/OwnerDashboardModal').then((m) => ({ default: m.OwnerDashboardModal })));
 
+type PageView = HeaderPage;
+
+function parseHashRoute(): { page: PageView; productId: string | null } {
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  if (!raw) return { page: 'home', productId: null };
+  if (raw.startsWith('product/')) {
+    const id = decodeURIComponent(raw.slice('product/'.length));
+    if (id) return { page: 'product', productId: id };
+  }
+  const known: PageView[] = ['home', 'daily', 'functions', 'planner', 'quote', 'contact'];
+  if (known.includes(raw as PageView)) {
+    return { page: raw as PageView, productId: null };
+  }
+  return { page: 'home', productId: null };
+}
+
+function pageToHash(page: PageView, productId?: string | null): string {
+  if (page === 'product' && productId) return `#/product/${encodeURIComponent(productId)}`;
+  if (page === 'home') return '#/';
+  return `#/${page}`;
+}
+
 export default function App() {
+  const initialRoute = parseHashRoute();
+  const [activePage, setActivePage] = useState<PageView>(initialRoute.page);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(initialRoute.productId);
+  const [previousPage, setPreviousPage] = useState<PageView>('daily');
+
   // Cart state persisted in localStorage
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -137,6 +168,9 @@ export default function App() {
   const [accountSyncReady, setAccountSyncReady] = useState(false);
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [cloudOrders, setCloudOrders] = useState<Order[]>([]);
   const [cloudQuotes, setCloudQuotes] = useState<WeddingQuoteRecord[]>([]);
 
@@ -152,7 +186,6 @@ export default function App() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
-  const [activeMobileTab, setActiveMobileTab] = useState<MobileTab>('home');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Quote form state prefill from estimator / photo scanner
@@ -231,16 +264,36 @@ export default function App() {
 
   const fetchOwnerCloudData = useCallback(async () => {
     if (!supabase) return;
-    const [ordRes, qtRes] = await Promise.all([
-      supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(250),
-      supabase.from('quotes').select('*').order('created_at', { ascending: false }).limit(250)
-    ]);
-    if (!ordRes.error && Array.isArray(ordRes.data)) {
-      setCloudOrders(ordRes.data.map((r) => rowToOrder(r as any)));
-      setCloudReady(true);
-    }
-    if (!qtRes.error && Array.isArray(qtRes.data)) {
-      setCloudQuotes(qtRes.data.map((r) => rowToQuote(r as any)));
+    setIsSyncingCloud(true);
+    try {
+      const [ordRes, qtRes] = await Promise.all([
+        supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(250),
+        supabase.from('quotes').select('*').order('created_at', { ascending: false }).limit(250)
+      ]);
+      const errors: string[] = [];
+      if (!ordRes.error && Array.isArray(ordRes.data)) {
+        setCloudOrders(ordRes.data.map((r) => rowToOrder(r as any)));
+        setCloudReady(true);
+      } else if (ordRes.error) {
+        errors.push(ordRes.error.message || 'Could not load orders');
+      }
+      if (!qtRes.error && Array.isArray(qtRes.data)) {
+        setCloudQuotes(qtRes.data.map((r) => rowToQuote(r as any)));
+      } else if (qtRes.error) {
+        errors.push(qtRes.error.message || 'Could not load quotes');
+      }
+      if (errors.length > 0) {
+        setCloudSyncError(errors[0]);
+      } else {
+        setCloudSyncError(null);
+        setLastSyncedAt(
+          new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        );
+      }
+    } catch {
+      setCloudSyncError('Network issue while syncing orders.');
+    } finally {
+      setIsSyncingCloud(false);
     }
   }, []);
 
@@ -314,6 +367,23 @@ export default function App() {
     [allProducts, wishlist]
   );
 
+  const selectedProduct = useMemo(() => {
+    if (!selectedProductId) return null;
+    return allProducts.find((p) => p.id === selectedProductId) || null;
+  }, [allProducts, selectedProductId]);
+
+  const relatedProducts = useMemo(() => {
+    if (!selectedProduct) return [];
+    const sameCat = allProducts.filter(
+      (p) => p.id !== selectedProduct.id && p.category === selectedProduct.category
+    );
+    if (sameCat.length >= 6) return sameCat.slice(0, 6);
+    const others = allProducts.filter(
+      (p) => p.id !== selectedProduct.id && p.category !== selectedProduct.category && p.isBulk === selectedProduct.isBulk
+    );
+    return [...sameCat, ...others].slice(0, 6);
+  }, [allProducts, selectedProduct]);
+
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -383,6 +453,32 @@ export default function App() {
       supabase?.removeChannel(ownerChannel);
     };
   }, [ownerEmail, fetchOwnerCloudData, showToast]);
+
+  // Guaranteed live refresh while Owner Dashboard is open (covers dropped Realtime sockets)
+  useEffect(() => {
+    if (!isOwnerModalOpen || !supabase || !isOwnerEmail(ownerEmail)) return;
+    fetchOwnerCloudData().catch(() => {});
+
+    const poll = window.setInterval(() => {
+      if (!document.hidden) {
+        fetchOwnerCloudData().catch(() => {});
+      }
+    }, 15000);
+
+    const onFocus = () => {
+      if (!document.hidden) {
+        fetchOwnerCloudData().catch(() => {});
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+
+    return () => {
+      window.clearInterval(poll);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [isOwnerModalOpen, ownerEmail, fetchOwnerCloudData]);
 
   // Load customer profile, wishlist, orders & quotes when signed in
   useEffect(() => {
@@ -581,13 +677,57 @@ export default function App() {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
           } else {
-            showToast(`Order ${orderWithUser.id} saved on this device`);
+            showToast(`Order saved locally — could not reach store cloud`);
           }
         });
       return;
     }
     showToast(`Order ${orderWithUser.id} placed directly in app!`);
   };
+
+  const handleCancelOrder = useCallback(
+    async (order: Order): Promise<{ ok: boolean; errorMessage?: string }> => {
+      if (order.status !== 'Confirmed') {
+        return {
+          ok: false,
+          errorMessage: 'This order is already being packed and cannot be cancelled online.',
+        };
+      }
+      if (getCancelRemainingMs(order) <= 0) {
+        return {
+          ok: false,
+          errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
+        };
+      }
+
+      if (supabase) {
+        const res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
+        if (!res.ok) {
+          if (res.reason === 'error') {
+            return {
+              ok: false,
+              errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 74161 88179.',
+            };
+          }
+          return res;
+        }
+      }
+
+      const cancelledAt = new Date().toISOString();
+      const applyCancel = (list: Order[]) =>
+        list.map((o) =>
+          o.id === order.id
+            ? { ...o, status: 'Cancelled' as OrderStatus, cancelledAt, cancelledBy: 'customer' as const }
+            : o
+        );
+      setOrders(applyCancel);
+      setCustomerOrders(applyCancel);
+      setCloudOrders(applyCancel);
+      showToast(`Order ${order.id} cancelled`);
+      return { ok: true };
+    },
+    [showToast]
+  );
 
   const handleSaveQuote = (quote: WeddingQuoteRecord) => {
     const quoteWithUser: WeddingQuoteRecord = currentUser ? { ...quote, userId: currentUser.id } : quote;
@@ -622,16 +762,32 @@ export default function App() {
   };
 
   const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((order) => (order.id === orderId ? { ...order, status } : order))
-    );
-    setCloudOrders((prev) =>
-      prev.map((order) => (order.id === orderId ? { ...order, status } : order))
-    );
+    const cancelPatch =
+      status === 'Cancelled'
+        ? { cancelledAt: new Date().toISOString(), cancelledBy: 'owner' as const }
+        : {};
+    const applyPatch = (list: Order[]) =>
+      list.map((order) => (order.id === orderId ? { ...order, status, ...cancelPatch } : order));
+    setOrders(applyPatch);
+    setCustomerOrders(applyPatch);
+    setCloudOrders(applyPatch);
     if (supabase && isOwnerEmail(ownerEmail)) {
-      supabase.from('orders').update({ status }).eq('id', orderId).then(({ error }) => {
-        if (error) showToast('Could not sync status update');
-      });
+      const dbPatch =
+        status === 'Cancelled'
+          ? { status, cancelled_at: cancelPatch.cancelledAt, cancelled_by: 'owner' }
+          : { status };
+      supabase
+        .from('orders')
+        .update(dbPatch)
+        .eq('id', orderId)
+        .then(async ({ error }) => {
+          if (!error) return;
+          if (status === 'Cancelled') {
+            const retry = await supabase!.from('orders').update({ status }).eq('id', orderId);
+            if (!retry.error) return;
+          }
+          showToast('Could not sync status update');
+        });
     }
     showToast(`Order ${orderId} updated to ${status}`);
   };
@@ -849,17 +1005,70 @@ export default function App() {
     showToast('Catalog reset to default prices & items');
   };
 
-  const scrollToSection = useCallback((sectionId: string) => {
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+  const navigateToPage = useCallback(
+    (page: PageView, opts?: { productId?: string | null; push?: boolean }) => {
+      const nextProductId = page === 'product' ? (opts?.productId ?? null) : null;
+      setActivePage(page);
+      setSelectedProductId(nextProductId);
+      const shouldPush = opts?.push !== false;
+      const targetHash = pageToHash(page, nextProductId);
+      if (shouldPush && window.location.hash !== targetHash) {
+        window.history.pushState(null, '', targetHash);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    []
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const route = parseHashRoute();
+      setActivePage(route.page);
+      setSelectedProductId(route.productId);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const handleShopDaily = useCallback(() => scrollToSection('daily-groceries'), [scrollToSection]);
-  const handleShopFunctions = useCallback(() => scrollToSection('wedding-bulk'), [scrollToSection]);
-  const handleScrollToQuote = useCallback(() => scrollToSection('wedding-quote'), [scrollToSection]);
-  const handleOpenPlanner = useCallback(() => scrollToSection('bulk-estimator'), [scrollToSection]);
+  const handleOpenProduct = useCallback((productId: string) => {
+    setActivePage((current) => {
+      if (current !== 'product') setPreviousPage(current);
+      return 'product';
+    });
+    setSelectedProductId(productId);
+    const targetHash = pageToHash('product', productId);
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleBackFromProduct = useCallback(() => {
+    navigateToPage(previousPage === 'product' ? 'daily' : previousPage);
+  }, [navigateToPage, previousPage]);
+
+  const handleBuyNow = useCallback((product: Product, quantity: number) => {
+    handleAddToCart(product, quantity);
+    setIsCartOpen(true);
+  }, [handleAddToCart]);
+
+  const handleHeaderSearchChange = useCallback((val: string) => {
+    setSearchQuery(val);
+    if (val.trim().length > 0 && activePage !== 'daily') {
+      navigateToPage('daily');
+    }
+  }, [activePage, navigateToPage]);
+
+  const handleShopDaily = useCallback(() => navigateToPage('daily'), [navigateToPage]);
+  const handleSelectCategoryFromHome = useCallback((cat: ProductCategory) => {
+    setSelectedCategory(cat);
+    navigateToPage('daily');
+  }, [navigateToPage]);
+  const handleShopFunctions = useCallback(() => navigateToPage('functions'), [navigateToPage]);
+  const handleScrollToQuote = useCallback(() => navigateToPage('quote'), [navigateToPage]);
+  const handleOpenPlanner = useCallback(() => navigateToPage('planner'), [navigateToPage]);
+  const handleOpenContact = useCallback(() => navigateToPage('contact'), [navigateToPage]);
   const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
   const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
 
@@ -867,7 +1076,7 @@ export default function App() {
     setQuotePrefillText(text);
     setQuotePrefillGuests(guests);
     setQuotePrefillMenu(menu);
-    showToast('Transferred calculated requirements to in-app quote form!');
+    showToast('Transferred item list to quote form (no auto-pricing)');
   }, [showToast]);
 
   const handleSelectProductForQuote = useCallback((productName: string) => {
@@ -875,9 +1084,9 @@ export default function App() {
       const line = `• ${productName}\n`;
       return prev ? `${prev}\n${line}` : line;
     });
-    scrollToSection('wedding-quote');
+    navigateToPage('quote');
     showToast(`Added ${productName} to your custom quote request!`);
-  }, [scrollToSection, showToast]);
+  }, [navigateToPage, showToast]);
 
   const handleAddMatchedFromScan = (entries: { product: Product; quantity: number }[]) => {
     if (entries.length === 0) return;
@@ -903,7 +1112,7 @@ export default function App() {
   const handleSendScannedToQuote = (formattedText: string, photoDataUrl?: string) => {
     setQuotePrefillText(formattedText);
     setQuotePrefillPhoto(photoDataUrl);
-    scrollToSection('wedding-quote');
+    navigateToPage('quote');
     showToast('Scanned list & photo added to your quote form');
   };
 
@@ -915,20 +1124,30 @@ export default function App() {
   const handleOpenOrders = useCallback(() => openOrdersModal('orders'), [openOrdersModal]);
   const handleOpenQuotes = useCallback(() => openOrdersModal('quotes'), [openOrdersModal]);
 
-  const handleMobileTabSelect = (tab: MobileTab) => {
-    setActiveMobileTab(tab);
+  const activeMobileTab: MobileTab =
+    isAccountModalOpen
+      ? 'account'
+      : isOrdersModalOpen
+      ? 'orders'
+      : activePage === 'daily' || activePage === 'product' || activePage === 'functions'
+      ? 'categories'
+      : activePage === 'planner' || activePage === 'quote'
+      ? 'planner'
+      : 'home';
+
+  const handleMobileTabSelect = useCallback((tab: MobileTab) => {
     if (tab === 'home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateToPage('home');
     } else if (tab === 'categories') {
-      scrollToSection('daily-groceries');
+      navigateToPage('daily');
     } else if (tab === 'planner') {
-      scrollToSection('bulk-estimator');
+      navigateToPage('planner');
     } else if (tab === 'orders') {
       openOrdersModal('orders');
     } else if (tab === 'account') {
       setIsAccountModalOpen(true);
     }
-  };
+  }, [navigateToPage, openOrdersModal]);
 
   const cartQtyMap = useMemo(() => {
     const map: Record<string, number> = {};
@@ -1013,84 +1232,151 @@ export default function App() {
       {/* Deep Emerald Storefront Header */}
       <Header
         cart={cart}
+        activePage={activePage}
         onOpenCart={() => setIsCartOpen(true)}
-        onNavigate={scrollToSection}
+        onNavigate={navigateToPage}
         onSelectCategory={setSelectedCategory}
         ordersCount={visibleOrders.length}
         onOpenOrders={() => openOrdersModal('orders')}
         onOpenAccount={() => setIsAccountModalOpen(true)}
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleHeaderSearchChange}
         deliveryLocation={deliveryLocation}
         onOpenLocation={() => setIsLocationModalOpen(true)}
         onOpenScanner={() => setIsScanModalOpen(true)}
         accountLabel={accountLabel}
       />
 
-      {/* Main Content Sections */}
+      {/* Direct Page Views (no scrolling between sections) */}
       <main className="flex-1">
-        {/* New Luxury Storefront Front Screen matching client mockup */}
-        <Hero
-          bestSellers={bestSellers}
-          wishlist={wishlist}
-          cartQuantities={cartQtyMap}
-          onToggleWishlist={handleToggleWishlist}
-          onAddToCart={handleAddToCart}
-          onUpdateQuantity={handleUpdateQuantity}
-          onShopDaily={handleShopDaily}
-          onShopFunctions={handleShopFunctions}
-          onRequestQuote={handleScrollToQuote}
-          onOpenPlanner={handleOpenPlanner}
-          onOpenScanner={handleOpenScanner}
-          lastOrder={visibleOrders[0]}
-          onRepeatOrder={handleRepeatOrder}
-          deliveryLocation={deliveryLocation}
-        />
+        {activePage === 'home' && (
+          <>
+            <Hero
+              bestSellers={bestSellers}
+              wishlist={wishlist}
+              cartQuantities={cartQtyMap}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={handleAddToCart}
+              onUpdateQuantity={handleUpdateQuantity}
+              onShopDaily={handleShopDaily}
+              onShopFunctions={handleShopFunctions}
+              onRequestQuote={handleScrollToQuote}
+              onOpenPlanner={handleOpenPlanner}
+              onOpenScanner={handleOpenScanner}
+              lastOrder={visibleOrders[0]}
+              onRepeatOrder={handleRepeatOrder}
+              onOpenProduct={handleOpenProduct}
+              deliveryLocation={deliveryLocation}
+            />
+            <HomeShowcaseSections
+              products={allProducts}
+              cartQuantities={cartQtyMap}
+              onSelectCategory={handleSelectCategoryFromHome}
+              onOpenProduct={handleOpenProduct}
+              onAddToCart={handleAddToCart}
+              onUpdateQuantity={handleUpdateQuantity}
+              onShopDaily={handleShopDaily}
+              onShopFunctions={handleShopFunctions}
+              onOpenScanner={handleOpenScanner}
+              onOpenPlanner={handleOpenPlanner}
+              onRequestQuote={handleSelectProductForQuote}
+              onOpenContact={handleOpenContact}
+            />
+          </>
+        )}
 
-        {/* Daily Needs Grid */}
-        <DailyNeedsGrid
-          products={allProducts}
-          wishlist={wishlist}
-          cartQuantities={cartQtyMap}
-          storeSettings={storeSettings}
-          onToggleWishlist={handleToggleWishlist}
-          onAddToCart={handleAddToCart}
-          onUpdateQuantity={handleUpdateQuantity}
-          onSelectForQuote={handleSelectProductForQuote}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-        />
+        {activePage === 'daily' && (
+          <DailyNeedsGrid
+            products={allProducts}
+            wishlist={wishlist}
+            cartQuantities={cartQtyMap}
+            storeSettings={storeSettings}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={handleAddToCart}
+            onUpdateQuantity={handleUpdateQuantity}
+            onSelectForQuote={handleSelectProductForQuote}
+            onOpenProduct={handleOpenProduct}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+          />
+        )}
 
-        {/* Wedding & Catering Mega Section */}
-        <WeddingBulkSection
-          products={allProducts}
-          cartQuantities={cartQtyMap}
-          storeSettings={storeSettings}
-          onAddToCart={handleAddToCart}
-          onUpdateQuantity={handleUpdateQuantity}
-          onSelectForQuote={handleSelectProductForQuote}
-          onNavigateToEstimator={handleOpenPlanner}
-        />
+        {activePage === 'functions' && (
+          <WeddingBulkSection
+            products={allProducts}
+            cartQuantities={cartQtyMap}
+            storeSettings={storeSettings}
+            onAddToCart={handleAddToCart}
+            onUpdateQuantity={handleUpdateQuantity}
+            onSelectForQuote={handleSelectProductForQuote}
+            onNavigateToEstimator={handleOpenPlanner}
+            onOpenProduct={handleOpenProduct}
+          />
+        )}
 
-        {/* Bulk Requirement Estimator / Event Order Planner */}
-        <BulkEstimator
-          onApplyEstimateToQuote={handleApplyEstimateToQuote}
-          onScrollToQuote={handleScrollToQuote}
-        />
+        {activePage === 'planner' && (
+          <BulkEstimator
+            onApplyEstimateToQuote={handleApplyEstimateToQuote}
+            onScrollToQuote={handleScrollToQuote}
+          />
+        )}
 
-        {/* Wedding Quote Form */}
-        <WeddingQuoteForm
-          initialText={quotePrefillText}
-          initialGuests={quotePrefillGuests}
-          initialMenu={quotePrefillMenu}
-          initialPhoto={quotePrefillPhoto}
-          customerProfile={customerProfile}
-          onSubmitQuote={handleSaveQuote}
-          onViewQuotes={handleOpenQuotes}
-          onOpenScanner={handleOpenScanner}
-        />
+        {activePage === 'quote' && (
+          <WeddingQuoteForm
+            initialText={quotePrefillText}
+            initialGuests={quotePrefillGuests}
+            initialMenu={quotePrefillMenu}
+            initialPhoto={quotePrefillPhoto}
+            customerProfile={customerProfile}
+            onSubmitQuote={handleSaveQuote}
+            onViewQuotes={handleOpenQuotes}
+            onOpenScanner={handleOpenScanner}
+          />
+        )}
+
+        {activePage === 'contact' && (
+          <ContactPage
+            onShopDaily={handleShopDaily}
+            onRequestQuote={handleScrollToQuote}
+          />
+        )}
+
+        {activePage === 'product' && selectedProduct && (
+          <ProductDetailPage
+            product={selectedProduct}
+            relatedProducts={relatedProducts}
+            isWishlisted={wishlist.includes(selectedProduct.id)}
+            qtyInCart={cartQtyMap[selectedProduct.id] || 0}
+            storeSettings={storeSettings}
+            onBack={handleBackFromProduct}
+            onSelectProduct={handleOpenProduct}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onUpdateQuantity={handleUpdateQuantity}
+            onRequestQuote={handleSelectProductForQuote}
+          />
+        )}
+
+        {activePage === 'product' && !selectedProduct && (
+          <DailyNeedsGrid
+            products={allProducts}
+            wishlist={wishlist}
+            cartQuantities={cartQtyMap}
+            storeSettings={storeSettings}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={handleAddToCart}
+            onUpdateQuantity={handleUpdateQuantity}
+            onSelectForQuote={handleSelectProductForQuote}
+            onOpenProduct={handleOpenProduct}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+          />
+        )}
       </main>
 
       {/* Footer */}
@@ -1119,6 +1405,7 @@ export default function App() {
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
         onPlaceOrder={handlePlaceOrder}
+        onCancelOrder={handleCancelOrder}
         onViewOrders={() => openOrdersModal('orders')}
       />
 
@@ -1132,6 +1419,7 @@ export default function App() {
             quotes={visibleQuotes}
             activeTabDefault={ordersModalTab}
             onRepeatOrder={handleRepeatOrder}
+            onCancelOrder={handleCancelOrder}
           />
         )}
 
@@ -1194,6 +1482,9 @@ export default function App() {
             quotes={isOwnerEmail(ownerEmail) ? cloudQuotes : quotes}
             ownerEmail={ownerEmail}
             cloudReady={cloudReady}
+            isSyncingCloud={isSyncingCloud}
+            cloudSyncError={cloudSyncError}
+            lastSyncedAt={lastSyncedAt}
             onRefreshCloud={fetchOwnerCloudData}
             storeSettings={storeSettings}
             onUpdateStoreSettings={handleUpdateStoreSettings}

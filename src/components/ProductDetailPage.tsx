@@ -1,0 +1,619 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Zap,
+  Truck,
+  ShieldCheck,
+  Store,
+  CreditCard,
+  Clock,
+  MessageSquareQuote,
+  BadgeCheck,
+  RotateCcw
+} from 'lucide-react';
+import { Product, StoreSettings } from '../types';
+import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+
+interface ProductDetailPageProps {
+  product: Product;
+  relatedProducts: Product[];
+  isWishlisted: boolean;
+  qtyInCart: number;
+  storeSettings?: StoreSettings;
+  onBack: () => void;
+  onSelectProduct: (productId: string) => void;
+  onToggleWishlist: (productId: string) => void;
+  onAddToCart: (product: Product, quantity: number) => void;
+  onBuyNow: (product: Product, quantity: number) => void;
+  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onRequestQuote: (productName: string) => void;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  'dry-fruits': 'Dry Fruits & Nuts',
+  'pulses-staples': 'Dals, Pulses & Staples',
+  'flour-grains': 'Atta, Rawa, Millets & Rice',
+  'oils-ghee': 'Oils & Ghee',
+  'spices-masalas': 'Spices & Masalas',
+  'pantry-snacks': 'Tea, Breakfast & Pantry',
+  'wedding-bulk': 'Functions & Bulk',
+  'all': 'All Products'
+};
+
+export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
+  product,
+  relatedProducts,
+  isWishlisted,
+  qtyInCart,
+  storeSettings = DEFAULT_STORE_SETTINGS,
+  onBack,
+  onSelectProduct,
+  onToggleWishlist,
+  onAddToCart,
+  onBuyNow,
+  onUpdateQuantity,
+  onRequestQuote
+}) => {
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [selectedQty, setSelectedQty] = useState(1);
+  const galleryRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setActiveSlide(0);
+    setSelectedQty(1);
+    if (galleryRef.current) {
+      galleryRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
+  }, [product.id]);
+
+  const slides = [
+    {
+      id: 'product',
+      label: 'Product',
+      src: product.image,
+      alt: product.name
+    },
+    {
+      id: 'fssai',
+      label: 'FSSAI License',
+      src: SHOP_INFO.fssaiImage,
+      alt: `FSSAI Registration Certificate ${SHOP_INFO.fssai} — ${SHOP_INFO.name}`
+    }
+  ];
+
+  const goToSlide = (idx: number) => {
+    const clamped = Math.max(0, Math.min(slides.length - 1, idx));
+    setActiveSlide(clamped);
+    const el = galleryRef.current;
+    if (el) {
+      el.scrollTo({ left: el.clientWidth * clamped, behavior: 'smooth' });
+    }
+  };
+
+  const handleGalleryScroll = () => {
+    const el = galleryRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== activeSlide && idx >= 0 && idx < slides.length) {
+      setActiveSlide(idx);
+    }
+  };
+
+  const gstRate = getProductGstRate(product, storeSettings);
+  const discountPct =
+    !product.pricePending && product.mrp > product.price
+      ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
+      : 0;
+  const savings =
+    !product.pricePending && product.mrp > product.price
+      ? product.mrp - product.price
+      : 0;
+
+  return (
+    <section className="bg-white min-h-[70vh] border-b border-stone-200">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
+        {/* Top Breadcrumb / Back Navigation */}
+        <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-stone-200">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#06281E] hover:text-emerald-800 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-stone-500 truncate min-w-0">
+            <span className="hidden sm:inline">Aziz&amp;co.</span>
+            <span className="hidden sm:inline" aria-hidden="true">/</span>
+            <span className="truncate">{CATEGORY_LABELS[product.category] || 'Store'}</span>
+            <span aria-hidden="true">/</span>
+            <span className="text-stone-900 font-semibold truncate">{product.shortName || product.name}</span>
+          </div>
+        </div>
+
+        {/* Main 2-Column Amazon / Flipkart Product Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+          {/* LEFT: 2-Slide Swipeable Image Gallery (Slide 1 = Product, Slide 2 = FSSAI License) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-3">
+            <div className="relative rounded-2xl border border-stone-200 bg-[#FFFDF9] overflow-hidden shadow-xs">
+              {/* Slide track */}
+              <div
+                ref={galleryRef}
+                onScroll={handleGalleryScroll}
+                className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar"
+              >
+                {slides.map((slide, idx) => (
+                  <div
+                    key={slide.id}
+                    className="w-full shrink-0 snap-center aspect-square flex flex-col items-center justify-center p-4 sm:p-6 bg-white relative"
+                  >
+                    <img
+                      src={slide.src}
+                      alt={slide.alt}
+                      fetchPriority={idx === 0 ? 'high' : 'low'}
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        if (!target.dataset.triedFallback && idx === 0) {
+                          target.dataset.triedFallback = 'true';
+                          target.src = '/images/hero_grocery_store.jpg';
+                        }
+                      }}
+                    />
+                    {idx === 1 && (
+                      <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-[#06281E]/95 text-[#F5E1B5] px-3 py-1.5 text-center text-[11px] font-medium">
+                        <span className="font-bold">FSSAI Registered</span> · Reg: <span className="font-mono tabular-nums">{SHOP_INFO.fssai}</span> · GSTIN: <span className="font-mono">{SHOP_INFO.gstin}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Left / Right Slide Arrows */}
+              {activeSlide > 0 && (
+                <button
+                  type="button"
+                  onClick={() => goToSlide(activeSlide - 1)}
+                  aria-label="Previous image"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white border border-stone-200 shadow-md flex items-center justify-center text-stone-800 hover:bg-stone-50 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+              {activeSlide < slides.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => goToSlide(activeSlide + 1)}
+                  aria-label="Next image (FSSAI License)"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white border border-stone-200 shadow-md flex items-center justify-center text-stone-800 hover:bg-stone-50 cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+
+              {/* Wishlist heart */}
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(product.id)}
+                aria-label={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+                className="absolute top-3 right-3 w-10 h-10 rounded-full bg-white border border-stone-200 shadow-sm flex items-center justify-center hover:bg-stone-50 cursor-pointer"
+              >
+                <Heart
+                  className={`w-5 h-5 ${
+                    isWishlisted ? 'text-rose-600 fill-rose-600' : 'text-rose-500'
+                  }`}
+                />
+              </button>
+
+              {/* Top-left badge */}
+              {activeSlide === 0 && (product.packBadge || discountPct > 0) && (
+                <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
+                  {product.packBadge && (
+                    <span className="bg-[#06281E] text-[#F5DEAB] text-[11px] font-bold px-2.5 py-1 rounded shadow-xs">
+                      {product.packBadge}
+                    </span>
+                  )}
+                  {discountPct > 0 && (
+                    <span className="bg-[#D91F26] text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-xs font-mono tabular-nums">
+                      {discountPct}% OFF
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Counter 1 / 2 */}
+              <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-stone-900/80 text-white text-[11px] font-mono font-bold tabular-nums pointer-events-none">
+                {activeSlide + 1} / {slides.length}
+              </div>
+            </div>
+
+            {/* Thumbnail Strip */}
+            <div className="flex items-center gap-3">
+              {slides.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => goToSlide(idx)}
+                  className={`flex items-center gap-2 p-2 rounded-xl border-2 cursor-pointer transition-colors flex-1 text-left ${
+                    activeSlide === idx
+                      ? 'border-[#06281E] bg-[#EBF3EE]/60'
+                      : 'border-stone-200 bg-white hover:border-stone-300'
+                  }`}
+                >
+                  <img
+                    src={slide.src}
+                    alt={slide.label}
+                    className="w-12 h-12 rounded-lg object-contain bg-white border border-stone-100 shrink-0"
+                  />
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-xs font-bold text-stone-900 truncate">{slide.label}</div>
+                    <div className="text-[10px] text-stone-500">
+                      {idx === 0 ? 'Tap to view item' : 'Store license photo'}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <p className="text-[11px] text-stone-500 text-center sm:text-left">
+              {SHOP_INFO.imageDisclaimer}
+            </p>
+          </div>
+
+          {/* RIGHT: Details, Price, Quantity, Actions & Specs */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* Title & Origin */}
+            <div className="space-y-1.5 pb-4 border-b border-stone-200">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-800">
+                <span>{CATEGORY_LABELS[product.category] || 'Store Essential'}</span>
+                {product.isBulk && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#73131F]">Function / Bulk Pack</span>
+                  </>
+                )}
+                {product.inStock ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-emerald-700 font-bold">In Stock</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-rose-700 font-bold">Out of Stock</span>
+                  </>
+                )}
+              </div>
+
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-tight">
+                {product.name}
+              </h1>
+
+              {(product.regionalName || product.subtitle) && (
+                <p className="text-sm text-stone-600">
+                  {[product.regionalName, product.subtitle].filter(Boolean).join(' · ')}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-stone-600">
+                <span>Pack Size: <strong className="text-stone-900">{product.packageSize}</strong></span>
+                {product.origin && (
+                  <span>Origin / Brand: <strong className="text-stone-900">{product.origin}</strong></span>
+                )}
+              </div>
+            </div>
+
+            {/* Price Box */}
+            <div className="p-4 rounded-2xl bg-[#FAF9F5] border border-stone-200 space-y-2">
+              {product.pricePending ? (
+                <div className="space-y-1">
+                  <div className="text-xl sm:text-2xl font-bold text-amber-900">
+                    Custom Rate on Request
+                  </div>
+                  <p className="text-xs text-stone-600">
+                    Prices for this item are quoted personally by Aziz&amp;co. based on your order quantity and daily stock rate.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-baseline gap-3 flex-wrap">
+                    <span className="text-3xl font-bold text-[#D91F26] font-mono tabular-nums">
+                      ₹{product.price.toLocaleString('en-IN')}
+                    </span>
+                    {product.mrp > product.price && (
+                      <span className="text-base text-stone-400 line-through font-mono tabular-nums">
+                        ₹{product.mrp.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                    {discountPct > 0 && (
+                      <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-mono tabular-nums">
+                        Save ₹{savings.toLocaleString('en-IN')} ({discountPct}%)
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+                    <span>Per <strong className="text-stone-800">{product.unit}</strong> ({product.packageSize})</span>
+                    {storeSettings.gstEnabled && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono font-semibold text-stone-800">
+                          {gstRate === 0 ? '0% GST (Exempt)' : `+${gstRate}% GST applicable`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Description */}
+            {product.description && (
+              <div className="space-y-1">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 font-mono">
+                  About This Item
+                </h2>
+                <p className="text-sm text-stone-700 leading-relaxed">
+                  {product.description}
+                </p>
+              </div>
+            )}
+
+            {/* Action Controls (Quantity + Add to Cart + Buy Now / Ask Rate) */}
+            <div className="space-y-3 pt-1">
+              {!product.inStock ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full h-12 rounded-xl bg-stone-100 text-stone-400 border border-stone-200 text-sm font-bold cursor-not-allowed"
+                >
+                  Currently Out of Stock
+                </button>
+              ) : product.pricePending ? (
+                <button
+                  type="button"
+                  onClick={() => onRequestQuote(`${product.name} (${product.packageSize})`)}
+                  className="w-full h-12 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                >
+                  <MessageSquareQuote className="w-4 h-4" />
+                  <span>Request Custom Rate Quote</span>
+                </button>
+              ) : (
+                <>
+                  {/* Quantity Selector */}
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="text-xs font-bold uppercase tracking-wider text-stone-600 font-mono">
+                      Quantity:
+                    </span>
+                    <div className="inline-flex items-center rounded-xl border border-stone-300 bg-stone-50 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQty((q) => Math.max(1, q - 1))}
+                        aria-label="Decrease quantity"
+                        className="w-10 h-10 flex items-center justify-center hover:bg-stone-200 text-stone-800 cursor-pointer"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="w-12 text-center font-mono font-bold text-sm tabular-nums text-stone-900">
+                        {selectedQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQty((q) => Math.min(50, q + 1))}
+                        aria-label="Increase quantity"
+                        className="w-10 h-10 flex items-center justify-center hover:bg-stone-200 text-stone-800 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {qtyInCart > 0 && (
+                      <div className="flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                        <span>{qtyInCart} in cart</span>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateQuantity(product.id, 0)}
+                          className="text-stone-500 hover:text-rose-600 underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Primary Buttons */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onAddToCart(product, selectedQty)}
+                      className="h-12 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                    >
+                      <ShoppingCart className="w-4 h-4 text-[#EBC986]" />
+                      <span>Add to Cart</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onBuyNow(product, selectedQty)}
+                      className="h-12 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                    >
+                      <Zap className="w-4 h-4" />
+                      <span>Buy Now</span>
+                    </button>
+                  </div>
+
+                  {product.isBulk && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestQuote(`${product.name} (${product.packageSize})`)}
+                      className="w-full h-10 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <MessageSquareQuote className="w-4 h-4 text-[#06281E]" />
+                      <span>Need Function Quantity? Ask Custom Quote (No Auto-Pricing)</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Delivery & Trust Info Box */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">
+                <Truck className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-stone-900">Free Delivery ≤5 km Only</div>
+                  <div className="text-stone-600 mt-0.5">Min online order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}. No delivery beyond 5 km.</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">
+                <Store className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-stone-900">Free Store Pickup</div>
+                  <div className="text-stone-600 mt-0.5">Alinagar, Jahanuma Rd · 7 AM – 10 PM daily.</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FAF9F5] border border-stone-200 text-xs">
+                <CreditCard className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-stone-900">2 Easy Payment Options</div>
+                  <div className="text-stone-600 mt-0.5">Cash on Delivery (COD) &amp; Online Payment.</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FAF9F5] border border-stone-200 text-xs">
+                <Clock className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-stone-900">15-Minute Easy Cancel</div>
+                  <div className="text-stone-600 mt-0.5">Cancel anytime within 15 minutes of ordering.</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Product & Store Specifications Table */}
+            <div className="rounded-2xl border border-stone-200 overflow-hidden">
+              <div className="bg-stone-50 px-4 py-2.5 border-b border-stone-200 flex items-center justify-between">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700 font-mono">
+                  Product &amp; Store Details
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => goToSlide(1)}
+                  className="text-[11px] font-bold text-[#06281E] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                  <span>View FSSAI Photo</span>
+                </button>
+              </div>
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-stone-100">
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50 w-2/5">Pack Size</th>
+                    <td className="py-2.5 px-4 text-stone-900 font-semibold">{product.packageSize}</td>
+                  </tr>
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Category</th>
+                    <td className="py-2.5 px-4 text-stone-900">{CATEGORY_LABELS[product.category] || product.category}</td>
+                  </tr>
+                  {product.origin && (
+                    <tr>
+                      <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Origin / Brand</th>
+                      <td className="py-2.5 px-4 text-stone-900">{product.origin}</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">GST Rate</th>
+                    <td className="py-2.5 px-4 text-stone-900 font-mono">
+                      {storeSettings.gstEnabled ? (gstRate === 0 ? '0% GST' : `${gstRate}% GST`) : 'Disabled'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Sold By</th>
+                    <td className="py-2.5 px-4 text-stone-900">{SHOP_INFO.name} (Est. 1984)</td>
+                  </tr>
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">FSSAI Reg. No.</th>
+                    <td className="py-2.5 px-4 text-stone-900 font-mono tabular-nums">{SHOP_INFO.fssai}</td>
+                  </tr>
+                  <tr>
+                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">GSTIN</th>
+                    <td className="py-2.5 px-4 text-stone-900 font-mono">{SHOP_INFO.gstin}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px] text-stone-500">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>Quality assured by Aziz&amp;co., Alinagar, Jahanuma Road, Hyderabad. Need help? Call {SHOP_INFO.phones[0]}.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Related Products */}
+        {relatedProducts.length > 0 && (
+          <div className="mt-12 pt-8 border-t border-stone-200">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+                More From This Category
+              </h2>
+              <button
+                type="button"
+                onClick={onBack}
+                className="text-xs font-bold text-[#06281E] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Browse More</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {relatedProducts.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectProduct(item.id)}
+                  className="text-left bg-white rounded-xl border border-stone-200 p-2.5 hover:border-[#06281E] hover:shadow-md transition-colors cursor-pointer flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="aspect-square rounded-lg bg-white overflow-hidden mb-2 border border-stone-100">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain p-1"
+                      />
+                    </div>
+                    <div className="text-xs font-bold text-stone-900 line-clamp-2 leading-tight">
+                      {item.shortName || item.name}
+                    </div>
+                    <div className="text-[10px] text-stone-500 mt-0.5 truncate">
+                      {item.packageSize}
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    {item.pricePending ? (
+                      <span className="text-[11px] font-bold text-amber-800">Rate on request</span>
+                    ) : (
+                      <span className="text-xs font-bold text-[#D91F26] font-mono tabular-nums">
+                        ₹{item.price.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+});

@@ -16,8 +16,8 @@ export function calculateBulkRequirements(
       category: 'Grains & Rice',
       recommendedQty: rawRiceKg,
       unit: `kg (${rawRiceKg / 25} sacks of 25kg)`,
-      approxRate: 138,
-      approxTotal: rawRiceKg * 138,
+      approxRate: 0,
+      approxTotal: 0,
       packingSpec: `${rawRiceKg / 25} x 25kg master jute sacks`
     });
 
@@ -269,7 +269,11 @@ export function calculateBulkRequirements(
     });
   }
 
-  const estimatedTotal = items.reduce((sum, item) => sum + item.approxTotal, 0);
+  const normalizedItems = items.map((item) => ({
+    ...item,
+    approxRate: 0,
+    approxTotal: 0
+  }));
 
   const eventLabelMap: Record<string, string> = {
     'biryani-feast': 'Royal Dum Biryani Wedding Feast',
@@ -282,7 +286,7 @@ export function calculateBulkRequirements(
     guestCount: safeGuests,
     eventType: eventLabelMap[eventType] || eventType,
     includeDessert,
-    items,
-    estimatedTotal
+    items: normalizedItems,
+    estimatedTotal: 0
   };
 }

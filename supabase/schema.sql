@@ -278,3 +278,75 @@ create policy "Customers read own quotes"
   to authenticated
   using (user_id = auth.uid());
 
+-- 8. 15-Minute Customer Order Cancellation (server-enforced via RPC, safe to re-run)
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('Confirmed', 'Packing at Godown', 'Out for Delivery', 'Delivered', 'Cancelled'));
+
+alter table public.orders add column if not exists cancelled_at timestamptz;
+alter table public.orders add column if not exists cancelled_by text
+  check (cancelled_by is null or cancelled_by in ('customer', 'owner'));
+
+-- Allows signed-in owners OR matching-phone guests to cancel ONLY within 15 min while status = 'Confirmed'
+create or replace function public.cancel_customer_order(
+  p_order_id text,
+  p_order_phone text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_uid uuid := auth.uid();
+  v_clean_input text := right(regexp_replace(coalesce(p_order_phone, ''), '\D', '', 'g'), 10);
+  v_clean_saved text;
+begin
+  select * into v_order
+  from public.orders
+  where id = p_order_id
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  -- Authorization: owner account can always match their own user_id; guests must match last 10 digits of phone
+  if v_order.user_id is not null then
+    if v_uid is null or v_order.user_id <> v_uid then
+      if not public.is_az_owner() then
+        return jsonb_build_object('ok', false, 'reason', 'not_found');
+      end if;
+    end if;
+  else
+    v_clean_saved := right(regexp_replace(coalesce(v_order.customer_phone, ''), '\D', '', 'g'), 10);
+    if length(v_clean_input) < 10 or v_clean_input <> v_clean_saved then
+      return jsonb_build_object('ok', false, 'reason', 'not_found');
+    end if;
+  end if;
+
+  -- Must still be Confirmed (not packing / out for delivery / delivered / already cancelled)
+  if v_order.status <> 'Confirmed' then
+    return jsonb_build_object('ok', false, 'reason', 'started');
+  end if;
+
+  -- Enforce strict 15-minute window on the server clock
+  if (now() - v_order.created_at) > interval '15 minutes' then
+    return jsonb_build_object('ok', false, 'reason', 'expired');
+  end if;
+
+  update public.orders
+  set status = 'Cancelled',
+      cancelled_at = now(),
+      cancelled_by = 'customer'
+  where id = p_order_id;
+
+  return jsonb_build_object('ok', true, 'cancelled_at', now());
+end;
+$$;
+
+revoke all on function public.cancel_customer_order(text, text) from public;
+grant execute on function public.cancel_customer_order(text, text) to anon, authenticated;
+
+

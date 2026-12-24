@@ -15,10 +15,13 @@ import {
 } from 'lucide-react';
 import { CartItem, ProductCategory } from '../types';
 
+export type HeaderPage = 'home' | 'daily' | 'functions' | 'planner' | 'quote' | 'product' | 'contact';
+
 interface HeaderProps {
   cart: CartItem[];
+  activePage: HeaderPage;
   onOpenCart: () => void;
-  onNavigate: (sectionId: string) => void;
+  onNavigate: (page: HeaderPage) => void;
   onSelectCategory: (cat: ProductCategory) => void;
   ordersCount: number;
   onOpenOrders: () => void;
@@ -33,6 +36,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   cart,
+  activePage,
   onOpenCart,
   onNavigate,
   onSelectCategory,
@@ -50,23 +54,30 @@ export const Header: React.FC<HeaderProps> = ({
 
   const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  const handleNavClick = (id: string) => {
-    onNavigate(id);
+  const handleNavClick = (page: HeaderPage) => {
+    onNavigate(page);
     setDrawerOpen(false);
   };
 
   const handleCategoryJump = (cat: ProductCategory) => {
     onSelectCategory(cat);
-    onNavigate('daily-groceries');
+    onNavigate('daily');
     setDrawerOpen(false);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      onNavigate('daily-groceries');
+      onNavigate('daily');
     }
   };
+
+  const desktopLinkClass = (page: HeaderPage) =>
+    `whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+      activePage === page
+        ? 'text-[#EBC986] font-bold underline underline-offset-8 decoration-2'
+        : 'text-emerald-50/90 hover:text-[#EBC986]'
+    }`;
 
   return (
     <header className="sticky top-0 z-40 bg-[#05231A] text-white shadow-md">
@@ -86,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               type="button"
-              onClick={() => handleNavClick('hero')}
+              onClick={() => handleNavClick('home')}
               className="hidden lg:flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
               aria-label="Aziz&co. Home"
             >
@@ -99,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Center: Mobile Brand Wordmark */}
           <button
             type="button"
-            onClick={() => handleNavClick('hero')}
+            onClick={() => handleNavClick('home')}
             className="lg:hidden flex items-center gap-2 focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
             aria-label="Aziz&co. Home"
           >
@@ -109,32 +120,46 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {/* Center: Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-emerald-50/90">
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
             <button
               type="button"
-              onClick={() => handleNavClick('daily-groceries')}
-              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => handleNavClick('home')}
+              className={desktopLinkClass('home')}
+            >
+              Home
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('daily')}
+              className={desktopLinkClass('daily')}
             >
               Retail
             </button>
             <button
               type="button"
-              onClick={() => handleNavClick('bulk-estimator')}
-              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => handleNavClick('functions')}
+              className={desktopLinkClass('functions')}
+            >
+              Functions
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('planner')}
+              className={desktopLinkClass('planner')}
             >
               Order Planner
             </button>
             <button
               type="button"
-              onClick={() => handleNavClick('wedding-quote')}
-              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => handleNavClick('quote')}
+              className={desktopLinkClass('quote')}
             >
               Event Quote
             </button>
             <button
               type="button"
-              onClick={() => handleNavClick('store-contact')}
-              className="hover:text-[#EBC986] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => handleNavClick('contact')}
+              className={desktopLinkClass('contact')}
             >
               Contact
             </button>
@@ -259,16 +284,30 @@ export const Header: React.FC<HeaderProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleNavClick('daily-groceries')}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-sm font-semibold text-[#06281E] cursor-pointer"
+                    onClick={() => handleNavClick('home')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'home' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <ShoppingBag className="w-4 h-4 text-[#06281E]" />
+                    <span>Home</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('daily')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'daily' ? 'bg-emerald-50 text-[#06281E]' : 'text-[#06281E] hover:bg-emerald-50'
+                    }`}
                   >
                     <ShoppingBag className="w-4 h-4 text-[#06281E]" />
                     <span>Retail Shopping</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleNavClick('wedding-quote')}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-rose-50 text-sm font-semibold text-[#6B0F1A] cursor-pointer"
+                    onClick={() => handleNavClick('functions')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'functions' ? 'bg-rose-50 text-[#6B0F1A]' : 'text-[#6B0F1A] hover:bg-rose-50'
+                    }`}
                   >
                     <UtensilsCrossed className="w-4 h-4 text-[#6B0F1A]" />
                     <span>Functions &amp; Events</span>
@@ -286,11 +325,33 @@ export const Header: React.FC<HeaderProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleNavClick('bulk-estimator')}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-sm font-semibold text-stone-900 cursor-pointer"
+                    onClick={() => handleNavClick('planner')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'planner' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-900 hover:bg-emerald-50'
+                    }`}
                   >
                     <Sparkles className="w-4 h-4 text-[#C6923A]" />
                     <span>Event Order Planner</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('quote')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'quote' ? 'bg-amber-50 text-amber-900' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <UtensilsCrossed className="w-4 h-4 text-amber-700" />
+                    <span>Request Custom Quote</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('contact')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'contact' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <MapPin className="w-4 h-4 text-emerald-800" />
+                    <span>Store Contact &amp; Hours</span>
                   </button>
                 </div>
 

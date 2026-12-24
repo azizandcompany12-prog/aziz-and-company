@@ -52,6 +52,8 @@ interface OrderRow {
   order_notes: string | null;
   status: OrderStatus;
   estimated_delivery: string;
+  cancelled_at?: string | null;
+  cancelled_by?: 'customer' | 'owner' | null;
 }
 
 export function orderToRow(
@@ -120,6 +122,8 @@ export function rowToOrder(row: OrderRow): Order {
     orderNotes: row.order_notes || undefined,
     status: row.status,
     estimatedDelivery: row.estimated_delivery,
+    cancelledAt: row.cancelled_at || undefined,
+    cancelledBy: row.cancelled_by || undefined,
   };
 }
 
@@ -342,5 +346,52 @@ export async function upsertCustomerProfile(
     return { ok: false, errorMessage: error.message };
   }
   return { ok: true };
+}
+
+export async function cancelCustomerOrderInCloud(
+  orderId: string,
+  customerPhone: string
+): Promise<{ ok: boolean; reason?: 'expired' | 'started' | 'not_found' | 'error'; errorMessage?: string }> {
+  if (!supabase) {
+    return { ok: true };
+  }
+  const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
+  const { data, error } = await supabase.rpc('cancel_customer_order', {
+    p_order_id: orderId,
+    p_order_phone: cleanPhone,
+  });
+
+  if (error) {
+    // RPC might not be installed yet if schema.sql section 8 wasn't re-run
+    return {
+      ok: false,
+      reason: 'error',
+      errorMessage: error.message,
+    };
+  }
+
+  const result = data as { ok?: boolean; reason?: string } | null;
+  if (result?.ok) {
+    return { ok: true };
+  }
+  if (result?.reason === 'expired') {
+    return {
+      ok: false,
+      reason: 'expired',
+      errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
+    };
+  }
+  if (result?.reason === 'started') {
+    return {
+      ok: false,
+      reason: 'started',
+      errorMessage: 'Your order is already being packed and cannot be cancelled online.',
+    };
+  }
+  return {
+    ok: false,
+    reason: 'not_found',
+    errorMessage: 'Could not verify this order for cancellation. Please call +91 74161 88179.',
+  };
 }
 

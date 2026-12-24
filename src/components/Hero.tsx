@@ -31,6 +31,7 @@ interface HeroProps {
   onOpenScanner: () => void;
   lastOrder?: Order;
   onRepeatOrder?: (order: Order) => void;
+  onOpenProduct?: (productId: string) => void;
   deliveryLocation: string;
 }
 
@@ -185,18 +186,26 @@ const HeroBestSellerCard: React.FC<{
   onToggleWishlist: (productId: string) => void;
   onQuickAdd: (product: Product) => void;
   onUpdateQuantity: (productId: string, quantity: number) => void;
-}> = React.memo(({ product, isWishlisted, qtyInCart, onToggleWishlist, onQuickAdd, onUpdateQuantity }) => (
+  onOpenProduct?: (productId: string) => void;
+}> = React.memo(({ product, isWishlisted, qtyInCart, onToggleWishlist, onQuickAdd, onUpdateQuantity, onOpenProduct }) => (
   <div className="w-[128px] xs:w-[140px] sm:w-[175px] lg:w-auto shrink-0 snap-start bg-white rounded-xl border border-stone-200 p-2 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition-shadow">
     <div>
       <div className="relative aspect-square rounded-lg bg-white overflow-hidden mb-2">
-        <img
-          src={product.image}
-          alt={product.name}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-contain p-1"
-        />
+        <button
+          type="button"
+          onClick={() => onOpenProduct?.(product.id)}
+          aria-label={`View details for ${product.name}`}
+          className="w-full h-full block cursor-pointer focus:outline-none"
+        >
+          <img
+            src={product.image}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain p-1"
+          />
+        </button>
         <button
           type="button"
           onClick={() => onToggleWishlist(product.id)}
@@ -211,9 +220,15 @@ const HeroBestSellerCard: React.FC<{
         </button>
       </div>
 
-      <h3 className="text-[11px] sm:text-sm font-bold text-stone-900 leading-tight truncate">
-        {product.shortName || product.name}
-      </h3>
+      <button
+        type="button"
+        onClick={() => onOpenProduct?.(product.id)}
+        className="w-full text-left cursor-pointer focus:outline-none group"
+      >
+        <h3 className="text-[11px] sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-tight truncate">
+          {product.shortName || product.name}
+        </h3>
+      </button>
       <p className="text-[10px] sm:text-xs text-stone-600 leading-tight truncate mt-0.5">
         {product.subtitle || product.origin}
       </p>
@@ -289,7 +304,8 @@ export const Hero: React.FC<HeroProps> = React.memo(({
   onOpenPlanner,
   onOpenScanner,
   lastOrder,
-  onRepeatOrder
+  onRepeatOrder,
+  onOpenProduct
 }) => {
   const handleQuickAdd = useCallback((product: Product) => {
     onAddToCart(product, 1);
@@ -442,6 +458,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
               onToggleWishlist={onToggleWishlist}
               onQuickAdd={handleQuickAdd}
               onUpdateQuantity={onUpdateQuantity}
+              onOpenProduct={onOpenProduct}
             />
           ))}
         </div>

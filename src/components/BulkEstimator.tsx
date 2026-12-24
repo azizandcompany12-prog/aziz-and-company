@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Calculator, Users, Utensils, Copy, Check, Send, Sparkles, FileText, ArrowDown } from 'lucide-react';
+import { Calculator, Users, Utensils, Copy, Check, Sparkles, FileText, ArrowRight } from 'lucide-react';
 import { calculateBulkRequirements } from '../utils/calculator';
 
 interface BulkEstimatorProps {
@@ -24,16 +24,16 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
 
   // Generate plain text formatted list for copying or quote submission
   const generateFormattedText = () => {
-    let text = `=== Aziz&co. WEDDING & BULK ESTIMATE ===\n`;
+    let text = `=== Aziz&co. FUNCTION & BULK REQUIREMENT LIST ===\n`;
     text += `Occasion: ${estimation.eventType}\n`;
     text += `Guest Count: ${estimation.guestCount} Guests\n`;
     text += `Includes Sweets/Desserts: ${estimation.includeDessert ? 'YES' : 'NO'}\n`;
-    text += `Approx Mandi Cost: ₹${estimation.estimatedTotal.toLocaleString('en-IN')}\n\n`;
+    text += `Pricing: Custom rate quoted personally by Aziz&co.\n\n`;
     text += `RECOMMENDED RAW MATERIALS:\n`;
     estimation.items.forEach((item, idx) => {
-      text += `${idx + 1}. ${item.name} - ${item.recommendedQty} ${item.unit} (${item.packingSpec}) [Approx: ₹${item.approxTotal.toLocaleString('en-IN')}]\n`;
+      text += `${idx + 1}. ${item.name} - ${item.recommendedQty} ${item.unit} (${item.packingSpec})\n`;
     });
-    text += `\n*Please confirm current daily Mandi dispatch rates upon order booking.*`;
+    text += `\n*Prices are not auto-calculated. Our team shares a custom rate sheet based on your list and occasion.*`;
     return text;
   };
 
@@ -80,7 +80,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
   ];
 
   return (
-    <section id="bulk-estimator" className="cv-auto py-16 sm:py-24 bg-white border-b border-stone-200">
+    <section id="bulk-estimator" className="py-10 sm:py-16 bg-white border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Title */}
@@ -273,10 +273,13 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
                   </h3>
                 </div>
 
-                <div className="text-left sm:text-right bg-stone-950/70 px-4 py-2.5 rounded-xl border border-stone-800">
-                  <div className="text-[11px] text-stone-400 font-medium">Estimated Raw Material Total</div>
-                  <div className="text-2xl font-bold text-amber-400 font-mono tabular-nums">
-                    ₹{estimation.estimatedTotal.toLocaleString('en-IN')}*
+                <div className="text-left sm:text-right bg-stone-950/70 px-4 py-2.5 rounded-xl border border-amber-500/30">
+                  <div className="text-[11px] text-amber-300 font-semibold uppercase tracking-wide">Custom Pricing</div>
+                  <div className="text-sm font-bold text-white mt-0.5">
+                    Quoted Personally
+                  </div>
+                  <div className="text-[10px] text-stone-400">
+                    Final rate shared on request
                   </div>
                 </div>
               </div>
@@ -289,7 +292,6 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
                       <th className="py-2.5 px-3">Raw Material</th>
                       <th className="py-2.5 px-3">Calculated Qty</th>
                       <th className="py-2.5 px-3">Commercial Packaging</th>
-                      <th className="py-2.5 px-3 text-right">Approx Total</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-800/60 font-sans">
@@ -305,9 +307,6 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
                         <td className="py-3 px-3 text-stone-300 font-mono text-[11px]">
                           {item.packingSpec}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-stone-100 tabular-nums">
-                          ₹{item.approxTotal.toLocaleString('en-IN')}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -316,7 +315,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
 
               {/* Informative Footnote */}
               <p className="text-[11px] text-stone-400 border-t border-stone-800 pt-3 leading-relaxed">
-                *Estimates are calculated using standard 120g–150g raw meat/rice ratios and authentic Dum Biryani standards. 
+                *Quantities are calculated using standard 120g–150g raw rice ratios and authentic Dum Biryani standards. Prices are not auto-calculated—submit your list to receive personal custom rates directly from Aziz&amp;co.
                 Online orders require a ₹2,500 minimum. Free delivery applies strictly within 5 km of 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad—no delivery beyond 5 km even paid (store pickup available).
               </p>
 
@@ -329,7 +328,7 @@ export const BulkEstimator: React.FC<BulkEstimatorProps> = React.memo(({
                 >
                   <FileText className="w-4 h-4" />
                   <span>Transfer List to Quote Form</span>
-                  <ArrowDown className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4" />
                 </button>
 
                 <button

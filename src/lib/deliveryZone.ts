@@ -276,3 +276,51 @@ export function formatOrderPlainTextSlip(order: Order): string {
 
   return lines.join('\n');
 }
+
+export const CANCEL_WINDOW_MS = 15 * 60 * 1000;
+
+export function getCancelRemainingMs(order: Order, nowMs = Date.now()): number {
+  if (order.status !== 'Confirmed') return 0;
+  const createdMs = Date.parse(order.createdAt);
+  if (Number.isNaN(createdMs)) return 0;
+  return Math.max(0, createdMs + CANCEL_WINDOW_MS - nowMs);
+}
+
+export function formatCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function formatCustomerStatusMessage(order: Order): string {
+  const statusLabel =
+    order.status === 'Out for Delivery' && order.deliveryMode === 'pickup'
+      ? 'Ready for Store Pickup'
+      : order.status === 'Delivered' && order.deliveryMode === 'pickup'
+      ? 'Picked Up'
+      : order.status;
+
+  const statusNote: Record<Order['status'], string> = {
+    Confirmed: 'We have received your order and will start packing shortly.',
+    'Packing at Godown': 'Your items are now being packed and checked at our Alinagar godown.',
+    'Out for Delivery':
+      order.deliveryMode === 'pickup'
+        ? `Your order is packed and ready for pickup at ${SHOP_INFO.address}.`
+        : 'Your order is on the way to your address.',
+    Delivered:
+      order.deliveryMode === 'pickup'
+        ? 'Thank you for picking up your order from Aziz&co.!'
+        : 'Your order has been delivered. Thank you for shopping with Aziz&co.!',
+    Cancelled: 'Your order has been cancelled as requested.',
+  };
+
+  return [
+    `Assalamu Alaikum ${order.customerName},`,
+    `Update for your ${SHOP_INFO.name} Order ${order.id}:`,
+    `Status: ${statusLabel}`,
+    statusNote[order.status],
+    `Total: ₹${order.grandTotal.toLocaleString('en-IN')} (${formatPaymentLabel(order.paymentMethod)})`,
+    `Need help? Call ${SHOP_INFO.phones[0]}`,
+  ].join('\n');
+}

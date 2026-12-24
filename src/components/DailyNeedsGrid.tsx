@@ -12,6 +12,7 @@ interface DailyNeedsGridProps {
   onAddToCart: (product: Product, quantity: number) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
   onSelectForQuote?: (productName: string) => void;
+  onOpenProduct?: (productId: string) => void;
   selectedCategory?: ProductCategory;
   onSelectCategory?: (cat: ProductCategory) => void;
   searchQuery?: string;
@@ -61,6 +62,7 @@ interface BestSellerStyleCardProps {
   onQuickAdd: (product: Product) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
   onSelectForQuote?: (productName: string) => void;
+  onOpenProduct?: (productId: string) => void;
 }
 
 const POPULAR_CHIPS = ['Basmati', 'Ghee', 'Gold Drop', 'Kaju', 'Badam', 'Elaichi', 'Atta', 'Dal', 'Sugar'];
@@ -95,38 +97,46 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   onToggleWishlist,
   onQuickAdd,
   onUpdateQuantity,
-  onSelectForQuote
+  onSelectForQuote,
+  onOpenProduct
 }) => {
   return (
     <div className="bg-white rounded-xl border border-stone-200 p-2.5 sm:p-3 flex flex-col justify-between shadow-2xs hover:shadow-md transition-shadow">
       <div>
         {/* Square Image + Wishlist Heart (matching Best Sellers) */}
         <div className="relative aspect-square rounded-lg bg-white overflow-hidden mb-2 border border-stone-100">
-          <img
-            src={product.image}
-            alt={product.name}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className={`w-full h-full ${
-              product.image.includes('brand_') ||
-              product.image.includes('func_') ||
-              (product.image.includes('bowl_') && !product.image.includes('item_')) ||
-              (product.image.includes('item_') &&
-                !/item_(whole_black_urad|desi_chana|ajwain_seeds|kabab_chini|sont_powder|shah_zeera|lal_lobha|msg_crystals|barley_grains|batana_peas|murkul_chudwa|munakka|cinnamon_only|cloves_only|khopra_halves|khopra_powder)\.jpg/.test(
-                  product.image
-                ))
-                ? 'object-contain p-1'
-                : 'object-cover'
-            }`}
-            onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              if (!target.dataset.triedFallback) {
-                target.dataset.triedFallback = 'true';
-                target.src = '/images/hero_grocery_store.jpg';
-              }
-            }}
-          />
+          <button
+            type="button"
+            onClick={() => onOpenProduct?.(product.id)}
+            aria-label={`View details for ${product.name}`}
+            className="w-full h-full block cursor-pointer focus:outline-none"
+          >
+            <img
+              src={product.image}
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className={`w-full h-full ${
+                product.image.includes('brand_') ||
+                product.image.includes('func_') ||
+                (product.image.includes('bowl_') && !product.image.includes('item_')) ||
+                (product.image.includes('item_') &&
+                  !/item_(whole_black_urad|desi_chana|ajwain_seeds|kabab_chini|sont_powder|shah_zeera|lal_lobha|msg_crystals|barley_grains|batana_peas|murkul_chudwa|munakka|cinnamon_only|cloves_only|khopra_halves|khopra_powder)\.jpg/.test(
+                    product.image
+                  ))
+                  ? 'object-contain p-1'
+                  : 'object-cover'
+              }`}
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                if (!target.dataset.triedFallback) {
+                  target.dataset.triedFallback = 'true';
+                  target.src = '/images/hero_grocery_store.jpg';
+                }
+              }}
+            />
+          </button>
 
           {product.packBadge && (
             <span className="absolute top-1 left-1 bg-[#06281E]/90 text-[#F5DEAB] text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded shadow-2xs tracking-tight leading-none pointer-events-none">
@@ -151,9 +161,15 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
         </div>
 
         {/* Clean Metadata */}
-        <h3 className="text-xs sm:text-sm font-bold text-stone-900 leading-tight line-clamp-2 min-h-[2rem] sm:min-h-[2.4rem]">
-          {product.shortName || product.name}
-        </h3>
+        <button
+          type="button"
+          onClick={() => onOpenProduct?.(product.id)}
+          className="w-full text-left cursor-pointer focus:outline-none group"
+        >
+          <h3 className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-tight line-clamp-2 min-h-[2rem] sm:min-h-[2.4rem]">
+            {product.shortName || product.name}
+          </h3>
+        </button>
         {(product.subtitle || product.regionalName) && (
           <p className="text-[10px] sm:text-xs text-stone-600 leading-tight truncate mt-0.5">
             {product.subtitle || product.regionalName}
@@ -251,6 +267,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   onAddToCart,
   onUpdateQuantity,
   onSelectForQuote,
+  onOpenProduct,
   selectedCategory: controlledCategory,
   onSelectCategory,
   searchQuery: controlledSearch,
@@ -323,7 +340,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   const isGroupedMode = selectedCategory === 'all' && searchQuery.trim().length === 0;
 
   return (
-    <section id="daily-groceries" className="cv-auto py-10 sm:py-16 bg-white border-b border-stone-200">
+    <section id="daily-groceries" className="py-8 sm:py-12 bg-white border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
 
         {/* Section Header */}
@@ -452,7 +469,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                       type="button"
                       onClick={() => {
                         setSelectedCategory(shelf.value);
-                        document.getElementById('daily-groceries')?.scrollIntoView({ behavior: 'smooth' });
+                        window.scrollTo({ top: 0, behavior: 'auto' });
                       }}
                       className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-stone-800 hover:text-[#06281E] whitespace-nowrap shrink-0 cursor-pointer"
                     >
@@ -474,6 +491,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                           onQuickAdd={handleQuickAdd}
                           onUpdateQuantity={onUpdateQuantity}
                           onSelectForQuote={onSelectForQuote}
+                          onOpenProduct={onOpenProduct}
                         />
                         {(idx + 1) % 2 === 0 && (
                           <FssaiLicenseGridCard />
@@ -512,6 +530,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   onQuickAdd={handleQuickAdd}
                   onUpdateQuantity={onUpdateQuantity}
                   onSelectForQuote={onSelectForQuote}
+                  onOpenProduct={onOpenProduct}
                 />
                 {(idx + 1) % 2 === 0 && (
                   <FssaiLicenseGridCard />

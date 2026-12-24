@@ -70,7 +70,7 @@ export interface QuoteFormData {
   urgentDispatch: boolean;
 }
 
-export type OrderStatus = 'Confirmed' | 'Packing at Godown' | 'Out for Delivery' | 'Delivered';
+export type OrderStatus = 'Confirmed' | 'Packing at Godown' | 'Out for Delivery' | 'Delivered' | 'Cancelled';
 
 export interface OrderGstBreakdown {
   zeroRatedSubtotal: number;
@@ -104,6 +104,8 @@ export interface Order {
   orderNotes?: string;
   status: OrderStatus;
   estimatedDelivery: string;
+  cancelledAt?: string;
+  cancelledBy?: 'customer' | 'owner';
 }
 
 export interface StoreSettings {

@@ -11,6 +11,7 @@ interface WeddingBulkSectionProps {
   onUpdateQuantity?: (productId: string, quantity: number) => void;
   onSelectForQuote: (productName: string) => void;
   onNavigateToEstimator: () => void;
+  onOpenProduct?: (productId: string) => void;
 }
 
 type FunctionFilter = 'all' | 'spices' | 'rice' | 'dry-fruits' | 'oil-ghee' | 'fruits-drinks' | 'kitchen';
@@ -42,7 +43,8 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
   onAddToCart,
   onUpdateQuantity,
   onSelectForQuote,
-  onNavigateToEstimator
+  onNavigateToEstimator,
+  onOpenProduct
 }) => {
   const [activeFilter, setActiveFilter] = useState<FunctionFilter>('all');
 
@@ -65,8 +67,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
   return (
     <section
       id="wedding-bulk"
-      className="cv-auto py-12 sm:py-20 bg-[#052e24] text-white relative overflow-hidden border-b border-emerald-900"
-      style={{ backgroundImage: 'radial-gradient(circle at 90% 10%, rgba(245,158,11,0.12), transparent 40%), radial-gradient(circle at 10% 90%, rgba(16,185,129,0.10), transparent 40%)' }}
+      className="py-10 sm:py-16 bg-[#052e24] text-white relative overflow-hidden border-b border-emerald-900"
     >
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 relative z-10">
@@ -168,8 +169,11 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                 className="rounded-xl sm:rounded-2xl bg-[#032019] border border-emerald-800/80 overflow-hidden hover:border-amber-400/60 transition-colors duration-200 flex flex-col justify-between group shadow-md"
               >
                 {/* Visual Image */}
-                <div
-                  className={`relative aspect-square sm:aspect-16/10 overflow-hidden ${
+                <button
+                  type="button"
+                  onClick={() => onOpenProduct?.(product.id)}
+                  aria-label={`View details for ${product.name}`}
+                  className={`relative block w-full text-left aspect-square sm:aspect-16/10 overflow-hidden cursor-pointer focus:outline-none ${
                     isEdgeToEdgePhoto ? 'bg-emerald-950/50' : 'bg-white'
                   }`}
                 >
@@ -196,14 +200,20 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                   <span className="absolute top-2 left-2 bg-stone-950/90 text-amber-300 text-[9px] sm:text-xs font-semibold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded border border-amber-500/30 font-mono leading-tight">
                     {product.packBadge || product.packageSize}
                   </span>
-                </div>
+                </button>
 
                 {/* Content */}
                 <div className="p-2.5 sm:p-5 flex-1 flex flex-col justify-between space-y-2.5 sm:space-y-4">
                   <div>
-                    <h3 className="font-serif text-xs sm:text-lg font-bold text-amber-50 leading-snug line-clamp-2">
-                      {product.name}
-                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => onOpenProduct?.(product.id)}
+                      className="w-full text-left cursor-pointer focus:outline-none"
+                    >
+                      <h3 className="font-serif text-xs sm:text-lg font-bold text-amber-50 group-hover:text-amber-300 leading-snug line-clamp-2">
+                        {product.name}
+                      </h3>
+                    </button>
 
                     {product.regionalName && (
                       <p className="text-[10px] sm:text-xs text-amber-400/85 font-medium mt-0.5 truncate">
