@@ -81,7 +81,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
   const slides = getProductGallerySlides(product);
   const fssaiSlideIndex = slides.length - 1;
   const fullDescription = getProductFallbackDescription(product);
-  const backLabelInfo = getProductBackLabelInfo(product.id);
+  const backLabelInfo = getProductBackLabelInfo(product.id, {
+    name: product.name,
+    packageSize: product.packageSize,
+    category: product.category,
+  });
 
   const goToSlide = (idx: number) => {
     const clamped = Math.max(0, Math.min(slides.length - 1, idx));
@@ -208,7 +212,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
 
                           <div className="pt-3 mt-2 border-t border-stone-200 flex items-center justify-between gap-2">
                             <span className="text-[10px] text-stone-500 leading-tight">
-                              Typical brand pack info · actual batch label may vary slightly
+                              {backLabelInfo.note || 'Typical pack / food info · actual batch label may vary slightly'}
                             </span>
                             <button
                               type="button"
