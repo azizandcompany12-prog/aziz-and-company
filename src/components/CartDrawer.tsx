@@ -64,7 +64,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
   })();
 
-  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout' | 'success'>('cart');
+  const [checkoutStep, setCheckoutStep] = useState<'cart' | 'payment' | 'checkout' | 'success'>('cart');
   const [deliveryMode, setDeliveryMode] = useState<'delivery' | 'pickup'>('delivery');
   const [customerName, setCustomerName] = useState<string>(savedCustomer?.name || '');
   const [customerPhone, setCustomerPhone] = useState<string>(savedCustomer?.phone || '');
@@ -134,7 +134,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setDeliveryMode('pickup');
     }
     setValidationError(null);
-    setCheckoutStep('checkout');
+    setCheckoutStep('payment');
   };
 
   const handleConfirmOrder = async (e: React.FormEvent) => {
@@ -276,7 +276,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-5 h-5 text-emerald-900" />
                 <h2 className="font-serif text-lg font-bold text-stone-900">
-                  {checkoutStep === 'checkout' ? 'Fast Checkout' : checkoutStep === 'success' ? 'Order Confirmed' : 'Your Basket'}
+                  {checkoutStep === 'payment'
+                    ? 'Payment Option'
+                    : checkoutStep === 'checkout'
+                    ? 'Delivery Details'
+                    : checkoutStep === 'success'
+                    ? 'Order Confirmed'
+                    : 'Your Basket'}
                 </h2>
                 {checkoutStep === 'cart' && (
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
@@ -295,12 +301,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
 
             {checkoutStep !== 'success' && cart.length > 0 && (
-              <div className="flex items-center gap-2 text-[11px] font-semibold">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                 <button
                   type="button"
-                  onClick={() => setCheckoutStep('cart')}
-                  className={`flex items-center gap-1.5 cursor-pointer ${
-                    checkoutStep === 'cart' ? 'text-[#06281E]' : 'text-stone-400 hover:text-stone-700'
+                  onClick={() => {
+                    setValidationError(null);
+                    setCheckoutStep('cart');
+                  }}
+                  className={`flex items-center gap-1 cursor-pointer ${
+                    checkoutStep === 'cart' ? 'text-[#06281E]' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
                   <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
@@ -309,13 +318,41 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span>Basket</span>
                 </button>
                 <span className="flex-1 h-px bg-stone-200" />
-                <span className={`flex items-center gap-1.5 ${
+                <button
+                  type="button"
+                  disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
+                  onClick={() => {
+                    if (!meetsMinimum || storeSettings.onlineOrderingPaused) return;
+                    setValidationError(null);
+                    setCheckoutStep('payment');
+                  }}
+                  className={`flex items-center gap-1 ${
+                    !meetsMinimum || storeSettings.onlineOrderingPaused ? 'cursor-not-allowed text-stone-400' : 'cursor-pointer'
+                  } ${
+                    checkoutStep === 'payment'
+                      ? 'text-[#06281E]'
+                      : checkoutStep === 'checkout'
+                      ? 'text-stone-500 hover:text-stone-800'
+                      : 'text-stone-400'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
+                    checkoutStep === 'payment'
+                      ? 'bg-[#06281E] text-[#EBC986]'
+                      : checkoutStep === 'checkout'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-stone-200 text-stone-500'
+                  }`}>2</span>
+                  <span>Payment</span>
+                </button>
+                <span className="flex-1 h-px bg-stone-200" />
+                <span className={`flex items-center gap-1 ${
                   checkoutStep === 'checkout' ? 'text-[#06281E]' : 'text-stone-400'
                 }`}>
                   <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
                     checkoutStep === 'checkout' ? 'bg-[#06281E] text-[#EBC986]' : 'bg-stone-200 text-stone-500'
-                  }`}>2</span>
-                  <span>Delivery &amp; Pay</span>
+                  }`}>3</span>
+                  <span>Delivery</span>
                 </span>
               </div>
             )}
@@ -448,9 +485,170 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </button>
                 </div>
               </div>
+            ) : checkoutStep === 'payment' ? (
+              /* STEP 2: CHOOSE PAYMENT MODE FIRST (COD or ONLINE PAYMENT) */
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <div className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-emerald-800" />
+                    <span>How would you like to pay?</span>
+                  </div>
+                  <p className="text-xs text-stone-500">
+                    Choose your payment option first, then enter your delivery or pickup details.
+                  </p>
+                </div>
+
+                <div role="radiogroup" aria-label="Payment Option" className="grid grid-cols-1 gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={paymentMethod === 'cod'}
+                    onClick={() => {
+                      setPaymentMethod('cod');
+                      setValidationError(null);
+                    }}
+                    className={`w-full text-left flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                      paymentMethod === 'cod'
+                        ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
+                        : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        paymentMethod === 'cod' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
+                      }`}
+                    >
+                      {paymentMethod === 'cod' && (
+                        <span className="w-2 h-2 rounded-full bg-[#06281E]" />
+                      )}
+                    </span>
+                    <div className="w-9 h-9 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
+                      <Banknote className="w-4 h-4 text-[#06281E]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-stone-900 text-sm">Cash on Delivery (COD)</span>
+                        {paymentMethod === 'cod' && (
+                          <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
+                        )}
+                      </span>
+                      <span className="text-[11px] text-stone-500 block leading-snug mt-0.5">
+                        Pay with cash when your order arrives or at store pickup
+                      </span>
+                    </div>
+                  </button>
+
+                  <div
+                    className={`rounded-xl border transition-colors ${
+                      paymentMethod === 'upi'
+                        ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
+                        : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={paymentMethod === 'upi'}
+                      onClick={() => {
+                        setPaymentMethod('upi');
+                        setValidationError(null);
+                      }}
+                      className="w-full text-left flex items-start gap-3 p-3.5 cursor-pointer"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                          paymentMethod === 'upi' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
+                        }`}
+                      >
+                        {paymentMethod === 'upi' && (
+                          <span className="w-2 h-2 rounded-full bg-[#06281E]" />
+                        )}
+                      </span>
+                      <div className="w-9 h-9 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
+                        <Smartphone className="w-4 h-4 text-[#06281E]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-stone-900 text-sm">Online Payment</span>
+                          {paymentMethod === 'upi' && (
+                            <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
+                          )}
+                        </span>
+                        <span className="text-[11px] text-stone-500 block leading-snug mt-0.5">
+                          UPI (GPay / PhonePe / Paytm), Debit/Credit Card &amp; NetBanking
+                        </span>
+                      </div>
+                    </button>
+
+                    {paymentMethod === 'upi' && (
+                      <div className="px-3.5 pb-3.5 pl-10 space-y-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(['UPI', 'Card', 'NetBanking'] as const).map((pref) => (
+                            <button
+                              key={pref}
+                              type="button"
+                              onClick={() => setOnlinePreference(pref)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                onlinePreference === pref
+                                  ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                                  : 'bg-white border-stone-300 text-stone-700 hover:border-[#06281E]/50'
+                              }`}
+                            >
+                              {pref === 'UPI' ? 'UPI / GPay / PhonePe' : pref === 'Card' ? 'Debit / Credit Card' : 'NetBanking'}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-stone-600 bg-white/90 border border-stone-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                          Secured by <strong>Razorpay</strong>. After you add delivery details, Razorpay opens to confirm your payment.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValidationError(null);
+                      setCheckoutStep('cart');
+                    }}
+                    className="text-xs text-stone-500 hover:text-stone-800 underline cursor-pointer"
+                  >
+                    &larr; Back to item review
+                  </button>
+                </div>
+              </div>
             ) : checkoutStep === 'checkout' ? (
-              /* STEP 2: IN-APP CHECKOUT FORM */
+              /* STEP 3: DELIVERY & CUSTOMER DETAILS */
               <form id="in-app-checkout-form" onSubmit={handleConfirmOrder} noValidate className="space-y-4">
+                <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {paymentMethod === 'cod' ? (
+                      <Banknote className="w-4 h-4 text-[#06281E] shrink-0" />
+                    ) : (
+                      <Smartphone className="w-4 h-4 text-[#06281E] shrink-0" />
+                    )}
+                    <span className="truncate font-semibold text-emerald-950">
+                      {paymentMethod === 'cod'
+                        ? 'Cash on Delivery (COD)'
+                        : `Online Payment · ${onlinePreference}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValidationError(null);
+                      setCheckoutStep('payment');
+                    }}
+                    className="text-[11px] font-bold text-[#06281E] underline shrink-0 cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+
                 {validationError && (
                   <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
                     {validationError}
@@ -611,123 +809,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     )}
                   </div>
 
-                  {/* Payment Method Selector: strictly 2 options (COD & Online Payment) */}
-                  <div className="space-y-2 pt-1">
-                    <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                      <CreditCard className="w-3.5 h-3.5 text-emerald-800" />
-                      <span>Choose Payment Option</span>
-                    </div>
-                    <div role="radiogroup" aria-label="Payment Option" className="grid grid-cols-1 gap-2 text-xs">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={paymentMethod === 'cod'}
-                        onClick={() => {
-                          setPaymentMethod('cod');
-                          setValidationError(null);
-                        }}
-                        className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                          paymentMethod === 'cod'
-                            ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
-                            : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            paymentMethod === 'cod' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
-                          }`}
-                        >
-                          {paymentMethod === 'cod' && (
-                            <span className="w-2 h-2 rounded-full bg-[#06281E]" />
-                          )}
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
-                          <Banknote className="w-4 h-4 text-[#06281E]" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-stone-900">Cash on Delivery (COD)</span>
-                            {paymentMethod === 'cod' && (
-                              <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
-                            )}
-                          </span>
-                          <span className="text-[11px] text-stone-500 block leading-snug">
-                            Pay easily with cash when your order arrives or at store pickup
-                          </span>
-                        </div>
-                      </button>
-
-                      <div
-                        className={`rounded-xl border transition-colors ${
-                          paymentMethod === 'upi'
-                            ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
-                            : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={paymentMethod === 'upi'}
-                          onClick={() => {
-                            setPaymentMethod('upi');
-                            setValidationError(null);
-                          }}
-                          className="w-full text-left flex items-start gap-3 p-3 cursor-pointer"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                              paymentMethod === 'upi' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
-                            }`}
-                          >
-                            {paymentMethod === 'upi' && (
-                              <span className="w-2 h-2 rounded-full bg-[#06281E]" />
-                            )}
-                          </span>
-                          <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
-                            <Smartphone className="w-4 h-4 text-[#06281E]" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-stone-900">Online Payment</span>
-                              {paymentMethod === 'upi' && (
-                                <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
-                              )}
-                            </span>
-                            <span className="text-[11px] text-stone-500 block leading-snug">
-                              UPI (GPay / PhonePe / Paytm), Debit/Credit Card &amp; NetBanking
-                            </span>
-                          </div>
-                        </button>
-
-                        {paymentMethod === 'upi' && (
-                          <div className="px-3 pb-3 pl-9 space-y-2">
-                            <div className="flex flex-wrap gap-1.5">
-                              {(['UPI', 'Card', 'NetBanking'] as const).map((pref) => (
-                                <button
-                                  key={pref}
-                                  type="button"
-                                  onClick={() => setOnlinePreference(pref)}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                                    onlinePreference === pref
-                                      ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
-                                      : 'bg-white border-stone-300 text-stone-700 hover:border-[#06281E]/50'
-                                  }`}
-                                >
-                                  {pref === 'UPI' ? 'UPI / GPay / PhonePe' : pref === 'Card' ? 'Debit / Credit Card' : 'NetBanking'}
-                                </button>
-                              ))}
-                            </div>
-                            <p className="text-[11px] text-stone-600 bg-white/90 border border-stone-200 rounded-lg px-2.5 py-1.5 leading-snug">
-                              Secured by <strong>Razorpay</strong>. Clicking below opens the live payment popup for UPI, Card, or NetBanking — your order is confirmed only after payment verification.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Notes / Instructions */}
                   <div className="space-y-1 pt-1">
                     <label className="text-xs text-stone-600 block">
@@ -747,10 +828,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="pt-2">
                   <button
                     type="button"
-                    onClick={() => setCheckoutStep('cart')}
+                    onClick={() => {
+                      setValidationError(null);
+                      setCheckoutStep('payment');
+                    }}
                     className="text-xs text-stone-500 hover:text-stone-800 underline cursor-pointer"
                   >
-                    &larr; Back to item review
+                    &larr; Back to payment option
                   </button>
                 </div>
               </form>
@@ -990,12 +1074,33 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <span>Online Orders Paused · Call Shop</span>
                     ) : meetsMinimum ? (
                       <>
-                        <span>Continue to Delivery &amp; Pay</span>
+                        <span>Continue to Payment Option</span>
                         <ArrowRight className="w-4 h-4 text-amber-300" />
                       </>
                     ) : (
                       <span>Add ₹{remainingForMin.toLocaleString('en-IN')} More to Checkout</span>
                     )}
+                  </button>
+                ) : checkoutStep === 'payment' ? (
+                  <button
+                    type="button"
+                    disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
+                    onClick={() => {
+                      setValidationError(null);
+                      setCheckoutStep('checkout');
+                    }}
+                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
+                      meetsMinimum && !storeSettings.onlineOrderingPaused
+                        ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
+                        : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <span>
+                      {paymentMethod === 'cod'
+                        ? 'Continue with COD to Delivery'
+                        : `Continue with Online Payment (${onlinePreference})`}
+                    </span>
+                    <ArrowRight className="w-4 h-4 text-amber-300" />
                   </button>
                 ) : (
                   <button
