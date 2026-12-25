@@ -103,6 +103,9 @@ export interface Order {
   pincode?: string;
   deliverySlot: string;
   paymentMethod: 'cod' | 'upi' | 'credit';
+  paymentStatus?: 'paid' | 'pending' | 'cod';
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   orderNotes?: string;
   status: OrderStatus;
   estimatedDelivery: string;

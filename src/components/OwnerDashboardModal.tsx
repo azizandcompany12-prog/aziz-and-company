@@ -1769,9 +1769,21 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] text-stone-500 mt-0.5">
-                                  {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {formatPaymentLabel(order.paymentMethod)}
-                                  {order.deliveryMode === 'pickup' ? ' · Store Pickup' : ' · Free ≤5 km'}
+                                <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                  <span>{new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                                  <span>·</span>
+                                  <span>{formatPaymentLabel(order.paymentMethod)}</span>
+                                  {order.paymentStatus === 'paid' && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold text-[10px] border border-emerald-200">
+                                      Paid · Razorpay
+                                    </span>
+                                  )}
+                                  <span>{order.deliveryMode === 'pickup' ? '· Store Pickup' : '· Free ≤5 km'}</span>
+                                  {order.razorpayPaymentId && (
+                                    <span className="font-mono text-[10px] text-stone-600">
+                                      ({order.razorpayPaymentId})
+                                    </span>
+                                  )}
                                 </div>
                               </div>
 

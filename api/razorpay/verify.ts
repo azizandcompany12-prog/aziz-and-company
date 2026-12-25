@@ -1,0 +1,164 @@
+import crypto from 'crypto';
+import type { IncomingMessage, ServerResponse } from 'http';
+
+interface ApiRequest extends IncomingMessage {
+  body?: unknown;
+  method?: string;
+}
+
+interface ApiResponse extends ServerResponse {
+  status?: (code: number) => ApiResponse;
+  json?: (data: unknown) => ApiResponse;
+}
+
+const MIN_ORDER_PAISE = 2000 * 100;
+
+function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const next = res.status(statusCode);
+    if (typeof next.json === 'function') {
+      next.json(payload);
+      return;
+    }
+  }
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
+
+async function readJsonBody(req: ApiRequest): Promise<Record<string, unknown>> {
+  if (req.body && typeof req.body === 'object') {
+    return req.body as Record<string, unknown>;
+  }
+  if (typeof req.body === 'string' && req.body.trim()) {
+    return JSON.parse(req.body) as Record<string, unknown>;
+  }
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer | string) => {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function safeEqualHex(expectedHex: string, receivedHex: string): boolean {
+  const a = Buffer.from(expectedHex, 'hex');
+  const b = Buffer.from(receivedHex, 'hex');
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    sendJson(res, 405, { error: 'Method not allowed.' });
+    return;
+  }
+
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+
+  if (!keyId || !keySecret) {
+    sendJson(res, 503, {
+      code: 'RAZORPAY_NOT_CONFIGURED',
+      error: 'Online payment gateway is not configured on the server.',
+    });
+    return;
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readJsonBody(req);
+  } catch {
+    sendJson(res, 400, { error: 'Invalid JSON request body.' });
+    return;
+  }
+
+  const razorpayOrderId = typeof body.razorpay_order_id === 'string' ? body.razorpay_order_id.trim() : '';
+  const razorpayPaymentId = typeof body.razorpay_payment_id === 'string' ? body.razorpay_payment_id.trim() : '';
+  const razorpaySignature = typeof body.razorpay_signature === 'string' ? body.razorpay_signature.trim() : '';
+  const rawExpected = Number(body.expectedAmountRupees);
+  const expectedPaise =
+    Number.isFinite(rawExpected) && rawExpected >= 2000 ? Math.round(rawExpected * 100) : MIN_ORDER_PAISE;
+
+  if (
+    !/^order_[A-Za-z0-9]+$/.test(razorpayOrderId) ||
+    !/^pay_[A-Za-z0-9]+$/.test(razorpayPaymentId) ||
+    !/^[a-fA-F0-9]{64}$/.test(razorpaySignature)
+  ) {
+    sendJson(res, 400, { verified: false, error: 'Invalid payment verification details.' });
+    return;
+  }
+
+  // 1. Constant-time HMAC-SHA256 signature verification
+  const expectedSignature = crypto
+    .createHmac('sha256', keySecret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest('hex');
+
+  if (!safeEqualHex(expectedSignature, razorpaySignature)) {
+    sendJson(res, 400, {
+      verified: false,
+      error: 'Payment signature could not be verified. Please contact Aziz&co. before paying again.',
+    });
+    return;
+  }
+
+  // 2. Double-check payment status, currency, order ID, and amount directly with Razorpay
+  const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
+
+  try {
+    const rzpRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`, {
+      method: 'GET',
+      headers: { Authorization: authHeader },
+    });
+
+    const payment = (await rzpRes.json().catch(() => ({}))) as {
+      id?: string;
+      order_id?: string;
+      status?: string;
+      amount?: number;
+      currency?: string;
+      method?: string;
+    };
+
+    if (
+      !rzpRes.ok ||
+      payment.id !== razorpayPaymentId ||
+      payment.order_id !== razorpayOrderId ||
+      payment.currency !== 'INR' ||
+      (payment.status !== 'captured' && payment.status !== 'authorized') ||
+      typeof payment.amount !== 'number' ||
+      payment.amount < expectedPaise
+    ) {
+      sendJson(res, 400, {
+        verified: false,
+        error: 'Payment is not yet completed with Razorpay. If money was deducted, please call +91 74161 88179.',
+      });
+      return;
+    }
+
+    sendJson(res, 200, {
+      verified: true,
+      orderId: razorpayOrderId,
+      paymentId: razorpayPaymentId,
+      amountRupees: Math.round(payment.amount / 100),
+      method: payment.method || 'online',
+      status: payment.status,
+    });
+  } catch {
+    sendJson(res, 502, {
+      verified: false,
+      error: 'Could not confirm payment status with Razorpay right now. Please contact +91 74161 88179.',
+    });
+  }
+}

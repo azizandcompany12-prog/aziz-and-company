@@ -383,5 +383,11 @@ grant select, insert, update, delete on table public.quotes to authenticated;
 revoke all on table public.customer_profiles from anon, authenticated;
 grant select, insert, update, delete on table public.customer_profiles to authenticated;
 
--- 10. Refresh PostgREST schema cache immediately
+-- 10. Optional Razorpay Online Payment tracking columns (safe to re-run)
+alter table public.orders add column if not exists payment_status text
+  check (payment_status is null or payment_status in ('paid', 'pending', 'cod'));
+alter table public.orders add column if not exists razorpay_order_id text;
+alter table public.orders add column if not exists razorpay_payment_id text;
+
+-- 11. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

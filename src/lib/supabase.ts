@@ -49,6 +49,9 @@ interface OrderRow {
   pincode: string | null;
   delivery_slot: string;
   payment_method: Order['paymentMethod'];
+  payment_status?: Order['paymentStatus'] | null;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
   order_notes: string | null;
   status: OrderStatus;
   estimated_delivery: string;
@@ -59,7 +62,8 @@ interface OrderRow {
 export function orderToRow(
   order: Order,
   includeBillingColumns = true,
-  includeUserId = true
+  includeUserId = true,
+  includePaymentColumns = true
 ): OrderRow {
   const base: OrderRow = {
     id: order.id,
@@ -92,6 +96,11 @@ export function orderToRow(
     base.discount_amount = Math.round(order.discountAmount ?? 0);
     base.discount_label = order.discountLabel ?? null;
   }
+  if (includePaymentColumns) {
+    base.payment_status = order.paymentStatus ?? (order.paymentMethod === 'cod' ? 'cod' : 'pending');
+    base.razorpay_order_id = order.razorpayOrderId ?? null;
+    base.razorpay_payment_id = order.razorpayPaymentId ?? null;
+  }
   return base;
 }
 
@@ -119,6 +128,9 @@ export function rowToOrder(row: OrderRow): Order {
     pincode: row.pincode || undefined,
     deliverySlot: row.delivery_slot,
     paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status || undefined,
+    razorpayOrderId: row.razorpay_order_id || undefined,
+    razorpayPaymentId: row.razorpay_payment_id || undefined,
     orderNotes: row.order_notes || undefined,
     status: row.status,
     estimatedDelivery: row.estimated_delivery,

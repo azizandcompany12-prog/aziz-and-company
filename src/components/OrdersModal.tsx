@@ -218,7 +218,13 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                           </span>
                           <span className="text-[10px] text-emerald-700 block font-semibold">
                             {formatPaymentLabel(currentOrder.paymentMethod)}
+                            {currentOrder.paymentStatus === 'paid' && ' · Paid'}
                           </span>
+                          {currentOrder.razorpayPaymentId && (
+                            <span className="text-[10px] font-mono text-stone-500 block">
+                              Ref: {currentOrder.razorpayPaymentId}
+                            </span>
+                          )}
                         </div>
                         {onRepeatOrder && currentOrder.items.length > 0 && (
                           <button

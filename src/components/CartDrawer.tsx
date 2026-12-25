@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone, Loader2 } from 'lucide-react';
 import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
@@ -10,6 +10,7 @@ import {
   parseLocationLabel,
   isPincodeWithinFiveKm
 } from '../lib/deliveryZone';
+import { startRazorpayPayment } from '../lib/razorpay';
 
 import { OrderCancelControl } from './OrderCancelControl';
 
@@ -75,6 +76,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [withinFiveKm, setWithinFiveKm] = useState<boolean>(Boolean(savedCustomer?.withinFiveKm));
   const [validationError, setValidationError] = useState<string | null>(null);
   const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
+  const [paymentStage, setPaymentStage] = useState<'idle' | 'creating' | 'opening' | 'verifying'>('idle');
 
   const { areaLabel, pincode } = parseLocationLabel(deliveryLocation);
   const pincodeChecked = Boolean(pincode);
@@ -135,8 +137,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     setCheckoutStep('checkout');
   };
 
-  const handleConfirmOrder = (e: React.FormEvent) => {
+  const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentStage !== 'idle') return;
     if (!meetsMinimum) {
       setValidationError(`Orders below ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')} cannot be placed online. Please visit our store directly.`);
       return;
@@ -154,14 +157,51 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
 
+    setValidationError(null);
+    const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    let verifiedPayment: {
+      paymentId?: string;
+      orderId?: string;
+      method?: string;
+    } | null = null;
+
+    if (paymentMethod === 'upi') {
+      const rzp = await startRazorpayPayment({
+        amountRupees: grandTotal,
+        receipt: orderId,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerEmail: customerProfile?.email || undefined,
+        preference: onlinePreference,
+        onStatusChange: (stage) => setPaymentStage(stage),
+      });
+      setPaymentStage('idle');
+
+      if (!rzp.ok) {
+        setValidationError(
+          rzp.errorMessage ||
+            'Online payment could not be completed. Please try again or choose Cash on Delivery (COD).'
+        );
+        return;
+      }
+
+      verifiedPayment = {
+        paymentId: rzp.paymentId,
+        orderId: rzp.orderId,
+        method: rzp.method,
+      };
+    }
+
     const combinedNotes = [
-      paymentMethod === 'upi' ? `Online payment preference: ${onlinePreference} (pending link)` : '',
+      paymentMethod === 'upi' && verifiedPayment?.paymentId
+        ? `Paid via Razorpay (${verifiedPayment.method || onlinePreference}) · Payment ID: ${verifiedPayment.paymentId}`
+        : '',
       orderNotes.trim(),
     ]
       .filter(Boolean)
       .join(' · ');
 
-    const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     const newOrder: Order = {
       id: orderId,
       createdAt: new Date().toISOString(),
@@ -188,6 +228,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       pincode: pincode || undefined,
       deliverySlot,
       paymentMethod,
+      paymentStatus: paymentMethod === 'upi' ? 'paid' : 'cod',
+      razorpayOrderId: verifiedPayment?.orderId,
+      razorpayPaymentId: verifiedPayment?.paymentId,
       orderNotes: combinedNotes || undefined,
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
@@ -329,10 +372,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <span className="font-mono text-emerald-700">-₹{lastPlacedOrder.discountAmount.toLocaleString('en-IN')}</span>
                     </div>
                   ) : null}
-                  <div className="flex justify-between border-b border-stone-200 pb-2">
+                  <div className="flex justify-between border-b border-stone-200 pb-2 gap-2">
                     <span className="text-stone-500">Payment:</span>
                     <span className="font-bold font-mono text-stone-900 text-right">
                       ₹{lastPlacedOrder.grandTotal.toLocaleString('en-IN')} · {formatPaymentLabel(lastPlacedOrder.paymentMethod)}
+                      {lastPlacedOrder.paymentStatus === 'paid' && (
+                        <span className="block text-[10px] text-emerald-700 font-semibold">
+                          Paid via Razorpay{lastPlacedOrder.razorpayPaymentId ? ` · ${lastPlacedOrder.razorpayPaymentId}` : ''}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div className="text-[10px] text-stone-500 font-mono border-b border-stone-200 pb-2">
@@ -640,7 +688,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               ))}
                             </div>
                             <p className="text-[11px] text-stone-600 bg-white/90 border border-stone-200 rounded-lg px-2.5 py-1.5 leading-snug">
-                              Instant online checkout gateway will be connected soon. Place your order now — no card details are charged here, and our team will share your payment link when confirming the order.
+                              Secured by <strong>Razorpay</strong>. Clicking below opens the live payment popup for UPI, Card, or NetBanking — your order is confirmed only after payment verification.
                             </p>
                           </div>
                         )}
@@ -915,17 +963,34 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <button
                     type="submit"
                     form="in-app-checkout-form"
-                    disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
+                    disabled={!meetsMinimum || storeSettings.onlineOrderingPaused || paymentStage !== 'idle'}
                     className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
-                      meetsMinimum && !storeSettings.onlineOrderingPaused
+                      meetsMinimum && !storeSettings.onlineOrderingPaused && paymentStage === 'idle'
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
-                        : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                        : 'bg-stone-200 text-stone-600 cursor-not-allowed'
                     }`}
                   >
-                    <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                    <span>
-                      Place Order · ₹{grandTotal.toLocaleString('en-IN')} ({paymentMethod === 'cod' ? 'COD' : 'Online'})
-                    </span>
+                    {paymentStage !== 'idle' ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>
+                          {paymentStage === 'creating'
+                            ? 'Starting Secure Payment...'
+                            : paymentStage === 'opening'
+                            ? 'Opening Razorpay...'
+                            : 'Verifying Payment...'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                        <span>
+                          {paymentMethod === 'cod'
+                            ? `Place Order · ₹${grandTotal.toLocaleString('en-IN')} (COD)`
+                            : `Pay Online · ₹${grandTotal.toLocaleString('en-IN')}`}
+                        </span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>

@@ -718,21 +718,28 @@ export default function App() {
     if (supabase) {
       supabase
         .from('orders')
-        .insert(orderToRow(orderWithUser, true, true))
+        .insert(orderToRow(orderWithUser, true, true, true))
         .then(async ({ error }) => {
           if (!error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return;
           }
+          // Fallback if optional Razorpay payment columns haven't been added via schema.sql yet
+          const retryNoPayCols = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, false));
+          if (!retryNoPayCols.error) {
+            setCloudReady(true);
+            showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
+            return;
+          }
           // Fallback if user_id or GST/discount SQL migration columns haven't been run yet
-          const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false));
+          const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false, false));
           if (!retryNoUser.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return;
           }
-          const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false));
+          const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false, false));
           if (!retryLegacy.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
