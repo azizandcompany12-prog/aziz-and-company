@@ -43,6 +43,7 @@ const LocationModal = lazy(() => import('./components/LocationModal').then((m) =
 const AccountModal = lazy(() => import('./components/AccountModal').then((m) => ({ default: m.AccountModal })));
 const ScanListModal = lazy(() => import('./components/ScanListModal').then((m) => ({ default: m.ScanListModal })));
 const OwnerDashboardModal = lazy(() => import('./components/OwnerDashboardModal').then((m) => ({ default: m.OwnerDashboardModal })));
+const BudgetPlannerPage = lazy(() => import('./components/BudgetPlannerPage').then((m) => ({ default: m.BudgetPlannerPage })));
 
 type PageView = HeaderPage;
 
@@ -53,7 +54,7 @@ function parseHashRoute(): { page: PageView; productId: string | null } {
     const id = decodeURIComponent(raw.slice('product/'.length));
     if (id) return { page: 'product', productId: id };
   }
-  const known: PageView[] = ['home', 'daily', 'functions', 'quote', 'contact'];
+  const known: PageView[] = ['home', 'daily', 'functions', 'budget', 'quote', 'contact'];
   if (known.includes(raw as PageView)) {
     return { page: raw as PageView, productId: null };
   }
@@ -1081,6 +1082,7 @@ export default function App() {
     navigateToPage('daily');
   }, [navigateToPage]);
   const handleShopFunctions = useCallback(() => navigateToPage('functions'), [navigateToPage]);
+  const handleOpenBudget = useCallback(() => navigateToPage('budget'), [navigateToPage]);
   const handleScrollToQuote = useCallback(() => navigateToPage('quote'), [navigateToPage]);
   const handleOpenContact = useCallback(() => navigateToPage('contact'), [navigateToPage]);
   const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
@@ -1122,6 +1124,13 @@ export default function App() {
     navigateToPage('quote');
     showToast('Scanned list & photo added to your quote form');
   };
+
+  const handleSendBudgetToQuote = useCallback((formattedText: string) => {
+    setQuotePrefillText(formattedText);
+    setQuotePrefillPhoto(undefined);
+    navigateToPage('quote');
+    showToast('Budget grocery list added to your quote form');
+  }, [navigateToPage, showToast]);
 
   const openOrdersModal = useCallback((tab: 'orders' | 'quotes' = 'orders') => {
     setOrdersModalTab(tab);
@@ -1284,6 +1293,7 @@ export default function App() {
               onShopDaily={handleShopDaily}
               onShopFunctions={handleShopFunctions}
               onOpenScanner={handleOpenScanner}
+              onOpenBudget={handleOpenBudget}
               onRequestQuote={handleSelectProductForQuote}
               onOpenContact={handleOpenContact}
             />
@@ -1319,6 +1329,18 @@ export default function App() {
             onOpenQuote={handleScrollToQuote}
             onOpenProduct={handleOpenProduct}
           />
+        )}
+
+        {activePage === 'budget' && (
+          <Suspense fallback={<div className="py-16 text-center text-sm text-stone-500">Loading budget list builder...</div>}>
+            <BudgetPlannerPage
+              products={allProducts}
+              onAddListToCart={handleAddMatchedFromScan}
+              onSendListToQuote={handleSendBudgetToQuote}
+              onOpenProduct={handleOpenProduct}
+              onShopDaily={handleShopDaily}
+            />
+          </Suspense>
         )}
 
         {activePage === 'quote' && (

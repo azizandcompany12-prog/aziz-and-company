@@ -11,7 +11,8 @@ import {
   ShoppingBag,
   Sparkles,
   Truck,
-  MessageSquareQuote
+  MessageSquareQuote,
+  Wallet
 } from 'lucide-react';
 import { Product } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
@@ -32,6 +33,7 @@ interface HomeShowcaseSectionsProps {
   onShopDaily: () => void;
   onShopFunctions: () => void;
   onOpenScanner: () => void;
+  onOpenBudget: () => void;
   onRequestQuote: (productName: string) => void;
   onOpenContact: () => void;
 }
@@ -91,6 +93,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   onShopDaily,
   onShopFunctions,
   onOpenScanner,
+  onOpenBudget,
   onRequestQuote,
   onOpenContact
 }) => {
@@ -176,6 +179,34 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
               </div>
             </button>
           ))}
+        </div>
+
+        {/* Family Budget Grocery List Banner */}
+        <div className="mt-6 rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#9A6533]">
+                Monthly Ration Builder
+              </div>
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-900 leading-tight mt-0.5">
+                Build Your Grocery List by Budget &amp; Family Size
+              </h3>
+              <p className="text-xs text-stone-700 mt-1">
+                Enter your budget (e.g. ₹3,500 or ₹5,000) and family members — get a ready rice, dal, atta, oil, tea &amp; spice list matched to live Aziz&amp;co. prices.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBudget}
+            className="shrink-0 px-5 py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap transition-colors"
+          >
+            <span>Make Budget List</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </section>
 

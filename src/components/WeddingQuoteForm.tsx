@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Send, FileText, CheckCircle2, Calendar, Users, Phone, MapPin, User, X, MessageSquareQuote, Camera } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Send, FileText, CheckCircle2, Calendar, Users, Phone, MapPin, User, X, MessageSquareQuote, Camera, ImagePlus, ZoomIn } from 'lucide-react';
 import { CustomerProfile, QuoteFormData, WeddingQuoteRecord } from '../types';
+import { BillPhotoLightbox } from './BillPhotoLightbox';
 
 interface WeddingQuoteFormProps {
   initialText?: string;
@@ -39,6 +40,43 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
   const [submittedRecord, setSubmittedRecord] = useState<WeddingQuoteRecord | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [attachedPhoto, setAttachedPhoto] = useState<string | undefined>(initialPhoto);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string; text?: string } | null>(null);
+  const directPhotoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDirectBillUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setValidationError('Please select a JPG, PNG, or WebP bill photo.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1100;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        setAttachedPhoto(canvas.toDataURL('image/jpeg', 0.78));
+        setValidationError(null);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Sync if parent updates initialText or initialPhoto
   React.useEffect(() => {
@@ -253,6 +291,13 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
               </h3>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={directPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleDirectBillUpload}
+                  className="hidden"
+                />
                 {onOpenScanner && (
                   <button
                     type="button"
@@ -260,9 +305,17 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Camera className="w-3.5 h-3.5" />
-                    <span>Scan Paper Slip</span>
+                    <span>Convert Bill to Text</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => directPhotoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FBF2E4] hover:bg-[#f3e3c9] text-[#06281E] border border-[#E0C7A0] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-[#8B5A2B]" />
+                  <span>Upload Bill Photo</span>
+                </button>
                 <button
                   type="button"
                   onClick={insertSampleCatererList}
@@ -287,19 +340,34 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
 
             {attachedPhoto && (
               <div className="mt-3 p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={attachedPhoto}
-                    alt="Attached handwritten list slip"
-                    className="w-12 h-12 rounded-lg object-cover border border-stone-200 bg-white shrink-0"
-                  />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxImage({
+                      url: attachedPhoto,
+                      title: 'Attached Bill Photo',
+                      text: formData.customGroceryList
+                    })
+                  }
+                  className="flex items-center gap-3 min-w-0 text-left cursor-pointer group"
+                >
+                  <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-stone-300 bg-white shrink-0">
+                    <img
+                      src={attachedPhoto}
+                      alt="Attached handwritten list slip"
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute inset-0 bg-stone-950/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ZoomIn className="w-4 h-4 text-white" />
+                    </span>
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#06281E]">Handwritten slip attached</p>
+                    <p className="text-xs font-bold text-[#06281E] group-hover:underline">Bill / list photo attached (click to view)</p>
                     <p className="text-[11px] text-stone-600">
-                      Original photo will be saved with your quote for verification.
+                      Both the real photo and typed list will be sent to the owner dashboard.
                     </p>
                   </div>
-                </div>
+                </button>
                 <button
                   type="button"
                   onClick={() => setAttachedPhoto(undefined)}
@@ -456,6 +524,29 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     <span className="text-stone-800 text-right">{submittedRecord.deliveryLocation}</span>
                   </div>
                 )}
+                {submittedRecord.attachedListPhoto && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxImage({
+                        url: submittedRecord.attachedListPhoto!,
+                        title: `Bill Photo · ${submittedRecord.id}`,
+                        text: submittedRecord.customGroceryList
+                      })
+                    }
+                    className="w-full flex items-center gap-3 p-2 rounded-lg bg-white border border-stone-200 hover:border-[#06281E] text-left cursor-pointer"
+                  >
+                    <img
+                      src={submittedRecord.attachedListPhoto}
+                      alt="Uploaded bill slip"
+                      className="w-12 h-12 rounded object-cover border border-stone-200 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold text-[#06281E] block">Original bill photo saved</span>
+                      <span className="text-[11px] text-stone-500">Tap to view full-size image</span>
+                    </div>
+                  </button>
+                )}
                 <div className="pt-1">
                   <span className="text-stone-500 block mb-1 font-semibold">Catering Grocery List:</span>
                   <pre className="p-2.5 bg-white rounded border border-stone-200 font-mono text-[11px] whitespace-pre-wrap max-h-36 overflow-y-auto text-stone-800">
@@ -501,6 +592,17 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
         )}
 
       </div>
+
+      {lightboxImage && (
+        <BillPhotoLightbox
+          isOpen={Boolean(lightboxImage)}
+          onClose={() => setLightboxImage(null)}
+          imageUrl={lightboxImage.url}
+          title={lightboxImage.title}
+          digitalBillText={lightboxImage.text}
+          downloadName="attached-bill-photo.jpg"
+        />
+      )}
     </section>
   );
 });

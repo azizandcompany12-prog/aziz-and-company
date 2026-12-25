@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw, XCircle } from 'lucide-react';
+import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw, XCircle, ZoomIn } from 'lucide-react';
 import { Order, WeddingQuoteRecord } from '../types';
 import { formatPaymentLabel, SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
 import { OrderCancelControl } from './OrderCancelControl';
+import { BillPhotoLightbox } from './BillPhotoLightbox';
 
 interface OrdersModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(
     quotes.length > 0 ? quotes[0].id : null
   );
+  const [lightboxQuote, setLightboxQuote] = useState<WeddingQuoteRecord | null>(null);
 
   if (!isOpen) return null;
 
@@ -474,17 +476,26 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
 
                       <div className="p-3 bg-white rounded-lg border border-stone-200 text-xs space-y-2">
                         {q.attachedListPhoto && (
-                          <div className="flex items-center gap-2.5 pb-2 border-b border-stone-100">
-                            <img
-                              src={q.attachedListPhoto}
-                              alt="Original scanned paper slip"
-                              className="w-12 h-12 rounded-md object-cover border border-stone-200 shrink-0"
-                            />
+                          <button
+                            type="button"
+                            onClick={() => setLightboxQuote(q)}
+                            className="w-full flex items-center gap-2.5 pb-2 border-b border-stone-100 text-left cursor-pointer group"
+                          >
+                            <div className="relative w-14 h-14 rounded-md overflow-hidden border border-stone-200 shrink-0">
+                              <img
+                                src={q.attachedListPhoto}
+                                alt="Original scanned paper slip"
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute inset-0 bg-stone-950/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <ZoomIn className="w-4 h-4 text-white" />
+                              </span>
+                            </div>
                             <div className="text-[11px] text-stone-600">
-                              <span className="font-semibold text-[#06281E] block">Original paper slip attached</span>
+                              <span className="font-semibold text-[#06281E] group-hover:underline block">Original bill photo attached (click to view)</span>
                               <span>Saved with this quote for shopkeeper verification</span>
                             </div>
-                          </div>
+                          </button>
                         )}
                         <span className="text-stone-400 text-[10px] font-mono uppercase block">
                           Grocery Raw Material List:
@@ -522,6 +533,18 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
         </div>
 
       </div>
+
+      {lightboxQuote?.attachedListPhoto && (
+        <BillPhotoLightbox
+          isOpen={Boolean(lightboxQuote)}
+          onClose={() => setLightboxQuote(null)}
+          imageUrl={lightboxQuote.attachedListPhoto}
+          title={`Bill Photo · ${lightboxQuote.id}`}
+          subtitle={`${lightboxQuote.fullName} · ${lightboxQuote.guestCount} guests`}
+          digitalBillText={lightboxQuote.customGroceryList}
+          downloadName={`azizco-bill-${lightboxQuote.id}.jpg`}
+        />
+      )}
     </div>
   );
 };

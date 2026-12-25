@@ -10,12 +10,13 @@ import {
   ShoppingBag,
   UtensilsCrossed,
   User,
-  Camera
+  Camera,
+  Wallet
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { CatalogFilter } from '../lib/productSorting';
 
-export type HeaderPage = 'home' | 'daily' | 'functions' | 'quote' | 'product' | 'contact';
+export type HeaderPage = 'home' | 'daily' | 'functions' | 'budget' | 'quote' | 'product' | 'contact';
 
 interface HeaderProps {
   cart: CartItem[];
@@ -141,6 +142,13 @@ export const Header: React.FC<HeaderProps> = ({
               className={desktopLinkClass('functions')}
             >
               Functions
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('budget')}
+              className={desktopLinkClass('budget')}
+            >
+              Budget List
             </button>
             <button
               type="button"
@@ -304,6 +312,16 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     <UtensilsCrossed className="w-4 h-4 text-[#6B0F1A]" />
                     <span>Functions &amp; Events</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('budget')}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'budget' ? 'bg-amber-50 text-[#06281E]' : 'text-[#06281E] hover:bg-amber-50/70'
+                    }`}
+                  >
+                    <Wallet className="w-4 h-4 text-[#9A6533]" />
+                    <span>Family Budget List</span>
                   </button>
                   <button
                     type="button"

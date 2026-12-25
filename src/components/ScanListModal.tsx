@@ -15,12 +15,14 @@ import {
   EyeOff,
   Send,
   Copy,
-  Printer
+  Printer,
+  ZoomIn
 } from 'lucide-react';
 import { Product, ScannedListItem } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
 import { findBestProductMatch, formatScannedListText } from '../utils/matchProduct';
 import { scanListInBrowser } from '../utils/ocrList';
+import { BillPhotoLightbox } from './BillPhotoLightbox';
 
 interface ScanListModalProps {
   isOpen: boolean;
@@ -93,6 +95,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
   const [showPhotoOnMobile, setShowPhotoOnMobile] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string>('Starting text reader...');
   const [ocrProgress, setOcrProgress] = useState<number>(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
   const matchedMap = useMemo(() => {
     const map: Record<string, Product | null> = {};
@@ -165,7 +168,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     setErrorMsg(null);
     try {
       const full = await compressImageFile(file, 1600, 0.85);
-      const thumb = await compressImageFile(file, 720, 0.65);
+      const thumb = await compressImageFile(file, 1100, 0.78);
       setPreviewUrl(full.dataUrl);
       setThumbnailUrl(thumb.dataUrl);
       await runBrowserOcr(full.dataUrl);
@@ -186,7 +189,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     }
 
     try {
-      const thumb = await compressImageFile(file, 720, 0.65);
+      const thumb = await compressImageFile(file, 1100, 0.78);
       onSendToQuote(
         '• Order list attached as photo slip (please read the attached image and share rates)',
         thumb.dataUrl
@@ -544,17 +547,24 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 </div>
 
                 {previewUrl && (
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => setIsLightboxOpen(true)}
                     className={`${
                       showPhotoOnMobile ? 'block' : 'hidden'
-                    } lg:block rounded-xl overflow-hidden border border-stone-200 bg-stone-100 shadow-xs`}
+                    } lg:block w-full relative rounded-xl overflow-hidden border border-stone-200 hover:border-[#06281E] bg-stone-100 shadow-xs cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#06281E]`}
+                    aria-label="Open full-size bill photo"
                   >
                     <img
                       src={previewUrl}
                       alt="Original bill photo"
                       className="w-full max-h-[28rem] object-contain bg-stone-900/5"
                     />
-                  </div>
+                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#05231A]/85 text-[#F5E1B5] text-[10px] font-bold inline-flex items-center gap-1 shadow-xs">
+                      <ZoomIn className="w-3 h-3" />
+                      <span>Click to Zoom</span>
+                    </span>
+                  </button>
                 )}
 
                 <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/10 text-xs text-stone-700">
@@ -834,7 +844,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
               className="py-3 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
             >
               <FileText className="w-4 h-4 text-[#EBC986]" />
-              <span>Send Digital Bill to Quote Form</span>
+              <span>Send Digital Bill + Photo to Quote</span>
             </button>
           </div>
         )}
@@ -865,6 +875,18 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
           </div>
         )}
       </div>
+
+      {previewUrl && (
+        <BillPhotoLightbox
+          isOpen={isLightboxOpen}
+          onClose={() => setIsLightboxOpen(false)}
+          imageUrl={previewUrl}
+          title="Original Uploaded Bill Photo"
+          subtitle="Review full image alongside your converted digital bill"
+          digitalBillText={typedBillText}
+          downloadName="uploaded-bill.jpg"
+        />
+      )}
     </div>
   );
 };
