@@ -1217,12 +1217,15 @@ export default function App() {
   const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
 
   const handleSelectProductForQuote = useCallback((productName: string) => {
-    setQuotePrefillText((prev) => {
-      const line = `• ${productName}\n`;
-      return prev ? `${prev}\n${line}` : line;
-    });
+    const trimmed = productName.trim();
+    if (trimmed) {
+      setQuotePrefillText((prev) => {
+        const line = `• ${trimmed}\n`;
+        return prev ? `${prev}\n${line}` : line;
+      });
+      showToast(`Added ${trimmed} to your custom quote request!`);
+    }
     navigateToPage('quote');
-    showToast(`Added ${productName} to your custom quote request!`);
   }, [navigateToPage, showToast]);
 
   const handleAddMatchedFromScan = (entries: { product: Product; quantity: number }[]) => {

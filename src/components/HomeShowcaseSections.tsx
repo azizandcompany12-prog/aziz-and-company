@@ -2,8 +2,12 @@ import React, { useMemo } from 'react';
 import {
   ArrowRight,
   Camera,
-  Clock,
+  CheckCircle2,
+  ClipboardList,
+  LayoutGrid,
+  Mail,
   MapPin,
+  MessageSquareQuote,
   Minus,
   Phone,
   Plus,
@@ -11,7 +15,6 @@ import {
   ShoppingBag,
   Sparkles,
   Truck,
-  MessageSquareQuote,
   Wallet
 } from 'lucide-react';
 import { Product } from '../types';
@@ -38,49 +41,14 @@ interface HomeShowcaseSectionsProps {
   onOpenContact: () => void;
 }
 
-const CATEGORY_CARDS: { value: CatalogFilter; label: string; tagline: string; fallbackImg: string }[] = [
-  {
-    value: 'rice',
-    label: 'Rice',
-    tagline: 'Basmati, Golden Grain & Abida',
-    fallbackImg: '/images/hero_grocery_store.jpg'
-  },
-  {
-    value: 'pulses-staples',
-    label: 'Dals & Staples',
-    tagline: 'Fresh dals, sugar & salts',
-    fallbackImg: '/images/hero_grocery_store.jpg'
-  },
-  {
-    value: 'flour-grains',
-    label: 'Atta & Grains',
-    tagline: 'Aashirvaad, rawa & millets',
-    fallbackImg: '/images/hero_grocery_store.jpg'
-  },
-  {
-    value: 'dry-fruits',
-    label: 'Dry Fruits & Nuts',
-    tagline: 'Kaju, badam, pista & dates',
-    fallbackImg: '/images/hero_dryfruits_emerald.jpg'
-  },
-  {
-    value: 'pantry-snacks',
-    label: 'Tea & Pantry',
-    tagline: 'Tea, breakfast & sauces',
-    fallbackImg: '/images/hero_grocery_store.jpg'
-  },
-  {
-    value: 'oils-ghee',
-    label: 'Oils & Ghee',
-    tagline: 'Gold Drop, ghee & Dalda',
-    fallbackImg: '/images/hero_grocery_store.jpg'
-  },
-  {
-    value: 'spices-masalas',
-    label: 'Spices & Masalas',
-    tagline: 'Whole garam & powders',
-    fallbackImg: '/images/hero_dryfruits_emerald.jpg'
-  }
+const CATEGORY_CARDS: { value: CatalogFilter; label: string; fallbackImg: string }[] = [
+  { value: 'rice', label: 'Rice', fallbackImg: '/images/hero_grocery_store.jpg' },
+  { value: 'pulses-staples', label: 'Dals & Staples', fallbackImg: '/images/hero_grocery_store.jpg' },
+  { value: 'flour-grains', label: 'Atta & Grains', fallbackImg: '/images/hero_grocery_store.jpg' },
+  { value: 'dry-fruits', label: 'Dry Fruits & Nuts', fallbackImg: '/images/hero_dryfruits_emerald.jpg' },
+  { value: 'pantry-snacks', label: 'Tea & Pantry', fallbackImg: '/images/hero_grocery_store.jpg' },
+  { value: 'oils-ghee', label: 'Oils & Ghee', fallbackImg: '/images/hero_grocery_store.jpg' },
+  { value: 'spices-masalas', label: 'Spices & Masalas', fallbackImg: '/images/hero_dryfruits_emerald.jpg' }
 ];
 
 export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.memo(({
@@ -97,13 +65,16 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   onRequestQuote,
   onOpenContact
 }) => {
-  const categoryData = useMemo(() => {
-    const counts: Record<string, number> = { rice: 0 };
+  const { categoryData, totalRetailCount } = useMemo(() => {
     const sampleImg: Record<string, string> = {};
+    const counts: Record<string, number> = {};
+    let total = 0;
+
     for (const p of products) {
       if (p.isBulk) continue;
+      total += 1;
       if (isRetailRiceItem(p)) {
-        counts.rice += 1;
+        counts.rice = (counts.rice || 0) + 1;
         if (!sampleImg.rice && p.image) sampleImg.rice = p.image;
       } else {
         counts[p.category] = (counts[p.category] || 0) + 1;
@@ -114,11 +85,14 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
         }
       }
     }
-    return CATEGORY_CARDS.map((card) => ({
-      ...card,
-      count: counts[card.value] || 0,
-      image: sampleImg[card.value] || card.fallbackImg
-    }));
+    return {
+      categoryData: CATEGORY_CARDS.map((card) => ({
+        ...card,
+        count: counts[card.value] || 0,
+        image: sampleImg[card.value] || card.fallbackImg
+      })),
+      totalRetailCount: total
+    };
   }, [products]);
 
   const featuredBulk = useMemo(() => {
@@ -127,14 +101,14 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
 
   return (
     <div className="bg-white">
-      {/* 1. SHOP BY CATEGORY GRID */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10 border-t border-stone-100">
-        <div className="flex items-end justify-between gap-3 mb-4 sm:mb-5">
+      {/* 5. SHOP BY CATEGORY (Balanced 2x4 mobile / 4x2 desktop with 8th 'See More' card) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <div className="flex items-end justify-between gap-3 mb-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 font-mono">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A6F26]">
               Browse Shelves
             </p>
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">
               Shop by Category
             </h2>
           </div>
@@ -154,98 +128,140 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
               key={cat.value}
               type="button"
               onClick={() => onSelectCategory(cat.value)}
-              className="group text-left rounded-2xl border border-stone-200 bg-[#FAF9F5] hover:bg-white hover:border-[#06281E] hover:shadow-md p-2.5 sm:p-3 transition-colors cursor-pointer flex flex-col justify-between"
+              className="group rounded-xl sm:rounded-2xl border border-stone-200/90 bg-[#FAF9F5] hover:bg-white hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 lg:p-2.5 transition-colors cursor-pointer flex flex-row sm:flex-col items-center gap-2.5 sm:gap-2 text-left sm:text-center"
             >
-              <div className="aspect-square rounded-xl bg-white border border-stone-100 overflow-hidden mb-2.5">
+              <div className="w-12 h-12 sm:w-full sm:h-auto sm:aspect-square rounded-lg sm:rounded-xl bg-white border border-stone-100 overflow-hidden shrink-0">
                 <img
                   src={cat.image}
                   alt={cat.label}
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-1.5 group-hover:scale-[1.04] transition-transform duration-200"
+                  className="w-full h-full object-contain p-1 sm:p-2"
                 />
               </div>
-              <div className="leading-tight">
-                <h3 className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] truncate">
+              <div className="min-w-0 flex-1 sm:flex-none sm:w-full">
+                <h3 className="text-xs font-bold text-stone-900 group-hover:text-[#06281E] leading-tight line-clamp-2 sm:line-clamp-1">
                   {cat.label}
                 </h3>
-                <p className="text-[10px] sm:text-[11px] text-stone-500 mt-0.5 truncate">
-                  {cat.tagline}
+                <p className="text-[10px] font-semibold text-[#06281E]/80 mt-0.5 leading-none">
+                  {cat.count} items
                 </p>
-                <span className="inline-block mt-1.5 text-[10px] font-mono font-bold text-emerald-800">
-                  {cat.count} items →
-                </span>
               </div>
             </button>
           ))}
-        </div>
 
-        {/* Family Budget Grocery List Banner */}
-        <div className="mt-6 rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <Wallet className="w-5 h-5" />
+          {/* 8th Card: See More (shown on phone & tablet to fill 2x4 / 4x2 grid evenly; hidden on desktop so all 7 sit neatly in 1 row) */}
+          <button
+            type="button"
+            onClick={onShopDaily}
+            className="lg:hidden group rounded-xl sm:rounded-2xl border border-[#06281E]/25 bg-[#EBF3EE] hover:bg-[#E0ECE4] hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 transition-colors cursor-pointer flex flex-row sm:flex-col items-center gap-2.5 sm:gap-2 text-left sm:text-center"
+          >
+            <div className="w-12 h-12 sm:w-full sm:h-auto sm:aspect-square rounded-lg sm:rounded-xl bg-white/85 border border-emerald-900/10 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center group-hover:scale-105 transition-transform">
+                <LayoutGrid className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.8]" />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 sm:flex-none sm:w-full">
+              <h3 className="text-xs font-bold text-[#06281E] leading-tight flex items-center sm:justify-center gap-1">
+                <span>See More</span>
+                <ArrowRight className="w-3 h-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              </h3>
+              <p className="text-[10px] font-semibold text-stone-600 mt-0.5 leading-none">
+                {totalRetailCount} items
+              </p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* 6. PROMO BANNER 1: SCAN PAPER LIST */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-6 sm:pb-8">
+        <div className="rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
+              <Camera className="w-6 h-6" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#9A6533]">
-                Monthly Ration Builder
-              </div>
-              <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-900 leading-tight mt-0.5">
-                Build Your Grocery List by Budget &amp; Family Size
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-900 leading-tight">
+                Have a Handwritten Grocery Slip?
               </h3>
-              <p className="text-xs text-stone-700 mt-1">
-                Enter your budget (e.g. ₹3,500 or ₹5,000) and family members — get a ready rice, dal, atta, oil, tea &amp; spice list matched to live Aziz&amp;co. prices.
+              <p className="text-xs sm:text-sm text-stone-700 mt-1 leading-relaxed">
+                Take a photo of your monthly paper list and add matching items to your basket quickly.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenScanner}
+            className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors shrink-0"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Scan Paper List</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 7. PROMO BANNER 2: FAMILY BUDGET LIST */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-8 sm:pb-10">
+        <div className="rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
+              <Wallet className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-900 leading-tight">
+                Plan Your Monthly Family Ration Budget
+              </h3>
+              <p className="text-xs sm:text-sm text-stone-700 mt-1 leading-relaxed">
+                Pick your household size and target spend to auto-build a balanced grocery list with Aziz&amp;co. staples.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onOpenBudget}
-            className="shrink-0 px-5 py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap transition-colors"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors shrink-0"
           >
-            <span>Make Budget List</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <Wallet className="w-4 h-4" />
+            <span>Open Budget List</span>
           </button>
         </div>
       </section>
 
-      {/* 2. FUNCTION & WEDDING ESSENTIALS PREVIEW */}
+      {/* 8. FUNCTION & BULK ESSENTIALS */}
       {featuredBulk.length > 0 && (
-        <section className="bg-[#052e24] text-white py-8 sm:py-12 border-y border-emerald-900">
+        <section className="bg-[#052e24] text-white py-10 sm:py-12 border-y border-emerald-900">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+            <div className="flex items-end justify-between gap-3 mb-6">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 font-mono mb-1">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Weddings, Catering &amp; Dawat</span>
-                </div>
-                <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-amber-50">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                  Wholesale &amp; Event Supply
+                </p>
+                <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-amber-50 mt-0.5">
                   Function &amp; Bulk Essentials
                 </h2>
-                <p className="text-xs sm:text-sm text-emerald-100/80 mt-0.5">
-                  Handpicked event supplies — submit your list for personal custom rates (no auto-pricing).
+                <p className="text-xs sm:text-sm text-emerald-100/80 mt-1">
+                  Weddings, catering &amp; dawat packs at direct store rates.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={onShopFunctions}
-                  className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <span>View All</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onShopFunctions}
+                className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors shrink-0"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
               {featuredBulk.map((product) => {
                 const qtyInCart = cartQuantities[product.id] || 0;
                 return (
                   <div
                     key={product.id}
-                    className="rounded-xl bg-[#032019] border border-emerald-800/80 hover:border-amber-400/60 overflow-hidden flex flex-col justify-between transition-colors shadow-sm"
+                    className="rounded-2xl bg-[#032019] border border-emerald-800/80 hover:border-amber-400/60 overflow-hidden flex flex-col justify-between transition-colors shadow-sm"
                   >
                     <button
                       type="button"
@@ -253,20 +269,22 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                       aria-label={`View details for ${product.name}`}
                       className="block w-full aspect-square sm:aspect-4/3 bg-white overflow-hidden relative cursor-pointer focus:outline-none"
                     >
+                      {product.packBadge && (
+                        <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-[#052e24] text-amber-300 text-[10px] font-bold">
+                          {product.packBadge}
+                        </span>
+                      )}
                       <img
                         src={product.image}
                         alt={product.name}
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain p-2"
+                        className="w-full h-full object-contain p-2.5"
                       />
-                      <span className="absolute top-2 left-2 bg-stone-950/90 text-amber-300 text-[9px] sm:text-[10px] font-bold font-mono px-1.5 py-0.5 rounded border border-amber-500/30">
-                        {product.packBadge || product.packageSize}
-                      </span>
                     </button>
 
-                    <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                    <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                       <div>
                         <button
                           type="button"
@@ -278,17 +296,20 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                           </h3>
                         </button>
                         {product.regionalName && (
-                          <p className="text-[10px] sm:text-[11px] text-amber-300/80 mt-0.5 truncate">
+                          <p className="text-[11px] text-amber-200/85 mt-1 truncate">
                             {product.regionalName}
                           </p>
                         )}
+                        <p className="text-[11px] text-emerald-200/75 mt-0.5 truncate">
+                          {product.packageSize}
+                        </p>
                       </div>
 
                       {product.pricePending ? (
                         <button
                           type="button"
                           onClick={() => onRequestQuote(`${product.name} (${product.packageSize})`)}
-                          className="w-full h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full h-9 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                         >
                           <MessageSquareQuote className="w-3.5 h-3.5" />
                           <span>Ask Rate</span>
@@ -308,12 +329,12 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                             <button
                               type="button"
                               disabled
-                              className="w-full h-8 rounded-lg bg-stone-700 text-stone-300 text-[11px] font-bold cursor-not-allowed"
+                              className="w-full h-9 rounded-lg bg-stone-700 text-stone-300 text-xs font-bold cursor-not-allowed"
                             >
                               Out of Stock
                             </button>
                           ) : qtyInCart > 0 ? (
-                            <div className="w-full h-8 rounded-lg bg-amber-500 text-stone-950 flex items-center justify-between px-1 font-bold">
+                            <div className="w-full h-9 rounded-lg bg-amber-500 text-stone-950 flex items-center justify-between px-1 font-bold">
                               <button
                                 type="button"
                                 onClick={() => onUpdateQuantity(product.id, qtyInCart - 1)}
@@ -336,7 +357,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                             <button
                               type="button"
                               onClick={() => onAddToCart(product, 1)}
-                              className="w-full h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                              className="w-full h-9 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
                               <ShoppingBag className="w-3.5 h-3.5" />
                               <span>Add</span>
@@ -353,66 +374,89 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
         </section>
       )}
 
-      {/* 3. HOW ORDERING WORKS (3 LAZY STEPS) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
-        <div className="text-center max-w-xl mx-auto mb-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 font-mono">
-            Quick &amp; Easy
+      {/* 9. PROMO BANNER 3: EVENT & FUNCTION QUOTE */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+        <div className="rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-stone-900 leading-tight">
+                Need Custom Rates for a Wedding or Dawat?
+              </h3>
+              <p className="text-xs sm:text-sm text-stone-700 mt-1 leading-relaxed">
+                Share your guest count or grocery list to receive personal wholesale rates directly from {SHOP_INFO.name}.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onRequestQuote('')}
+            className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors shrink-0"
+          >
+            <MessageSquareQuote className="w-4 h-4" />
+            <span>Request Quote</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 10. ORDER IN 3 SIMPLE STEPS */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+        <div className="text-center mb-6">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A6F26]">
+            Simple Ordering
           </p>
-          <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+          <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">
             Order in 3 Simple Steps
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <button
-            type="button"
-            onClick={onOpenScanner}
-            className="text-left p-4 sm:p-5 rounded-2xl border border-stone-200 bg-[#FAF9F5] hover:border-[#06281E] hover:bg-white transition-colors cursor-pointer flex items-start gap-3.5"
-          >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <Camera className="w-5 h-5" />
+              <ClipboardList className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-[10px] font-mono font-bold uppercase text-emerald-800">Step 1</div>
-              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Browse or Scan Paper List</h3>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6F26]">Step 1</div>
+              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Browse or Scan List</h3>
               <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                Pick items from Retail or snap your handwritten slip to send directly to Aziz&amp;co.
-              </p>
-            </div>
-          </button>
-
-          <div className="p-4 sm:p-5 rounded-2xl border border-stone-200 bg-[#FAF9F5] flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-[10px] font-mono font-bold uppercase text-emerald-800">Step 2</div>
-              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Delivery Within 6 Hours</h3>
-              <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                Free within 5 km (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). Delivery within 6 hours · COD or Online Payment.
+                Pick items by category, use the Budget List, or snap your handwritten slip.
               </p>
             </div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl border border-stone-200 bg-[#FAF9F5] flex items-start gap-3.5">
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
+              <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-[10px] font-mono font-bold uppercase text-emerald-800">Step 3</div>
-              <h3 className="text-sm font-bold text-stone-900 mt-0.5">15-Min Easy Cancel</h3>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6F26]">Step 2</div>
+              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Choose Payment</h3>
               <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                Track packing status live in Orders. Cancel anytime online within 15 minutes of ordering.
+                Pay via Cash on Delivery (COD) or Online Payment (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}).
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6F26]">Step 3</div>
+              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Delivery in 6 hrs</h3>
+              <p className="text-xs text-stone-600 mt-1 leading-relaxed">
+                Free doorstep delivery strictly within 5 km of our Alinagar shop, or free store pickup.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. TRUSTED STORE & FSSAI CARD (SINCE 1977) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-10 sm:pb-12">
-        <div className="rounded-2xl border border-[#E5D3B3] bg-[#FBF2E4] p-4 sm:p-6 flex flex-col md:flex-row items-center gap-5 shadow-xs">
+      {/* STORE & FSSAI TRUST CARD (SINCE 1977) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-5 sm:p-7 flex flex-col md:flex-row items-center gap-6">
           <img
             src={SHOP_INFO.fssaiImage}
             alt={`FSSAI Registration Number ${SHOP_INFO.fssai}`}
@@ -422,23 +466,27 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           />
 
           <div className="flex-1 text-center md:text-left space-y-1.5 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#06281E]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
               <ShieldCheck className="w-4 h-4 text-emerald-800" />
               <span>Trusted Since 1977</span>
             </div>
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900">
+            <h2 className="font-serif text-lg sm:text-2xl font-bold text-stone-900">
               {SHOP_INFO.name} — Alinagar, Hyderabad
             </h2>
-            <p className="text-xs sm:text-sm text-stone-700 flex items-center justify-center md:justify-start gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#06281E] shrink-0" />
+            <p className="text-xs sm:text-sm text-stone-600 flex items-center justify-center md:justify-start gap-1.5">
+              <MapPin className="w-4 h-4 text-[#06281E] shrink-0" />
               <span>{SHOP_INFO.address} · {SHOP_INFO.hours}</span>
             </p>
-            <div className="text-[11px] font-mono text-stone-600 tabular-nums">
+            <p className="text-xs text-stone-600 flex items-center justify-center md:justify-start gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-[#06281E] shrink-0" />
+              <span className="truncate">{SHOP_INFO.email}</span>
+            </p>
+            <div className="text-[11px] font-mono text-stone-500 tabular-nums pt-0.5">
               FSSAI Reg: {SHOP_INFO.fssai} · GSTIN: {SHOP_INFO.gstin}
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 w-full md:w-auto">
+          <div className="flex flex-col gap-2 shrink-0 w-full md:w-auto">
             <a
               href={`tel:${SHOP_INFO.phones[0].replace(/\s+/g, '')}`}
               className="px-4 py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
@@ -446,10 +494,17 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
               <Phone className="w-3.5 h-3.5" />
               <span className="font-mono">{SHOP_INFO.phones[0]}</span>
             </a>
+            <a
+              href={`tel:${SHOP_INFO.phones[1].replace(/\s+/g, '')}`}
+              className="px-4 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#06281E]" />
+              <span className="font-mono">{SHOP_INFO.phones[1]}</span>
+            </a>
             <button
               type="button"
               onClick={onOpenContact}
-              className="px-4 py-2.5 rounded-xl border border-[#D8C19B] bg-white hover:bg-stone-50 text-stone-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              className="px-4 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             >
               <span>Store Info &amp; Hours</span>
               <ArrowRight className="w-3.5 h-3.5" />
