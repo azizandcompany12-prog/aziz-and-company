@@ -705,19 +705,44 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   };
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>, slot: 'front' | 'back' = 'front') => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
     setNewPhotoBusy(true);
     setNewFormError('');
     try {
-      const compressed = await compressProductPhoto(file);
+      const compressedList: string[] = [];
+      const limit = slot === 'front' ? 2 + MAX_EXTRA_PRODUCT_PHOTOS : 1 + MAX_EXTRA_PRODUCT_PHOTOS;
+      for (const file of files.slice(0, limit)) {
+        compressedList.push(await compressProductPhoto(file));
+      }
       if (slot === 'back') {
-        setNewBackImage(compressed);
-        flashFeedback('Back photo ready — tap Save to Store');
+        const [back, ...extras] = compressedList;
+        setNewBackImage(back);
+        if (extras.length > 0) {
+          setNewGalleryImages((prev) => [...prev, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
+          flashFeedback(`Back photo + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} ready`);
+        } else {
+          flashFeedback('Back photo ready — tap Save to Store');
+        }
       } else {
-        setNewImage(compressed);
-        flashFeedback('Front photo ready — tap Save to Store');
+        const [front, back, ...extras] = compressedList;
+        setNewImage(front);
+        if (back) {
+          setNewBackImage(back);
+        }
+        if (extras.length > 0) {
+          setNewGalleryImages((prev) => [...prev, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
+        }
+        if (back) {
+          flashFeedback(
+            extras.length > 0
+              ? `Front + Back + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} ready (FSSAI stays last)`
+              : 'Front + Back photos ready (FSSAI stays last)'
+          );
+        } else {
+          flashFeedback('Front photo ready — tap Save to Store');
+        }
       }
     } catch (err) {
       setNewFormError(err instanceof Error ? err.message : 'Could not process photo.');
@@ -801,19 +826,55 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         }
         flashFeedback(`Added ${added.length} photo${added.length === 1 ? '' : 's'} to ${targetName}`);
       } else {
-        const compressed = await compressProductPhoto(files[0]);
+        const existingExtras =
+          editingProductId === targetId && Array.isArray(editDraft.galleryImages)
+            ? editDraft.galleryImages
+            : Array.isArray(targetProduct?.galleryImages)
+            ? targetProduct.galleryImages
+            : [];
+        const maxFiles = slot === 'front' ? 2 + MAX_EXTRA_PRODUCT_PHOTOS : 1 + MAX_EXTRA_PRODUCT_PHOTOS;
+        const compressedList: string[] = [];
+        for (const file of files.slice(0, maxFiles)) {
+          compressedList.push(await compressProductPhoto(file));
+        }
+
         if (slot === 'back') {
-          onUpdateProduct(targetId, { backImage: compressed });
-          if (editingProductId === targetId) {
-            setEditDraft((prev) => ({ ...prev, backImage: compressed }));
+          const [back, ...extras] = compressedList;
+          const patch: Partial<Product> = { backImage: back };
+          if (extras.length > 0) {
+            patch.galleryImages = [...existingExtras, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
           }
-          flashFeedback(`Back photo saved for ${targetName}`);
+          onUpdateProduct(targetId, patch);
+          if (editingProductId === targetId) {
+            setEditDraft((prev) => ({ ...prev, ...patch }));
+          }
+          flashFeedback(
+            extras.length > 0
+              ? `Back + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} saved for ${targetName}`
+              : `Back photo saved for ${targetName}`
+          );
         } else {
-          onUpdateProduct(targetId, { image: compressed });
-          if (editingProductId === targetId) {
-            setEditDraft((prev) => ({ ...prev, image: compressed }));
+          const [front, back, ...extras] = compressedList;
+          const patch: Partial<Product> = { image: front };
+          if (back) {
+            patch.backImage = back;
           }
-          flashFeedback(`Front photo updated for ${targetName}`);
+          if (extras.length > 0) {
+            patch.galleryImages = [...existingExtras, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
+          }
+          onUpdateProduct(targetId, patch);
+          if (editingProductId === targetId) {
+            setEditDraft((prev) => ({ ...prev, ...patch }));
+          }
+          if (back) {
+            flashFeedback(
+              extras.length > 0
+                ? `Front + Back + ${extras.length} extra saved for ${targetName} (FSSAI last)`
+                : `Front + Back photos saved for ${targetName} (FSSAI last)`
+            );
+          } else {
+            flashFeedback(`Front photo updated for ${targetName}`);
+          }
         }
       }
     } catch (err) {
@@ -2215,8 +2276,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
                       {/* Multi-Photo Uploader for New Item (Front, Back & Extra Photos) */}
                       <div className="space-y-2.5 p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">
-                        <div className="font-semibold text-stone-800">
-                          Product Photos (Front, Back &amp; Extra Photos)
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-semibold text-stone-800">
+                            Product Photos (Front, Back &amp; Extra Photos)
+                          </span>
+                          <span className="text-[10px] text-stone-500">
+                            Select multiple: 1st Front · 2nd Back · FSSAI last
+                          </span>
                         </div>
                         <input
                           ref={newCameraInputRef}
@@ -2230,6 +2296,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           ref={fileInputRef}
                           type="file"
                           accept="image/*"
+                          multiple
                           onChange={(e) => handleImagePick(e, 'front')}
                           className="hidden"
                         />
@@ -2245,6 +2312,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           ref={newBackGalleryInputRef}
                           type="file"
                           accept="image/*"
+                          multiple
                           onChange={(e) => handleImagePick(e, 'back')}
                           className="hidden"
                         />
@@ -2492,6 +2560,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         ref={rowGalleryInputRef}
                         type="file"
                         accept="image/*"
+                        multiple
                         onChange={handleRowPhotoSelected}
                         className="hidden"
                       />
@@ -2520,7 +2589,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                       Product Photos (Front, Back &amp; Extra Gallery)
                                     </span>
                                     <span className="text-[10px] text-stone-500">
-                                      FSSAI photo auto-added as last slide
+                                      Multi-select: 1st Front · 2nd Back · FSSAI last
                                     </span>
                                   </div>
 
@@ -2794,8 +2863,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     type="button"
                                     disabled={isUpdatingPhoto}
                                     onClick={() => triggerProductPhotoPicker(product.id, 'gallery')}
-                                    title="Upload photo from gallery"
-                                    aria-label={`Upload gallery photo for ${product.name}`}
+                                    title="Upload front, back & extra photos (multi-select)"
+                                    aria-label={`Upload photos for ${product.name}`}
                                     className="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-700 cursor-pointer"
                                   >
                                     <ImagePlus className="w-3.5 h-3.5" />

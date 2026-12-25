@@ -17,6 +17,8 @@ interface SeedItem {
   bestSeller?: boolean;
   bulkTierInfo?: string;
   image?: string;
+  backImage?: string;
+  galleryImages?: string[];
   description?: string;
   origin?: string;
   weddingRecommended?: boolean;
@@ -87,6 +89,8 @@ function makeProduct(item: SeedItem, idx: number): Product {
     bestSeller: item.bestSeller,
     bulkTierInfo: item.bulkTierInfo,
     image: item.image || DEFAULT_IMAGE[item.category],
+    backImage: item.backImage,
+    galleryImages: item.galleryImages,
     description: buildProductDescription(item),
     origin: item.origin || 'Aziz&co. Direct Stock',
     weddingRecommended: item.weddingRecommended,
@@ -421,7 +425,7 @@ const CATALOG_SEEDS: SeedItem[] = [
   { id: 'bhojwar-phool', name: 'Bhojwar ka Phool (Stone Flower)', regionalName: 'بھوجوار کا پھول / پتھر پھول · రాతిపువ్వు', category: 'spices-masalas', packageSize: '1 pack', unit: 'pack', price: 30, image: '/images/item_stone_flower.jpg' },
   { id: 'tez-patta', name: 'Tez Patta (Bay Leaf)', regionalName: 'تیز پتہ · బిర్యానీ ఆకు', category: 'spices-masalas', packageSize: '1 pack', unit: 'pack', price: 20, image: '/images/item_bay_leaf_tezpatta.jpg' },
   { id: 'potli-masala', name: 'Potli Masala', regionalName: 'پوٹلی مصالحہ · పోట్లి మసాలా', category: 'spices-masalas', packageSize: '1 pack', unit: 'pack', price: 20, image: '/images/item_potli_masala.jpg' },
-  { id: 'silver-potli-masala', name: 'Silver Potli Masala', regionalName: 'سلور پوٹلی مصالحہ · సిల్వర్ పోట్లి మసాలా', category: 'spices-masalas', packageSize: '1 pack', packBadge: 'Silver', unit: 'pack', price: 35, image: '/images/item_potli_masala.jpg' },
+  { id: 'silver-potli-masala', name: 'Silver Potli Masala', regionalName: 'سلور پوٹلی مصالحہ · సిల్వర్ పోట్లి మసాలా', category: 'spices-masalas', packageSize: '1 pack', packBadge: 'Silver', unit: 'pack', price: 35, image: '/images/item_silver_potli_masala.jpg' },
   { id: 'testing-powder-100g', name: 'Tasting Powder (Ajinomoto)', regionalName: 'ٹیسٹنگ پاؤڈر · టేస్టింగ్ పౌడర్', category: 'spices-masalas', packageSize: '100 g', unit: 'pack', price: 20, image: '/images/item_msg_crystals.jpg' },
   { id: 'lemon-salt-100g', name: 'Lemon Salt (Citric Acid)', regionalName: 'لیموں ست · నిమ్మ ఉప్పు', category: 'spices-masalas', packageSize: '100 g', unit: 'pack', price: 30, image: '/images/item_salt_pink.jpg' },
   { id: 'baking-soda', name: 'Baking Soda', regionalName: 'بیکنگ سوڈا · బేకింగ్ సోడా', category: 'spices-masalas', packageSize: '1 pack', unit: 'pack', price: 30, image: '/images/item_baking_soda.jpg' },
@@ -439,8 +443,35 @@ const CATALOG_SEEDS: SeedItem[] = [
   { id: 'badshah-fish', name: 'Badshah Fish Masala', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 95, image: '/images/brand_badshah_fish.jpg' },
   { id: 'badshah-kashmiri-mirchi', name: 'Badshah Kashmiri Mirchi', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 120, image: '/images/brand_badshah_kashmiri.jpg' },
   { id: 'badshah-rajwadi', name: 'Badshah Rajwadi Masala', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 110, image: '/images/brand_badshah_rajwadi.jpg' },
-  { id: 'banna-nawab-masala', name: 'Banna Nawab Masala', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 65, image: '/images/brand_banna_nawab.jpg' },
-  { id: 'nihari-biryani-mandi-masala', name: 'Nihari / Biryani / Mandi Masala', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 78, image: '/images/brand_nihari_biryani.jpg' },
+  { id: 'badshah-chhole', name: 'Badshah Chhole Masala', category: 'spices-masalas', packageSize: '1 box', unit: 'box', price: 0, pricePending: true, image: '/images/brand_badshah_chhole.jpg', description: 'Rate to be confirmed — tap Ask Rate to include in your quote.' },
+  {
+    id: 'banna-nawab-masala',
+    name: 'Banna Nawab Masala',
+    category: 'spices-masalas',
+    packageSize: '1 box',
+    unit: 'box',
+    price: 65,
+    image: '/images/brand_banna_mutton_biryani.jpg',
+    galleryImages: [
+      '/images/brand_banna_chicken_biryani.jpg',
+      '/images/brand_banna_mandi.jpg',
+      '/images/brand_banna_paya_nehari.jpg',
+    ],
+  },
+  {
+    id: 'nihari-biryani-mandi-masala',
+    name: 'Nihari / Biryani / Mandi Masala',
+    category: 'spices-masalas',
+    packageSize: '1 box',
+    unit: 'box',
+    price: 78,
+    image: '/images/brand_banna_paya_nehari.jpg',
+    galleryImages: [
+      '/images/brand_banna_mutton_biryani.jpg',
+      '/images/brand_banna_chicken_biryani.jpg',
+      '/images/brand_banna_mandi.jpg',
+    ],
+  },
   { id: 'maggi-masala-5', name: 'Maggi Masala-ae-Magic', category: 'spices-masalas', packageSize: '1 sachet', packBadge: '1 Sachet', unit: 'pack', price: 5, image: '/images/brand_maggi_masala.jpg' },
   { id: 'maggi-cube-20', name: 'Maggi Seasoning Cube', category: 'spices-masalas', packageSize: '1 pack', unit: 'pack', price: 20, image: '/images/brand_maggi_cube.jpg' },
   { id: 'bush-yellow-100g', name: 'Yellow Bush Food Color', category: 'spices-masalas', packageSize: '100 g pkt', unit: 'pack', price: 50, image: '/images/item_yellow_bush_color.jpg' },
@@ -561,6 +592,33 @@ const CATALOG_SEEDS: SeedItem[] = [
     description: 'Factory-sealed commercial 15 L refined cooking oil tin suited for wedding feasts and catering.',
     bulkTierInfo: 'Healthy Heart 15 L (₹2,590) and 1 L / 5 L packs also available',
     image: '/images/brand_gold_drop_oil.jpg',
+  },
+  {
+    id: 'bulk-healthy-heart-15l',
+    name: 'Oil — Healthy Heart Refined Sunflower Oil (15 L Tin)',
+    regionalName: 'ہیلتھی ہارٹ تیل (15 لیٹر ٹن) · హెల్తీ హార్ట్ నూనె (15 L టిన్)',
+    category: 'wedding-bulk',
+    packageSize: '15 Litre Sealed Tin',
+    unit: 'tin',
+    price: 2590,
+    isBulk: true,
+    weddingRecommended: true,
+    description: 'Factory-sealed Lohiya’s Healthy Heart refined sunflower oil 15 L tin ideal for weddings, dawats, and catering.',
+    image: '/images/brand_healthy_heart_tin.jpg',
+  },
+  {
+    id: 'al-noori-hmt-26kg',
+    name: 'Al-Noori HMT Rice (26 kg Bag)',
+    regionalName: 'النوری HMT چاول (26 کلو) · అల్-నూరి HMT బియ్యం (26 kg)',
+    category: 'wedding-bulk',
+    packageSize: '26 kg Bag',
+    unit: 'bag',
+    price: 0,
+    pricePending: true,
+    isBulk: true,
+    weddingRecommended: true,
+    description: '100% Satake sorted long-grain HMT rice sack (26 kg). Tap Ask Rate for today’s live wholesale bag price.',
+    image: '/images/brand_al_noori_hmt_26kg.jpg',
   },
   {
     id: 'func-milkmaid-5kg',
