@@ -21,6 +21,7 @@ import {
 import { Product, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
 import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
+import { getProductBackLabelInfo } from '../data/productBackLabels';
 import { VariantOption } from '../lib/productVariants';
 
 interface ProductDetailPageProps {
@@ -80,6 +81,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
   const slides = getProductGallerySlides(product);
   const fssaiSlideIndex = slides.length - 1;
   const fullDescription = getProductFallbackDescription(product);
+  const backLabelInfo = getProductBackLabelInfo(product.id);
 
   const goToSlide = (idx: number) => {
     const clamped = Math.max(0, Math.min(slides.length - 1, idx));
@@ -149,32 +151,102 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                     className="w-full shrink-0 snap-center aspect-square flex flex-col items-center justify-center p-4 sm:p-6 bg-white relative"
                   >
                     {slide.kind === 'back' && !slide.src ? (
-                      <div className="w-full h-full rounded-xl border-2 border-dashed border-stone-200 bg-[#FAF9F5] p-5 sm:p-8 flex flex-col items-center justify-center text-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-[#EBF3EE] text-[#06281E] flex items-center justify-center">
-                          <Package className="w-6 h-6" />
-                        </div>
-                        <div className="space-y-1 max-w-xs">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-                            Slide 2 · Back Photo &amp; Label
+                      backLabelInfo ? (
+                        <div className="w-full h-full rounded-xl border border-stone-200 bg-[#FAF9F5] p-4 sm:p-6 flex flex-col justify-between text-left overflow-y-auto">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#06281E]">
+                                Slide 2 · Pack Label Info
+                              </span>
+                              <span className="text-[10px] font-mono text-stone-500">
+                                {product.packageSize}
+                              </span>
+                            </div>
+
+                            <div>
+                              <h3 className="font-serif text-base font-bold text-stone-900 leading-snug">
+                                {product.name}
+                              </h3>
+                              <p className="text-[11px] font-semibold text-stone-700 mt-2">
+                                Typical Ingredients
+                              </p>
+                              <p className="text-[11px] text-stone-600 leading-relaxed mt-0.5">
+                                {backLabelInfo.ingredients}
+                              </p>
+                            </div>
+
+                            {backLabelInfo.highlights && backLabelInfo.highlights.length > 0 && (
+                              <div className="space-y-1">
+                                <p className="text-[11px] font-semibold text-stone-700">
+                                  Nutrition Highlights
+                                </p>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {backLabelInfo.highlights.map((row) => (
+                                    <div
+                                      key={row.label}
+                                      className="rounded-lg bg-white border border-stone-200 px-2.5 py-1.5"
+                                    >
+                                      <div className="text-[10px] text-stone-500">{row.label}</div>
+                                      <div className="text-[11px] font-mono font-bold text-stone-900">
+                                        {row.value}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {backLabelInfo.storage && (
+                              <div>
+                                <p className="text-[11px] font-semibold text-stone-700">Storage</p>
+                                <p className="text-[11px] text-stone-600 leading-relaxed mt-0.5">
+                                  {backLabelInfo.storage}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                          <h3 className="font-serif text-lg font-bold text-stone-900 leading-snug">
-                            {product.name}
-                          </h3>
-                          <p className="text-xs text-stone-600 font-mono">
-                            Pack Size: {product.packageSize}
-                          </p>
+
+                          <div className="pt-3 mt-2 border-t border-stone-200 flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-stone-500 leading-tight">
+                              Typical brand pack info · actual batch label may vary slightly
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => goToSlide(fssaiSlideIndex)}
+                              className="px-2.5 py-1 rounded-lg bg-[#06281E] text-[#F5E1B5] text-[10px] font-bold shrink-0 cursor-pointer hover:bg-[#0b3e2f] transition-colors"
+                            >
+                              FSSAI &rarr;
+                            </button>
+                          </div>
                         </div>
-                        <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
-                          Back-of-pack photo can be uploaded from the Owner Dashboard. All stock is fresh and sealed from {SHOP_INFO.name} (Est. 1977).
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => goToSlide(fssaiSlideIndex)}
-                          className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#06281E] text-[#F5E1B5] text-[11px] font-bold cursor-pointer hover:bg-[#0b3e2f] transition-colors"
-                        >
-                          View Slide 3: FSSAI License &rarr;
-                        </button>
-                      </div>
+                      ) : (
+                        <div className="w-full h-full rounded-xl border-2 border-dashed border-stone-200 bg-[#FAF9F5] p-5 sm:p-8 flex flex-col items-center justify-center text-center gap-3">
+                          <div className="w-12 h-12 rounded-2xl bg-[#EBF3EE] text-[#06281E] flex items-center justify-center">
+                            <Package className="w-6 h-6" />
+                          </div>
+                          <div className="space-y-1 max-w-xs">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                              Slide 2 · Back Photo &amp; Label
+                            </div>
+                            <h3 className="font-serif text-lg font-bold text-stone-900 leading-snug">
+                              {product.name}
+                            </h3>
+                            <p className="text-xs text-stone-600 font-mono">
+                              Pack Size: {product.packageSize}
+                            </p>
+                          </div>
+                          <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
+                            Back-of-pack photo can be uploaded from the Owner Dashboard. All stock is fresh and sealed from {SHOP_INFO.name} (Est. 1977).
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => goToSlide(fssaiSlideIndex)}
+                            className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#06281E] text-[#F5E1B5] text-[11px] font-bold cursor-pointer hover:bg-[#0b3e2f] transition-colors"
+                          >
+                            View Slide 3: FSSAI License &rarr;
+                          </button>
+                        </div>
+                      )
                     ) : (
                       <img
                         src={slide.src}
