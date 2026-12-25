@@ -15,7 +15,8 @@ import {
   Clock,
   MessageSquareQuote,
   BadgeCheck,
-  RotateCcw
+  RotateCcw,
+  Package
 } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
 import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
@@ -147,22 +148,51 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                     key={slide.id}
                     className="w-full shrink-0 snap-center aspect-square flex flex-col items-center justify-center p-4 sm:p-6 bg-white relative"
                   >
-                    <img
-                      src={slide.src}
-                      alt={slide.alt}
-                      fetchPriority={idx === 0 ? 'high' : 'low'}
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        if (!target.dataset.triedFallback && idx === 0) {
-                          target.dataset.triedFallback = 'true';
-                          target.src = '/images/hero_grocery_store.jpg';
-                        }
-                      }}
-                    />
-                    {slide.kind === 'back' && (
+                    {slide.kind === 'back' && !slide.src ? (
+                      <div className="w-full h-full rounded-xl border-2 border-dashed border-stone-200 bg-[#FAF9F5] p-5 sm:p-8 flex flex-col items-center justify-center text-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-[#EBF3EE] text-[#06281E] flex items-center justify-center">
+                          <Package className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1 max-w-xs">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                            Slide 2 · Back Photo &amp; Label
+                          </div>
+                          <h3 className="font-serif text-lg font-bold text-stone-900 leading-snug">
+                            {product.name}
+                          </h3>
+                          <p className="text-xs text-stone-600 font-mono">
+                            Pack Size: {product.packageSize}
+                          </p>
+                        </div>
+                        <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
+                          Back-of-pack photo can be uploaded from the Owner Dashboard. All stock is fresh and sealed from {SHOP_INFO.name} (Est. 1977).
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => goToSlide(fssaiSlideIndex)}
+                          className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#06281E] text-[#F5E1B5] text-[11px] font-bold cursor-pointer hover:bg-[#0b3e2f] transition-colors"
+                        >
+                          View Slide 3: FSSAI License &rarr;
+                        </button>
+                      </div>
+                    ) : (
+                      <img
+                        src={slide.src}
+                        alt={slide.alt}
+                        fetchPriority={idx === 0 ? 'high' : 'low'}
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          if (!target.dataset.triedFallback && idx === 0) {
+                            target.dataset.triedFallback = 'true';
+                            target.src = '/images/hero_grocery_store.jpg';
+                          }
+                        }}
+                      />
+                    )}
+                    {slide.kind === 'back' && slide.src && (
                       <div className="absolute bottom-3 left-3 rounded-lg bg-stone-900/80 text-white px-2.5 py-1 text-[11px] font-semibold">
                         Back Photo · Ingredients / Pack Label
                       </div>
@@ -249,13 +279,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                       : 'border-stone-200 bg-white hover:border-stone-300'
                   }`}
                 >
-                  <img
-                    src={slide.src}
-                    alt={slide.label}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-11 h-11 rounded-lg object-contain bg-white border border-stone-100 shrink-0"
-                  />
+                  {slide.src ? (
+                    <img
+                      src={slide.src}
+                      alt={slide.label}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-11 h-11 rounded-lg object-contain bg-white border border-stone-100 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-stone-100 border border-dashed border-stone-300 flex items-center justify-center text-stone-500 shrink-0">
+                      <Package className="w-4 h-4" />
+                    </div>
+                  )}
                   <div className="min-w-0 leading-tight">
                     <div className="text-xs font-bold text-stone-900 truncate">{slide.label}</div>
                     <div className="text-[10px] text-stone-500 truncate">{slide.sublabel}</div>

@@ -12,6 +12,48 @@ interface ApiResponse extends ServerResponse {
 }
 
 const MIN_ORDER_PAISE = 2000 * 100;
+const MAX_ORDER_PAISE = 500000 * 100;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 20;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: ApiRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
+  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX_REQUESTS;
+}
+
+function isAllowedOrigin(req: ApiRequest): boolean {
+  const origin = req.headers.origin;
+  if (!origin || typeof origin !== 'string') return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+    if (hostHeader && parsed.host.toLowerCase() === hostHeader) return true;
+    const h = parsed.hostname.toLowerCase();
+    return (
+      h === 'azizco.store' ||
+      h.endsWith('.azizco.store') ||
+      h === 'localhost' ||
+      h === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
 
 function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
   if (typeof res.status === 'function' && typeof res.json === 'function') {
@@ -58,9 +100,22 @@ function safeEqualHex(expectedHex: string, receivedHex: string): boolean {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     sendJson(res, 405, { error: 'Method not allowed.' });
+    return;
+  }
+
+  if (!isAllowedOrigin(req)) {
+    sendJson(res, 403, { verified: false, error: 'Request origin is not permitted.' });
+    return;
+  }
+
+  if (isRateLimited(getClientIp(req))) {
+    sendJson(res, 429, { verified: false, error: 'Too many verification attempts. Please wait a minute.' });
     return;
   }
 
@@ -87,8 +142,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const razorpayPaymentId = typeof body.razorpay_payment_id === 'string' ? body.razorpay_payment_id.trim() : '';
   const razorpaySignature = typeof body.razorpay_signature === 'string' ? body.razorpay_signature.trim() : '';
   const rawExpected = Number(body.expectedAmountRupees);
-  const expectedPaise =
-    Number.isFinite(rawExpected) && rawExpected >= 2000 ? Math.round(rawExpected * 100) : MIN_ORDER_PAISE;
+  const expectedPaise = Math.round(rawExpected * 100);
+  if (!Number.isFinite(rawExpected) || expectedPaise < MIN_ORDER_PAISE || expectedPaise > MAX_ORDER_PAISE) {
+    sendJson(res, 400, { verified: false, error: 'Invalid expected order amount.' });
+    return;
+  }
 
   if (
     !/^order_[A-Za-z0-9]+$/.test(razorpayOrderId) ||

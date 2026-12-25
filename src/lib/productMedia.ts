@@ -15,9 +15,9 @@ export interface ProductGallerySlide {
 /**
  * Returns the ordered gallery slides for the Product Detail Page:
  * 1. Front photo (product.image)
- * 2. Back photo (product.backImage, if uploaded)
+ * 2. Back photo (product.backImage, or a clean placeholder slot when not yet uploaded)
  * 3. Any extra photos (product.galleryImages[])
- * 4. FSSAI License certificate photo (always last)
+ * 4. FSSAI License certificate photo (always last / Slide 3 by default)
  */
 export function getProductGallerySlides(product: Product): ProductGallerySlide[] {
   const slides: ProductGallerySlide[] = [
@@ -25,23 +25,21 @@ export function getProductGallerySlides(product: Product): ProductGallerySlide[]
       id: 'front',
       kind: 'front',
       label: 'Front Photo',
-      sublabel: 'Main view',
+      sublabel: 'Slide 1',
       src: product.image,
       alt: product.name,
     },
   ];
 
-  const backSrc = product.backImage?.trim();
-  if (backSrc) {
-    slides.push({
-      id: 'back',
-      kind: 'back',
-      label: 'Back Photo',
-      sublabel: 'Label & pack',
-      src: backSrc,
-      alt: `${product.name} — Back Photo`,
-    });
-  }
+  const backSrc = product.backImage?.trim() || '';
+  slides.push({
+    id: 'back',
+    kind: 'back',
+    label: 'Back Photo',
+    sublabel: backSrc ? 'Slide 2 · Label' : 'Slide 2 · Info',
+    src: backSrc,
+    alt: `${product.name} — Back Photo`,
+  });
 
   const extras = Array.isArray(product.galleryImages)
     ? product.galleryImages.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean)
@@ -63,7 +61,7 @@ export function getProductGallerySlides(product: Product): ProductGallerySlide[]
     id: 'fssai',
     kind: 'fssai',
     label: 'FSSAI License',
-    sublabel: 'Store license',
+    sublabel: `Slide ${slides.length + 1} · Store`,
     src: SHOP_INFO.fssaiImage,
     alt: `FSSAI Registration Certificate ${SHOP_INFO.fssai} — ${SHOP_INFO.name}`,
   });

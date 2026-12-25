@@ -75,6 +75,7 @@ create or replace function public.is_az_owner()
 returns boolean
 language sql
 stable
+set search_path = public
 as $$
   select lower(coalesce(auth.jwt() ->> 'email', '')) = 'azizandcompany12@gmail.com';
 $$;
@@ -255,6 +256,8 @@ create policy "Public can place orders"
     and subtotal >= 2000
     and grand_total >= 0
     and delivery_fee = 0
+    and length(trim(coalesce(customer_name, ''))) between 1 and 120
+    and length(trim(coalesce(customer_phone, ''))) between 6 and 30
     and (user_id is null or user_id = auth.uid())
   );
 
@@ -271,6 +274,9 @@ create policy "Public can submit quotes"
   to anon, authenticated
   with check (
     status = 'Received'
+    and length(trim(coalesce(full_name, ''))) between 1 and 120
+    and length(trim(coalesce(phone_number, ''))) between 6 and 30
+    and length(coalesce(attached_list_photo, '')) <= 1500000
     and (user_id is null or user_id = auth.uid())
   );
 
@@ -388,6 +394,30 @@ alter table public.orders add column if not exists payment_status text
   check (payment_status is null or payment_status in ('paid', 'pending', 'cod'));
 alter table public.orders add column if not exists razorpay_order_id text;
 alter table public.orders add column if not exists razorpay_payment_id text;
+
+-- Tighten orders INSERT policy to validate Razorpay ID format when payment_status = 'paid'
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= 2000
+    and grand_total >= 0
+    and delivery_fee = 0
+    and length(trim(coalesce(customer_name, ''))) between 1 and 120
+    and length(trim(coalesce(customer_phone, ''))) between 6 and 30
+    and (user_id is null or user_id = auth.uid())
+    and (
+      payment_status is null
+      or payment_status in ('cod', 'pending')
+      or (
+        payment_status = 'paid'
+        and razorpay_payment_id ~ '^pay_[A-Za-z0-9]+$'
+        and razorpay_order_id ~ '^order_[A-Za-z0-9]+$'
+      )
+    )
+  );
 
 -- 11. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

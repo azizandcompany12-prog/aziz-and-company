@@ -10,7 +10,18 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader(
+      'Permissions-Policy',
+      'geolocation=(), microphone=(), camera=(self), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")'
+    );
+    next();
+  });
+  app.use(express.json({ limit: '32kb' }));
 
   app.post('/api/razorpay/create-order', (req, res) => {
     void createOrderHandler(req, res);

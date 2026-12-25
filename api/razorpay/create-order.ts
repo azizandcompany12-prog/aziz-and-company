@@ -12,6 +12,47 @@ interface ApiResponse extends ServerResponse {
 
 const MIN_ORDER_RUPEES = 2000;
 const MAX_ORDER_RUPEES = 500000;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 20;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: ApiRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
+  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX_REQUESTS;
+}
+
+function isAllowedOrigin(req: ApiRequest): boolean {
+  const origin = req.headers.origin;
+  if (!origin || typeof origin !== 'string') return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+    if (hostHeader && parsed.host.toLowerCase() === hostHeader) return true;
+    const h = parsed.hostname.toLowerCase();
+    return (
+      h === 'azizco.store' ||
+      h.endsWith('.azizco.store') ||
+      h === 'localhost' ||
+      h === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
 
 function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
   if (typeof res.status === 'function' && typeof res.json === 'function') {
@@ -56,9 +97,22 @@ function cleanText(value: unknown, maxLen: number): string {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     sendJson(res, 405, { error: 'Method not allowed.' });
+    return;
+  }
+
+  if (!isAllowedOrigin(req)) {
+    sendJson(res, 403, { error: 'Request origin is not permitted.' });
+    return;
+  }
+
+  if (isRateLimited(getClientIp(req))) {
+    sendJson(res, 429, { error: 'Too many payment requests. Please wait a minute and try again.' });
     return;
   }
 
@@ -91,7 +145,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const amountPaise = Math.round(rawAmount * 100);
-  const receipt = cleanText(body.receipt, 40) || `AZ-${Date.now()}`;
+  const rawReceipt = cleanText(body.receipt, 40);
+  const receipt = /^[A-Za-z0-9_-]{1,40}$/.test(rawReceipt) ? rawReceipt : `AZ-${Date.now()}`;
   const customerName = cleanText(body.customerName, 80);
   const customerPhone = cleanText(body.customerPhone, 20);
   const preference = cleanText(body.preference, 30);

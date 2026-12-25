@@ -178,6 +178,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [pinFailedAttempts, setPinFailedAttempts] = useState(0);
+  const [pinLockedUntil, setPinLockedUntil] = useState(0);
   const [authEmail, setAuthEmail] = useState(OWNER_EMAIL);
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -445,8 +447,16 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
+    const now = Date.now();
+    if (pinLockedUntil > now) {
+      const waitSec = Math.ceil((pinLockedUntil - now) / 1000);
+      setPinError(`Too many tries. Please wait ${waitSec}s and try again.`);
+      return;
+    }
     if (pinInput.trim() === activePin) {
       setPinUnlocked(true);
+      setPinFailedAttempts(0);
+      setPinLockedUntil(0);
       setNoticeDraft(storeSettings.noticeBanner || '');
       setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
       setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
@@ -454,7 +464,16 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setPinError('');
       setPinInput('');
     } else {
-      setPinError('Incorrect PIN. Try again.');
+      const nextAttempts = pinFailedAttempts + 1;
+      if (nextAttempts >= 5) {
+        setPinFailedAttempts(0);
+        setPinLockedUntil(now + 30_000);
+        setPinError('Too many wrong attempts. Locked for 30 seconds.');
+      } else {
+        setPinFailedAttempts(nextAttempts);
+        setPinError(`Incorrect PIN (${5 - nextAttempts} tries left).`);
+      }
+      setPinInput('');
     }
   };
 
@@ -1240,11 +1259,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 >
                   Unlock Dashboard
                 </button>
-                {activePin === DEFAULT_STORE_SETTINGS.ownerPin && (
-                  <p className="text-[11px] text-stone-400">
-                    Default PIN: <span className="font-mono font-semibold text-stone-600">1984</span> (change inside Settings)
-                  </p>
-                )}
+                <p className="text-[11px] text-stone-400">
+                  Change your PIN inside Settings for extra security.
+                </p>
               </form>
             </div>
           )
@@ -1840,7 +1857,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     </span>
                                   )}
                                   <span>{order.deliveryMode === 'pickup' ? '· Store Pickup' : '· Free ≤5 km'}</span>
-                                  {order.razorpayPaymentId && (
+                                  {order.razorpayPaymentId && /^pay_[A-Za-z0-9]+$/.test(order.razorpayPaymentId) && (
                                     <span className="font-mono text-[10px] text-stone-600">
                                       ({order.razorpayPaymentId})
                                     </span>
@@ -1886,7 +1903,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                               <div className="space-y-1 text-stone-600">
                                 <div className="font-bold text-stone-900">{order.customerName}</div>
-                                <a href={`tel:${order.customerPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 text-[#06281E] font-mono hover:underline tabular-nums">
+                                <a href={`tel:${order.customerPhone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1 text-[#06281E] font-mono hover:underline tabular-nums">
                                   <Phone className="w-3 h-3" />
                                   {order.customerPhone}
                                 </a>
@@ -1928,7 +1945,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   <span>Copy Update</span>
                                 </button>
                                 <a
-                                  href={`tel:${order.customerPhone.replace(/\s+/g, '')}`}
+                                  href={`tel:${order.customerPhone.replace(/[^\d+]/g, '')}`}
                                   className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                                 >
                                   <Phone className="w-3.5 h-3.5 text-[#06281E]" />
@@ -2039,7 +2056,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="text-stone-700">
                                   <strong className="text-stone-900">{q.fullName}</strong> ·{' '}
-                                  <a href={`tel:${q.phoneNumber.replace(/\s+/g, '')}`} className="font-mono text-[#06281E] hover:underline tabular-nums">
+                                  <a href={`tel:${q.phoneNumber.replace(/[^\d+]/g, '')}`} className="font-mono text-[#06281E] hover:underline tabular-nums">
                                     {q.phoneNumber}
                                   </a>
                                 </div>

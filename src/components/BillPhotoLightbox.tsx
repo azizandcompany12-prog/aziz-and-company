@@ -143,15 +143,18 @@ export const BillPhotoLightbox: React.FC<BillPhotoLightboxProps> = ({
               </button>
             )}
 
-            <a
-              href={imageUrl}
-              download={downloadName}
-              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
-              title="Download original bill photo"
-              aria-label="Download original bill photo"
-            >
-              <Download className="w-4 h-4" />
-            </a>
+            {(/^(data:image\/|https?:\/\/|\/)/i.test(imageUrl)) && (
+              <a
+                href={imageUrl}
+                download={downloadName}
+                rel="noopener noreferrer"
+                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+                title="Download original bill photo"
+                aria-label="Download original bill photo"
+              >
+                <Download className="w-4 h-4" />
+              </a>
+            )}
 
             <button
               type="button"
