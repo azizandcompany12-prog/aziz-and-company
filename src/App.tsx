@@ -47,28 +47,72 @@ const BudgetPlannerPage = lazy(() => import('./components/BudgetPlannerPage').th
 
 type PageView = HeaderPage;
 
-function parseHashRoute(): { page: PageView; productId: string | null } {
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw) return { page: 'home', productId: null };
-  if (raw.startsWith('product/')) {
-    const id = decodeURIComponent(raw.slice('product/'.length));
+function isSupabaseAuthHash(hash: string): boolean {
+  return /access_token=|refresh_token=|type=recovery|error_description=/i.test(hash);
+}
+
+function normalizeRouteSlug(rawSlug: string): { page: PageView; productId: string | null } {
+  const cleaned = rawSlug
+    .replace(/^\/+|\/+$/g, '')
+    .trim();
+
+  if (!cleaned) return { page: 'home', productId: null };
+
+  let decoded = cleaned;
+  try {
+    decoded = decodeURIComponent(cleaned);
+  } catch {
+    decoded = cleaned;
+  }
+
+  if (decoded.startsWith('product/')) {
+    const id = decoded.slice('product/'.length).trim();
     if (id) return { page: 'product', productId: id };
   }
-  const known: PageView[] = ['home', 'daily', 'functions', 'budget', 'quote', 'contact'];
-  if (known.includes(raw as PageView)) {
-    return { page: raw as PageView, productId: null };
-  }
+
+  const slug = decoded.toLowerCase().replace(/\s+/g, '-');
+  if (slug === 'home') return { page: 'home', productId: null };
+  if (slug === 'retail' || slug === 'daily' || slug === 'daily-needs') return { page: 'daily', productId: null };
+  if (slug === 'functions' || slug === 'events' || slug === 'wedding-bulk') return { page: 'functions', productId: null };
+  if (slug === 'budget-list' || slug === 'budget' || slug === 'budget-planner') return { page: 'budget', productId: null };
+  if (slug === 'quote' || slug === 'event-quote') return { page: 'quote', productId: null };
+  if (slug === 'contact' || slug === 'store-info') return { page: 'contact', productId: null };
+
   return { page: 'home', productId: null };
 }
 
-function pageToHash(page: PageView, productId?: string | null): string {
-  if (page === 'product' && productId) return `#/product/${encodeURIComponent(productId)}`;
-  if (page === 'home') return '#/';
-  return `#/${page}`;
+function parseAppRoute(): { page: PageView; productId: string | null; fromLegacyHash: boolean } {
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#/') && !isSupabaseAuthHash(hash)) {
+    const parsed = normalizeRouteSlug(hash.slice(2));
+    return { ...parsed, fromLegacyHash: true };
+  }
+  const parsed = normalizeRouteSlug(window.location.pathname);
+  return { ...parsed, fromLegacyHash: false };
+}
+
+function pageToPath(page: PageView, productId?: string | null): string {
+  if (page === 'product' && productId) return `/product/${encodeURIComponent(productId)}`;
+  if (page === 'daily') return '/retail';
+  if (page === 'functions') return '/functions';
+  if (page === 'budget') return '/budget-list';
+  if (page === 'quote') return '/quote';
+  if (page === 'contact') return '/contact';
+  return '/';
+}
+
+function getPageTitle(page: PageView, productName?: string): string {
+  if (page === 'product' && productName) return `${productName} – Aziz&co.`;
+  if (page === 'daily') return 'Retail Shopping – Aziz&co.';
+  if (page === 'functions') return 'Functions & Events – Aziz&co.';
+  if (page === 'budget') return 'Family Budget List – Aziz&co.';
+  if (page === 'quote') return 'Request Quote – Aziz&co.';
+  if (page === 'contact') return 'Contact & Store Hours – Aziz&co.';
+  return 'Aziz&co. – Your Daily Essentials & Grand Celebration Grocery Partner';
 }
 
 export default function App() {
-  const initialRoute = parseHashRoute();
+  const initialRoute = parseAppRoute();
   const [activePage, setActivePage] = useState<PageView>(initialRoute.page);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(initialRoute.productId);
   const [previousPage, setPreviousPage] = useState<PageView>('daily');
@@ -1027,20 +1071,38 @@ export default function App() {
       setActivePage(page);
       setSelectedProductId(nextProductId);
       const shouldPush = opts?.push !== false;
-      const targetHash = pageToHash(page, nextProductId);
-      if (shouldPush && window.location.hash !== targetHash) {
-        window.history.pushState(null, '', targetHash);
+      const targetPath = pageToPath(page, nextProductId);
+      if (shouldPush && (window.location.pathname !== targetPath || (window.location.hash && !isSupabaseAuthHash(window.location.hash)))) {
+        window.history.pushState(null, '', targetPath);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
     []
   );
 
+  // Upgrade any legacy #/... URLs (like /#/budget) to clean paths (/budget-list) on first load
+  useEffect(() => {
+    if (isSupabaseAuthHash(window.location.hash)) return;
+    const current = parseAppRoute();
+    const canonicalPath = pageToPath(current.page, current.productId);
+    if (current.fromLegacyHash || (window.location.pathname !== '/' && window.location.pathname !== canonicalPath)) {
+      window.history.replaceState(null, '', canonicalPath);
+    }
+  }, []);
+
+  // Keep browser tab title synced with the current clean page URL
+  useEffect(() => {
+    document.title = getPageTitle(activePage, selectedProduct?.shortName || selectedProduct?.name);
+  }, [activePage, selectedProduct]);
+
   useEffect(() => {
     const onPopState = () => {
-      const route = parseHashRoute();
+      const route = parseAppRoute();
       setActivePage(route.page);
       setSelectedProductId(route.productId);
+      if (route.fromLegacyHash && !isSupabaseAuthHash(window.location.hash)) {
+        window.history.replaceState(null, '', pageToPath(route.page, route.productId));
+      }
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', onPopState);
@@ -1053,9 +1115,9 @@ export default function App() {
       return 'product';
     });
     setSelectedProductId(productId);
-    const targetHash = pageToHash('product', productId);
-    if (window.location.hash !== targetHash) {
-      window.history.pushState(null, '', targetHash);
+    const targetPath = pageToPath('product', productId);
+    if (window.location.pathname !== targetPath || (window.location.hash && !isSupabaseAuthHash(window.location.hash))) {
+      window.history.pushState(null, '', targetPath);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
