@@ -113,6 +113,8 @@ export interface Order {
   cancelledBy?: 'customer' | 'owner';
 }
 
+export type OfferPopupLinkPage = 'none' | 'daily' | 'functions' | 'budget' | 'quote';
+
 export interface StoreSettings {
   ownerPin: string;
   noticeBanner: string;
@@ -122,6 +124,11 @@ export interface StoreSettings {
   defaultGstRate: number;
   discountType: 'none' | 'percent' | 'flat';
   discountValue: number;
+  offerPopupEnabled?: boolean;
+  offerPopupImage?: string;
+  offerPopupTitle?: string;
+  offerPopupLinkPage?: OfferPopupLinkPage;
+  offerPopupUpdatedAt?: string;
   updatedAt?: string;
 }
 

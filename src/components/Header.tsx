@@ -11,7 +11,8 @@ import {
   UtensilsCrossed,
   User,
   Camera,
-  Wallet
+  Wallet,
+  Bell
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { CatalogFilter } from '../lib/productSorting';
@@ -32,6 +33,8 @@ interface HeaderProps {
   deliveryLocation: string;
   onOpenLocation: () => void;
   onOpenScanner: () => void;
+  onOpenNotifications?: () => void;
+  hasUnreadNotifications?: boolean;
   accountLabel?: string | null;
 }
 
@@ -49,6 +52,8 @@ export const Header: React.FC<HeaderProps> = ({
   deliveryLocation,
   onOpenLocation,
   onOpenScanner,
+  onOpenNotifications,
+  hasUnreadNotifications = false,
   accountLabel
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -190,6 +195,23 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>Sign In</span>
               )}
             </button>
+
+            {onOpenNotifications && (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-emerald-50 hover:bg-white/10 transition-colors cursor-pointer"
+                aria-label="Open store updates and offers"
+              >
+                <Bell className="w-5 h-5" />
+                {hasUnreadNotifications && (
+                  <span
+                    className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#EBC986] ring-2 ring-[#05231A]"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            )}
 
             <button
               type="button"

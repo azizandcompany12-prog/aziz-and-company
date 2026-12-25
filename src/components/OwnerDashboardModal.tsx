@@ -36,7 +36,7 @@ import {
   ZoomIn
 } from 'lucide-react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
-import { Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
+import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
@@ -241,6 +241,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
   // Settings form state
   const [noticeDraft, setNoticeDraft] = useState(storeSettings.noticeBanner || '');
+  const [offerEnabledDraft, setOfferEnabledDraft] = useState(Boolean(storeSettings.offerPopupEnabled));
+  const [offerImageDraft, setOfferImageDraft] = useState(storeSettings.offerPopupImage || '');
+  const [offerTitleDraft, setOfferTitleDraft] = useState(storeSettings.offerPopupTitle || '');
+  const [offerLinkDraft, setOfferLinkDraft] = useState<OfferPopupLinkPage>(
+    storeSettings.offerPopupLinkPage || 'daily'
+  );
+  const [offerPhotoBusy, setOfferPhotoBusy] = useState(false);
+  const offerFileInputRef = useRef<HTMLInputElement>(null);
   const [defaultGstDraft, setDefaultGstDraft] = useState(String(storeSettings.defaultGstRate ?? 5));
   const [storeDiscountTypeDraft, setStoreDiscountTypeDraft] = useState<'none' | 'percent' | 'flat'>(
     storeSettings.discountType || 'none'
@@ -458,6 +466,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setPinFailedAttempts(0);
       setPinLockedUntil(0);
       setNoticeDraft(storeSettings.noticeBanner || '');
+      setOfferEnabledDraft(Boolean(storeSettings.offerPopupEnabled));
+      setOfferImageDraft(storeSettings.offerPopupImage || '');
+      setOfferTitleDraft(storeSettings.offerPopupTitle || '');
+      setOfferLinkDraft(storeSettings.offerPopupLinkPage || 'daily');
       setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
       setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
       setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
@@ -505,6 +517,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         }
       } else {
         setNoticeDraft(storeSettings.noticeBanner || '');
+        setOfferEnabledDraft(Boolean(storeSettings.offerPopupEnabled));
+        setOfferImageDraft(storeSettings.offerPopupImage || '');
+        setOfferTitleDraft(storeSettings.offerPopupTitle || '');
+        setOfferLinkDraft(storeSettings.offerPopupLinkPage || 'daily');
         setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
         setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
         setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
@@ -1050,6 +1066,55 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       updatedAt: new Date().toISOString()
     });
     flashFeedback(noticeDraft.trim() ? 'Shop notice updated' : 'Shop notice cleared');
+  };
+
+  const handleOfferPosterPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setOfferPhotoBusy(true);
+    try {
+      const dataUrl = await compressProductPhoto(file, 1080, 0.82);
+      setOfferImageDraft(dataUrl);
+      setOfferEnabledDraft(true);
+      flashFeedback('Offer poster loaded — tap Save Offer Popup to publish');
+    } catch (err) {
+      flashFeedback(err instanceof Error ? err.message : 'Could not load poster photo');
+    } finally {
+      setOfferPhotoBusy(false);
+    }
+  };
+
+  const handleSaveOfferPopup = () => {
+    const nowIso = new Date().toISOString();
+    onUpdateStoreSettings({
+      offerPopupEnabled: Boolean(offerEnabledDraft && offerImageDraft.trim()),
+      offerPopupImage: offerImageDraft.trim(),
+      offerPopupTitle: offerTitleDraft.trim(),
+      offerPopupLinkPage: offerLinkDraft,
+      offerPopupUpdatedAt: nowIso,
+      updatedAt: nowIso,
+    });
+    flashFeedback(
+      offerEnabledDraft && offerImageDraft.trim()
+        ? 'Offer popup published for visitors'
+        : 'Offer popup saved (currently hidden)'
+    );
+  };
+
+  const handleRemoveOfferPoster = () => {
+    const nowIso = new Date().toISOString();
+    setOfferImageDraft('');
+    setOfferTitleDraft('');
+    setOfferEnabledDraft(false);
+    onUpdateStoreSettings({
+      offerPopupEnabled: false,
+      offerPopupImage: '',
+      offerPopupTitle: '',
+      offerPopupUpdatedAt: nowIso,
+      updatedAt: nowIso,
+    });
+    flashFeedback('Offer popup removed');
   };
 
   const handleChangePin = (e: React.FormEvent) => {
@@ -3083,6 +3148,129 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       >
                         Save GST &amp; Discount
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Offer Popup Poster */}
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900">
+                          Offer Popup Poster
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Upload an offer photo or flyer. It pops up when customers open the site (with an easy <strong>X</strong> button to close) and also appears inside Store Updates.
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0 ${
+                          storeSettings.offerPopupEnabled && storeSettings.offerPopupImage
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-stone-100 text-stone-600'
+                        }`}
+                      >
+                        {storeSettings.offerPopupEnabled && storeSettings.offerPopupImage ? 'Live' : 'Off'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-4 items-start">
+                      <div className="w-full sm:w-36 aspect-square rounded-xl border border-dashed border-stone-300 bg-[#FAF9F5] overflow-hidden flex items-center justify-center shrink-0">
+                        {offerImageDraft ? (
+                          <img
+                            src={offerImageDraft}
+                            alt="Offer poster preview"
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="text-center px-3 text-[11px] text-stone-400">
+                            <ImagePlus className="w-6 h-6 mx-auto mb-1 text-stone-300" />
+                            <span>No poster yet</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex-1 w-full space-y-3 text-xs">
+                        <input
+                          ref={offerFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleOfferPosterPick}
+                          className="hidden"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={offerPhotoBusy}
+                            onClick={() => offerFileInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EBF3EE] hover:bg-emerald-100 text-[#06281E] font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            {offerPhotoBusy ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="w-3.5 h-3.5" />
+                            )}
+                            <span>{offerImageDraft ? 'Replace Poster Photo' : 'Upload Poster Photo'}</span>
+                          </button>
+                          {offerImageDraft && (
+                            <button
+                              type="button"
+                              onClick={handleRemoveOfferPoster}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-stone-700">Short Caption (Optional)</span>
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={offerTitleDraft}
+                            onChange={(e) => setOfferTitleDraft(e.target.value)}
+                            placeholder="e.g. Weekend Dry Fruits Special Offer"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+
+                        <label className="block space-y-1">
+                          <span className="font-semibold text-stone-700">When Visitor Taps Poster</span>
+                          <select
+                            value={offerLinkDraft}
+                            onChange={(e) => setOfferLinkDraft(e.target.value as OfferPopupLinkPage)}
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          >
+                            <option value="daily">Open Retail Shopping</option>
+                            <option value="functions">Open Functions &amp; Events</option>
+                            <option value="budget">Open Budget List</option>
+                            <option value="quote">Open Event Quote Form</option>
+                            <option value="none">Just show poster (no button)</option>
+                          </select>
+                        </label>
+
+                        <label className="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+                          <span className="font-semibold text-stone-800">Show popup when site opens</span>
+                          <input
+                            type="checkbox"
+                            checked={offerEnabledDraft}
+                            disabled={!offerImageDraft}
+                            onChange={(e) => setOfferEnabledDraft(e.target.checked)}
+                            className="w-4 h-4 accent-[#06281E] shrink-0 disabled:opacity-40"
+                          />
+                        </label>
+
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={handleSaveOfferPopup}
+                            className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                          >
+                            Save Offer Popup
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 

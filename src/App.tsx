@@ -13,6 +13,8 @@ import { WeddingQuoteForm } from './components/WeddingQuoteForm';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { ContactPage } from './components/ContactPage';
 import { CartDrawer } from './components/CartDrawer';
+import { OfferPopupModal } from './components/OfferPopupModal';
+import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
@@ -232,6 +234,15 @@ export default function App() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
+  const [isOfferPopupOpen, setIsOfferPopupOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [lastSeenUpdateKey, setLastSeenUpdateKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem('az_seen_update_key') || '';
+    } catch {
+      return '';
+    }
+  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Quote form state prefill from estimator / photo scanner
@@ -593,8 +604,34 @@ export default function App() {
       })
       .catch(() => {});
 
+    const customerOrderChannel = supabase
+      .channel(`az-customer-orders-${currentUser.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders', filter: `user_id=eq.${currentUser.id}` },
+        (payload) => {
+          if (!payload.new) return;
+          const updated = rowToOrder(payload.new as any);
+          setCustomerOrders((prev) => {
+            const exists = prev.some((o) => o.id === updated.id);
+            if (!exists) return [updated, ...prev];
+            return prev.map((o) => (o.id === updated.id ? updated : o));
+          });
+          setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+          const label =
+            updated.status === 'Out for Delivery' && updated.deliveryMode === 'pickup'
+              ? 'Ready for Store Pickup'
+              : updated.status === 'Delivered' && updated.deliveryMode === 'pickup'
+              ? 'Picked Up'
+              : updated.status;
+          showToast(`Order ${updated.id}: ${label}`);
+        }
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      supabase?.removeChannel(customerOrderChannel);
     };
   }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -996,7 +1033,12 @@ export default function App() {
         patch.gstEnabled !== undefined ||
         patch.defaultGstRate !== undefined ||
         patch.discountType !== undefined ||
-        patch.discountValue !== undefined;
+        patch.discountValue !== undefined ||
+        patch.offerPopupEnabled !== undefined ||
+        patch.offerPopupImage !== undefined ||
+        patch.offerPopupTitle !== undefined ||
+        patch.offerPopupLinkPage !== undefined ||
+        patch.offerPopupUpdatedAt !== undefined;
 
       if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
         const nowIso = new Date().toISOString();
@@ -1011,10 +1053,27 @@ export default function App() {
             default_gst_rate: next.defaultGstRate,
             discount_type: next.discountType,
             discount_value: next.discountValue,
+            offer_popup_enabled: Boolean(next.offerPopupEnabled),
+            offer_popup_image: next.offerPopupImage || '',
+            offer_popup_title: next.offerPopupTitle || '',
+            offer_popup_link_page: next.offerPopupLinkPage || 'daily',
+            offer_popup_updated_at: next.offerPopupUpdatedAt || '',
             updated_at: nowIso
           })
           .then(async ({ error }) => {
             if (!error) return;
+            const retryWithoutOffer = await supabase!.from('store_settings').upsert({
+              id: 1,
+              notice_banner: next.noticeBanner,
+              same_day_paused: next.sameDayPaused,
+              online_ordering_paused: next.onlineOrderingPaused,
+              gst_enabled: next.gstEnabled,
+              default_gst_rate: next.defaultGstRate,
+              discount_type: next.discountType,
+              discount_value: next.discountValue,
+              updated_at: nowIso
+            });
+            if (!retryWithoutOffer.error) return;
             const retry = await supabase!.from('store_settings').upsert({
               id: 1,
               notice_banner: next.noticeBanner,
@@ -1293,6 +1352,58 @@ export default function App() {
       ).split(/\s+/)[0]
     : null;
 
+  const offerPopupVersionKey =
+    storeSettings.offerPopupEnabled && storeSettings.offerPopupImage?.trim()
+      ? storeSettings.offerPopupUpdatedAt || storeSettings.offerPopupImage.slice(-32)
+      : '';
+
+  const currentUpdateKey = [
+    offerPopupVersionKey,
+    storeSettings.noticeBanner?.trim() || '',
+    visibleOrders[0] ? `${visibleOrders[0].id}:${visibleOrders[0].status}` : '',
+  ]
+    .filter(Boolean)
+    .join('|');
+
+  const hasUnreadNotifications = Boolean(currentUpdateKey && currentUpdateKey !== lastSeenUpdateKey);
+
+  // Auto-open Offer Popup once per session per published offer poster (easy X close)
+  useEffect(() => {
+    if (!offerPopupVersionKey) return;
+    try {
+      const dismissedKey = sessionStorage.getItem('az_offer_dismissed_key');
+      if (dismissedKey === offerPopupVersionKey) return;
+    } catch {
+      // Ignore storage failures
+    }
+    const timer = window.setTimeout(() => {
+      setIsOfferPopupOpen(true);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [offerPopupVersionKey]);
+
+  const handleCloseOfferPopup = useCallback(() => {
+    setIsOfferPopupOpen(false);
+    if (!offerPopupVersionKey) return;
+    try {
+      sessionStorage.setItem('az_offer_dismissed_key', offerPopupVersionKey);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [offerPopupVersionKey]);
+
+  const handleOpenNotifications = useCallback(() => {
+    setIsNotificationsOpen(true);
+    if (currentUpdateKey) {
+      setLastSeenUpdateKey(currentUpdateKey);
+      try {
+        localStorage.setItem('az_seen_update_key', currentUpdateKey);
+      } catch {
+        // Ignore storage failures
+      }
+    }
+  }, [currentUpdateKey]);
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-stone-900 selection:bg-[#06281E] selection:text-[#F5E1B5]">
       {/* Optional Owner Shop Notice Strip (shown only when set in Owner Settings) */}
@@ -1329,6 +1440,8 @@ export default function App() {
         deliveryLocation={deliveryLocation}
         onOpenLocation={() => setIsLocationModalOpen(true)}
         onOpenScanner={() => setIsScanModalOpen(true)}
+        onOpenNotifications={handleOpenNotifications}
+        hasUnreadNotifications={hasUnreadNotifications}
         accountLabel={accountLabel}
       />
 
@@ -1497,6 +1610,26 @@ export default function App() {
         onPlaceOrder={handlePlaceOrder}
         onCancelOrder={handleCancelOrder}
         onViewOrders={() => openOrdersModal('orders')}
+      />
+
+      {/* Owner-Uploaded Offer Popup Poster (easy X close) */}
+      <OfferPopupModal
+        isOpen={isOfferPopupOpen && Boolean(storeSettings.offerPopupEnabled && storeSettings.offerPopupImage)}
+        imageSrc={storeSettings.offerPopupImage || ''}
+        title={storeSettings.offerPopupTitle}
+        linkPage={storeSettings.offerPopupLinkPage}
+        onClose={handleCloseOfferPopup}
+        onAction={(page) => navigateToPage(page)}
+      />
+
+      {/* Calm Store Updates & Order Notifications Drawer */}
+      <NotificationsDrawer
+        isOpen={isNotificationsOpen}
+        onClose={() => setIsNotificationsOpen(false)}
+        storeSettings={storeSettings}
+        orders={visibleOrders}
+        onOpenOfferPopup={() => setIsOfferPopupOpen(true)}
+        onOpenOrders={() => openOrdersModal('orders')}
       />
 
       {/* Lazy-loaded Modals (zero startup cost, loaded only when opened) */}

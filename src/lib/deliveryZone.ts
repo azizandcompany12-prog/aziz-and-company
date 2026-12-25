@@ -50,6 +50,11 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultGstRate: 5,
   discountType: 'none',
   discountValue: 0,
+  offerPopupEnabled: false,
+  offerPopupImage: '',
+  offerPopupTitle: '',
+  offerPopupLinkPage: 'daily',
+  offerPopupUpdatedAt: '',
 };
 
 const ZERO_GST_PULSE_IDS = new Set([

@@ -419,5 +419,20 @@ create policy "Public can place orders"
     )
   );
 
--- 11. Refresh PostgREST schema cache immediately
+-- 11. Owner Offer Popup Poster columns (safe to re-run)
+alter table public.store_settings add column if not exists offer_popup_enabled boolean not null default false;
+alter table public.store_settings add column if not exists offer_popup_image text not null default '';
+alter table public.store_settings add column if not exists offer_popup_title text not null default '';
+alter table public.store_settings add column if not exists offer_popup_link_page text not null default 'daily';
+alter table public.store_settings add column if not exists offer_popup_updated_at text not null default '';
+
+alter table public.store_settings drop constraint if exists store_settings_offer_popup_image_len_check;
+alter table public.store_settings add constraint store_settings_offer_popup_image_len_check
+  check (length(coalesce(offer_popup_image, '')) <= 1500000);
+
+alter table public.store_settings drop constraint if exists store_settings_offer_popup_link_check;
+alter table public.store_settings add constraint store_settings_offer_popup_link_check
+  check (offer_popup_link_page in ('none', 'daily', 'functions', 'budget', 'quote'));
+
+-- 12. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

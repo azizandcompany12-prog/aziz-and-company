@@ -209,6 +209,11 @@ export interface PublicStoreSettingsRow {
   default_gst_rate?: number | null;
   discount_type?: 'none' | 'percent' | 'flat' | null;
   discount_value?: number | null;
+  offer_popup_enabled?: boolean | null;
+  offer_popup_image?: string | null;
+  offer_popup_title?: string | null;
+  offer_popup_link_page?: 'none' | 'daily' | 'functions' | 'budget' | 'quote' | null;
+  offer_popup_updated_at?: string | null;
   updated_at: string;
 }
 
@@ -225,6 +230,25 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
     patch.discountType = row.discount_type;
   }
   if (typeof row.discount_value === 'number') patch.discountValue = row.discount_value;
+  if (typeof row.offer_popup_enabled === 'boolean') patch.offerPopupEnabled = row.offer_popup_enabled;
+  if (typeof row.offer_popup_image === 'string') {
+    const img = row.offer_popup_image.trim();
+    patch.offerPopupImage =
+      !img || /^(data:image\/(jpeg|jpg|png|webp);base64,|https:\/\/|\/)/i.test(img) ? img : '';
+  }
+  if (typeof row.offer_popup_title === 'string') patch.offerPopupTitle = row.offer_popup_title;
+  if (
+    row.offer_popup_link_page === 'none' ||
+    row.offer_popup_link_page === 'daily' ||
+    row.offer_popup_link_page === 'functions' ||
+    row.offer_popup_link_page === 'budget' ||
+    row.offer_popup_link_page === 'quote'
+  ) {
+    patch.offerPopupLinkPage = row.offer_popup_link_page;
+  }
+  if (typeof row.offer_popup_updated_at === 'string') {
+    patch.offerPopupUpdatedAt = row.offer_popup_updated_at;
+  }
   return patch;
 }
 
