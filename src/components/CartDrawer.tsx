@@ -450,7 +450,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             ) : checkoutStep === 'checkout' ? (
               /* STEP 2: IN-APP CHECKOUT FORM */
-              <form id="in-app-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
+              <form id="in-app-checkout-form" onSubmit={handleConfirmOrder} noValidate className="space-y-4">
                 {validationError && (
                   <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
                     {validationError}
@@ -611,66 +611,98 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     )}
                   </div>
 
-                  {/* Payment Method Selector: strictly 2 options (COD & Online Payment frontend) */}
+                  {/* Payment Method Selector: strictly 2 options (COD & Online Payment) */}
                   <div className="space-y-2 pt-1">
-                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                    <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
                       <CreditCard className="w-3.5 h-3.5 text-emerald-800" />
                       <span>Choose Payment Option</span>
-                    </label>
-                    <div className="grid grid-cols-1 gap-2 text-xs">
-                      <label
-                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    </div>
+                    <div role="radiogroup" aria-label="Payment Option" className="grid grid-cols-1 gap-2 text-xs">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={paymentMethod === 'cod'}
+                        onClick={() => {
+                          setPaymentMethod('cod');
+                          setValidationError(null);
+                        }}
+                        className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                           paymentMethod === 'cod'
                             ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
                             : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          checked={paymentMethod === 'cod'}
-                          onChange={() => setPaymentMethod('cod')}
-                          className="mt-1 accent-[#06281E]"
-                        />
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            paymentMethod === 'cod' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
+                          }`}
+                        >
+                          {paymentMethod === 'cod' && (
+                            <span className="w-2 h-2 rounded-full bg-[#06281E]" />
+                          )}
+                        </span>
                         <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
                           <Banknote className="w-4 h-4 text-[#06281E]" />
                         </div>
-                        <div className="min-w-0">
-                          <span className="font-bold block text-stone-900">Cash on Delivery (COD)</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-stone-900">Cash on Delivery (COD)</span>
+                            {paymentMethod === 'cod' && (
+                              <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
+                            )}
+                          </span>
                           <span className="text-[11px] text-stone-500 block leading-snug">
                             Pay easily with cash when your order arrives or at store pickup
                           </span>
                         </div>
-                      </label>
+                      </button>
 
                       <div
-                        className={`p-3 rounded-xl border transition-colors ${
+                        className={`rounded-xl border transition-colors ${
                           paymentMethod === 'upi'
                             ? 'bg-emerald-50/80 border-[#06281E] text-emerald-950 ring-1 ring-[#06281E]'
                             : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-white'
                         }`}
                       >
-                        <label className="flex items-start gap-3 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={paymentMethod === 'upi'}
-                            onChange={() => setPaymentMethod('upi')}
-                            className="mt-1 accent-[#06281E]"
-                          />
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === 'upi'}
+                          onClick={() => {
+                            setPaymentMethod('upi');
+                            setValidationError(null);
+                          }}
+                          className="w-full text-left flex items-start gap-3 p-3 cursor-pointer"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'upi' ? 'border-[#06281E]' : 'border-stone-400 bg-white'
+                            }`}
+                          >
+                            {paymentMethod === 'upi' && (
+                              <span className="w-2 h-2 rounded-full bg-[#06281E]" />
+                            )}
+                          </span>
                           <div className="w-8 h-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center shrink-0">
                             <Smartphone className="w-4 h-4 text-[#06281E]" />
                           </div>
-                          <div className="min-w-0">
-                            <span className="font-bold block text-stone-900">Online Payment</span>
+                          <div className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-stone-900">Online Payment</span>
+                              {paymentMethod === 'upi' && (
+                                <span className="text-[10px] font-semibold text-[#06281E]">Selected</span>
+                              )}
+                            </span>
                             <span className="text-[11px] text-stone-500 block leading-snug">
                               UPI (GPay / PhonePe / Paytm), Debit/Credit Card &amp; NetBanking
                             </span>
                           </div>
-                        </label>
+                        </button>
 
                         {paymentMethod === 'upi' && (
-                          <div className="mt-2.5 pl-6 space-y-2">
+                          <div className="px-3 pb-3 pl-9 space-y-2">
                             <div className="flex flex-wrap gap-1.5">
                               {(['UPI', 'Card', 'NetBanking'] as const).map((pref) => (
                                 <button
@@ -933,6 +965,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {storeSettings.onlineOrderingPaused && (
                 <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-medium leading-snug">
                   Online ordering is temporarily paused. Please visit {SHOP_INFO.address} or call {SHOP_INFO.phones[0]}.
+                </div>
+              )}
+
+              {validationError && (
+                <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-[11px] font-medium leading-snug">
+                  {validationError}
                 </div>
               )}
 
