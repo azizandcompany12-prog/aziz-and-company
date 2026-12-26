@@ -107,8 +107,14 @@ export const Header: React.FC<HeaderProps> = ({
               className="hidden lg:flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
               aria-label="Aziz&co. Home"
             >
-              <span className="font-serif text-[28px] leading-none font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors">
+              <span className="font-serif text-[28px] leading-none font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors inline-flex items-start">
                 Aziz&amp;co.
+                <sup
+                  aria-hidden="true"
+                  className="font-sans text-[11px] font-semibold leading-none text-[#EBC986] ml-0.5 mt-0.5"
+                >
+                  ™
+                </sup>
               </span>
             </button>
           </div>
@@ -120,8 +126,14 @@ export const Header: React.FC<HeaderProps> = ({
             className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center justify-center focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
             aria-label="Aziz&co. Home"
           >
-            <span className="font-serif text-[26px] sm:text-[28px] leading-none font-bold tracking-[0.03em] text-white">
+            <span className="font-serif text-[26px] sm:text-[28px] leading-none font-bold tracking-[0.03em] text-white inline-flex items-start">
               Aziz&amp;co.
+              <sup
+                aria-hidden="true"
+                className="font-sans text-[10px] sm:text-[11px] font-semibold leading-none text-[#EBC986] ml-0.5 mt-0.5"
+              >
+                ™
+              </sup>
             </span>
           </button>
 
