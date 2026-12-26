@@ -25,6 +25,21 @@ export function isOwnerEmail(email: string | null | undefined): boolean {
   return email.trim().toLowerCase() === OWNER_EMAIL;
 }
 
+const SAFE_IMAGE_URL_RE = /^(data:image\/(jpeg|jpg|png|webp);base64,|https:\/\/|\/)/i;
+const SAFE_RASTER_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,/i;
+
+function sanitizeImageUrl(url: unknown): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  return SAFE_IMAGE_URL_RE.test(trimmed) ? trimmed : '';
+}
+
+function sanitizeDataImageUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const trimmed = url.trim();
+  return SAFE_RASTER_DATA_URL_RE.test(trimmed) ? trimmed : undefined;
+}
+
 // DB row mappers (keep camelCase app models cleanly isolated from snake_case columns)
 interface OrderRow {
   id: string;
@@ -109,7 +124,21 @@ export function rowToOrder(row: OrderRow): Order {
     id: row.id,
     userId: row.user_id || undefined,
     createdAt: row.created_at,
-    items: Array.isArray(row.items) ? row.items : [],
+    items: Array.isArray(row.items)
+      ? row.items.map((it) => ({
+          ...it,
+          product: it?.product
+            ? {
+                ...it.product,
+                image: sanitizeImageUrl(it.product.image),
+                backImage: it.product.backImage ? sanitizeImageUrl(it.product.backImage) : undefined,
+                galleryImages: Array.isArray(it.product.galleryImages)
+                  ? it.product.galleryImages.map(sanitizeImageUrl).filter(Boolean)
+                  : undefined,
+              }
+            : it?.product,
+        }))
+      : [],
     subtotal: Number(row.subtotal) || 0,
     deliveryFee: Number(row.delivery_fee) || 0,
     gstEnabled: typeof row.gst_enabled === 'boolean' ? row.gst_enabled : undefined,
@@ -195,7 +224,7 @@ export function rowToQuote(row: QuoteRow): WeddingQuoteRecord {
     urgentDispatch: Boolean(row.urgent_dispatch),
     status: row.status,
     estimatedCost: Number(row.estimated_cost) || 0,
-    attachedListPhoto: row.attached_list_photo || undefined,
+    attachedListPhoto: sanitizeDataImageUrl(row.attached_list_photo),
     source: row.source || 'manual',
   };
 }
@@ -232,9 +261,7 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
   if (typeof row.discount_value === 'number') patch.discountValue = row.discount_value;
   if (typeof row.offer_popup_enabled === 'boolean') patch.offerPopupEnabled = row.offer_popup_enabled;
   if (typeof row.offer_popup_image === 'string') {
-    const img = row.offer_popup_image.trim();
-    patch.offerPopupImage =
-      !img || /^(data:image\/(jpeg|jpg|png|webp);base64,|https:\/\/|\/)/i.test(img) ? img : '';
+    patch.offerPopupImage = sanitizeImageUrl(row.offer_popup_image);
   }
   if (typeof row.offer_popup_title === 'string') patch.offerPopupTitle = row.offer_popup_title;
   if (

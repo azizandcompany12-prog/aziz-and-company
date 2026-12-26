@@ -19,7 +19,7 @@ import {
   Package
 } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
-import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import { SHOP_INFO } from '../lib/deliveryZone';
 import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
 import { getProductBackLabelInfo } from '../data/productBackLabels';
 import { VariantOption } from '../lib/productVariants';
@@ -57,7 +57,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
   relatedProducts,
   isWishlisted,
   qtyInCart,
-  storeSettings = DEFAULT_STORE_SETTINGS,
   onBack,
   onSelectProduct,
   onToggleWishlist,
@@ -105,7 +104,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
     }
   };
 
-  const gstRate = getProductGstRate(product, storeSettings);
   const discountPct =
     !product.pricePending && product.mrp > product.price
       ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
@@ -486,14 +484,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
                     <span>Per <strong className="text-stone-800">{product.unit}</strong> ({product.packageSize})</span>
-                    {storeSettings.gstEnabled && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono font-semibold text-stone-800">
-                          {gstRate === 0 ? '0% GST (Exempt)' : `+${gstRate}% GST applicable`}
-                        </span>
-                      </>
-                    )}
                   </div>
                 </>
               )}
@@ -669,12 +659,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                       <td className="py-2.5 px-4 text-stone-900">{product.origin}</td>
                     </tr>
                   )}
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">GST Rate</th>
-                    <td className="py-2.5 px-4 text-stone-900 font-mono">
-                      {storeSettings.gstEnabled ? (gstRate === 0 ? '0% GST' : `${gstRate}% GST`) : 'Disabled'}
-                    </td>
-                  </tr>
                   <tr>
                     <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Sold By</th>
                     <td className="py-2.5 px-4 text-stone-900">{SHOP_INFO.name} (Est. 1977)</td>

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Package, ShieldAlert, ShoppingBag, Plus, Minus, ArrowRight, Truck, Sparkles } from 'lucide-react';
 import { Product, StoreSettings } from '../types';
-import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import { SHOP_INFO } from '../lib/deliveryZone';
 import { getFunctionGroup, sortFunctionProducts } from '../lib/productSorting';
 
 interface WeddingBulkSectionProps {
@@ -30,7 +30,6 @@ const FUNCTION_TABS: { id: FunctionFilter; label: string }[] = [
 export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(({
   products,
   cartQuantities = {},
-  storeSettings = DEFAULT_STORE_SETTINGS,
   onAddToCart,
   onUpdateQuantity,
   onSelectForQuote,
@@ -148,7 +147,6 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5 lg:gap-6">
           {visibleProducts.map((product) => {
             const qtyInCart = cartQuantities[product.id] || 0;
-            const gstRate = getProductGstRate(product, storeSettings);
             const isEdgeToEdgePhoto =
               product.image.includes('item_shah_zeera') ||
               product.image.includes('item_cinnamon_only') ||
@@ -244,7 +242,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                             )}
                           </div>
                           <span className="text-[10px] text-emerald-300/80 font-mono whitespace-nowrap">
-                            /{product.unit}{storeSettings.gstEnabled ? ` · ${gstRate === 0 ? '0%' : `+${gstRate}%`} GST` : ''}
+                            /{product.unit}
                           </span>
                         </div>
 

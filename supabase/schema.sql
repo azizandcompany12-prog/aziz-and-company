@@ -434,5 +434,85 @@ alter table public.store_settings drop constraint if exists store_settings_offer
 alter table public.store_settings add constraint store_settings_offer_popup_link_check
   check (offer_popup_link_page in ('none', 'daily', 'functions', 'budget', 'quote'));
 
--- 12. Refresh PostgREST schema cache immediately
+-- 12. Extra Security Hardening (safe to re-run on existing databases)
+-- Verify owner email is confirmed inside auth.users (prevents unverified-email impersonation)
+create or replace function public.is_az_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select exists (
+    select 1
+    from auth.users u
+    where u.id = auth.uid()
+      and u.email_confirmed_at is not null
+      and lower(coalesce(u.email, '')) = 'azizandcompany12@gmail.com'
+  );
+$$;
+
+revoke all on function public.is_az_owner() from public;
+grant execute on function public.is_az_owner() to anon, authenticated;
+
+-- Tighten orders INSERT policy with payload size caps to prevent spam/storage bloat
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= 2000
+    and grand_total >= 0
+    and delivery_fee = 0
+    and octet_length(coalesce(items::text, '')) <= 50000
+    and length(trim(coalesce(customer_name, ''))) between 1 and 120
+    and length(trim(coalesce(customer_phone, ''))) between 6 and 30
+    and length(coalesce(customer_address, '')) <= 500
+    and length(coalesce(area_label, '')) <= 120
+    and length(coalesce(pincode, '')) <= 12
+    and length(coalesce(order_notes, '')) <= 1000
+    and (user_id is null or user_id = auth.uid())
+    and (
+      payment_status is null
+      or payment_status in ('cod', 'pending')
+      or (
+        payment_status = 'paid'
+        and razorpay_payment_id ~ '^pay_[A-Za-z0-9]+$'
+        and razorpay_order_id ~ '^order_[A-Za-z0-9]+$'
+      )
+    )
+  );
+
+-- Tighten quotes INSERT policy with payload caps and strict raster data-URI image check
+drop policy if exists "Public can submit quotes" on public.quotes;
+create policy "Public can submit quotes"
+  on public.quotes for insert
+  to anon, authenticated
+  with check (
+    status = 'Received'
+    and length(trim(coalesce(full_name, ''))) between 1 and 120
+    and length(trim(coalesce(phone_number, ''))) between 6 and 30
+    and length(coalesce(menu_type, '')) <= 120
+    and length(coalesce(delivery_location, '')) <= 200
+    and length(coalesce(custom_grocery_list, '')) <= 8000
+    and length(coalesce(attached_list_photo, '')) <= 1500000
+    and (
+      attached_list_photo is null
+      or attached_list_photo = ''
+      or attached_list_photo ~* '^data:image/(jpeg|jpg|png|webp);base64,'
+    )
+    and (user_id is null or user_id = auth.uid())
+  );
+
+-- Safe numeric range checks for store_settings
+alter table public.store_settings drop constraint if exists store_settings_gst_rate_range_check;
+alter table public.store_settings add constraint store_settings_gst_rate_range_check
+  check (default_gst_rate >= 0 and default_gst_rate <= 28);
+
+alter table public.store_settings drop constraint if exists store_settings_discount_nonneg_check;
+alter table public.store_settings add constraint store_settings_discount_nonneg_check
+  check (discount_value >= 0);
+
+-- 13. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

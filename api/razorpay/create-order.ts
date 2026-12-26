@@ -12,6 +12,8 @@ interface ApiResponse extends ServerResponse {
 
 const MIN_ORDER_RUPEES = 2000;
 const MAX_ORDER_RUPEES = 500000;
+const MAX_BODY_BYTES = 32 * 1024;
+const UPSTREAM_TIMEOUT_MS = 10_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -35,6 +37,8 @@ function isRateLimited(ip: string): boolean {
 }
 
 function isAllowedOrigin(req: ApiRequest): boolean {
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite === 'cross-site') return false;
   const origin = req.headers.origin;
   if (!origin || typeof origin !== 'string') return true;
   try {
@@ -69,17 +73,34 @@ function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
 
 async function readJsonBody(req: ApiRequest): Promise<Record<string, unknown>> {
   if (req.body && typeof req.body === 'object') {
+    const rawLen = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
+    if (rawLen > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
     return req.body as Record<string, unknown>;
   }
   if (typeof req.body === 'string' && req.body.trim()) {
+    if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
     return JSON.parse(req.body) as Record<string, unknown>;
   }
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let aborted = false;
     req.on('data', (chunk: Buffer | string) => {
-      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      if (aborted) return;
+      const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      totalBytes += buf.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        aborted = true;
+        chunks.length = 0;
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        return;
+      }
+      chunks.push(buf);
     });
     req.on('end', () => {
+      if (aborted) return;
       try {
         const raw = Buffer.concat(chunks).toString('utf8').trim();
         resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
@@ -131,20 +152,29 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let body: Record<string, unknown>;
   try {
     body = await readJsonBody(req);
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
+      sendJson(res, 413, { error: 'Request payload is too large.' });
+      return;
+    }
     sendJson(res, 400, { error: 'Invalid JSON request body.' });
     return;
   }
 
   const rawAmount = Number(body.amountRupees);
-  if (!Number.isFinite(rawAmount) || rawAmount < MIN_ORDER_RUPEES || rawAmount > MAX_ORDER_RUPEES) {
+  const amountPaise = Math.round(rawAmount * 100);
+  if (
+    !Number.isFinite(rawAmount) ||
+    rawAmount < MIN_ORDER_RUPEES ||
+    rawAmount > MAX_ORDER_RUPEES ||
+    !Number.isInteger(amountPaise) ||
+    Math.abs(rawAmount * 100 - amountPaise) > 1e-6
+  ) {
     sendJson(res, 400, {
       error: `Order amount must be between ₹${MIN_ORDER_RUPEES.toLocaleString('en-IN')} and ₹${MAX_ORDER_RUPEES.toLocaleString('en-IN')}.`,
     });
     return;
   }
-
-  const amountPaise = Math.round(rawAmount * 100);
   const rawReceipt = cleanText(body.receipt, 40);
   const receipt = /^[A-Za-z0-9_-]{1,40}$/.test(rawReceipt) ? rawReceipt : `AZ-${Date.now()}`;
   const customerName = cleanText(body.customerName, 80);
@@ -156,6 +186,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       headers: {
         Authorization: authHeader,
         'Content-Type': 'application/json',

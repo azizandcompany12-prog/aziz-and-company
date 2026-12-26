@@ -6,7 +6,6 @@ import {
   SHOP_INFO,
   calculateCartBill,
   formatPaymentLabel,
-  getProductGstRate,
   parseLocationLabel,
   isPincodeWithinFiveKm
 } from '../lib/deliveryZone';
@@ -397,12 +396,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <span className="text-stone-500">Delivery Window:</span>
                     <span className="font-medium text-stone-800">{lastPlacedOrder.estimatedDelivery}</span>
                   </div>
-                  {lastPlacedOrder.gstAmount && lastPlacedOrder.gstAmount > 0 ? (
-                    <div className="flex justify-between border-b border-stone-200 pb-2">
-                      <span className="text-stone-500">GST ({lastPlacedOrder.gstBreakdown?.gstRate ?? 5}% on taxable items):</span>
-                      <span className="font-mono text-stone-900">+₹{lastPlacedOrder.gstAmount.toLocaleString('en-IN')}</span>
-                    </div>
-                  ) : null}
                   {lastPlacedOrder.discountAmount && lastPlacedOrder.discountAmount > 0 ? (
                     <div className="flex justify-between border-b border-stone-200 pb-2">
                       <span className="text-stone-500">{lastPlacedOrder.discountLabel || 'Discount'}:</span>
@@ -826,20 +819,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 {/* Scrollable Bill Summary inside Delivery Step */}
                 <div className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF9F5] space-y-1.5 text-xs text-stone-600">
-                  <div className="flex justify-between gap-2">
-                    <span>Groceries Subtotal</span>
-                    <span className="font-mono font-semibold text-stone-900 tabular-nums">
-                      ₹{subtotal.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  {bill.gstEnabled ? (
-                    <div className="flex justify-between gap-2">
-                      <span>GST ({bill.defaultGstRate}% on taxable items)</span>
-                      <span className="font-mono font-semibold text-stone-900 tabular-nums">
-                        +₹{bill.gstAmount.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  ) : null}
                   {bill.discountAmount > 0 && (
                     <div className="flex justify-between gap-2 text-emerald-800 font-semibold">
                       <span>{bill.discountLabel || 'Discount'}</span>
@@ -929,11 +908,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <span className="text-[11px] text-stone-400">
                           each
                         </span>
-                        {bill.gstEnabled && (
-                          <span className="text-[10px] font-mono text-stone-500">
-                            · GST {getProductGstRate(item.product, storeSettings)}%
-                          </span>
-                        )}
                       </div>
                     </div>
 
@@ -1028,33 +1002,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 {/* Scrollable Full Bill Breakdown */}
                 <div className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF9F5] space-y-1.5 text-xs text-stone-600">
-                  <div className="flex justify-between gap-2">
-                    <span>Groceries Subtotal</span>
-                    <span className="font-mono font-semibold text-stone-900 tabular-nums">
-                      ₹{subtotal.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  {bill.gstEnabled ? (
-                    <>
-                      {bill.zeroRatedSubtotal > 0 && (
-                        <div className="flex justify-between gap-2 text-[11px] text-stone-500">
-                          <span>Atta &amp; Pulses (0% GST)</span>
-                          <span className="font-mono tabular-nums">₹{bill.zeroRatedSubtotal.toLocaleString('en-IN')} · ₹0 GST</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between gap-2">
-                        <span>GST ({bill.defaultGstRate}% on other items)</span>
-                        <span className="font-mono font-semibold text-stone-900 tabular-nums">
-                          +₹{bill.gstAmount.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex justify-between gap-2 text-[11px] text-stone-500">
-                      <span>GST</span>
-                      <span className="font-mono">Not applied</span>
-                    </div>
-                  )}
                   {bill.discountAmount > 0 && (
                     <div className="flex justify-between gap-2 text-emerald-800 font-semibold">
                       <span>{bill.discountLabel || 'Discount'}</span>

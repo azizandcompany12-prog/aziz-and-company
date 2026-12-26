@@ -310,8 +310,12 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('az_store_settings', JSON.stringify(storeSettings));
-      if (!isSupabaseConfigured) {
+      if (isSupabaseConfigured) {
+        const { ownerPin: _omitPin, ...safeSettings } = storeSettings;
+        localStorage.setItem('az_store_settings', JSON.stringify(safeSettings));
+        localStorage.removeItem('az_owner_pin');
+      } else {
+        localStorage.setItem('az_store_settings', JSON.stringify(storeSettings));
         localStorage.setItem('az_owner_pin', storeSettings.ownerPin);
       }
     } catch (e) {

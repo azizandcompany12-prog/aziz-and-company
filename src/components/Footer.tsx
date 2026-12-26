@@ -148,10 +148,6 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <span>GSTIN: <span className="font-mono text-stone-200">{SHOP_INFO.gstin}</span> ({SHOP_INFO.tradeName})</span>
               </div>
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>0% GST on Atta &amp; Pulses · 5% GST on other items</span>
-              </div>
             </div>
 
             <div className="pt-2 flex items-center gap-2.5 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5">

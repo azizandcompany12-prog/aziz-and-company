@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight } from 'lucide-react';
 import { Product, ProductCategory, StoreSettings } from '../types';
-import { DEFAULT_STORE_SETTINGS, SHOP_INFO, getProductGstRate } from '../lib/deliveryZone';
+import { SHOP_INFO } from '../lib/deliveryZone';
 import {
   CatalogFilter,
   isRetailRiceItem,
@@ -75,8 +75,6 @@ interface BestSellerStyleCardProps {
   onSelectVariant: (productId: string) => void;
   isWishlisted: boolean;
   qtyInCart: number;
-  gstRate: number;
-  gstEnabled: boolean;
   onToggleWishlist?: (productId: string) => void;
   onQuickAdd: (product: Product) => void;
   onUpdateQuantity?: (productId: string, quantity: number) => void;
@@ -93,8 +91,6 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   onSelectVariant,
   isWishlisted,
   qtyInCart,
-  gstRate,
-  gstEnabled,
   onToggleWishlist,
   onQuickAdd,
   onUpdateQuantity,
@@ -222,11 +218,6 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
                 </span>
               )}
             </div>
-            {gstEnabled && (
-              <span className="text-[9px] sm:text-[10px] font-mono text-stone-500">
-                {gstRate === 0 ? '0% GST' : `+${gstRate}% GST`}
-              </span>
-            )}
           </div>
         )}
 
@@ -286,7 +277,6 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   products,
   wishlist = [],
   cartQuantities = {},
-  storeSettings = DEFAULT_STORE_SETTINGS,
   onToggleWishlist,
   onAddToCart,
   onUpdateQuantity,
@@ -562,8 +552,6 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                           }
                           isWishlisted={wishlist.includes(activeProduct.id)}
                           qtyInCart={cartQuantities[activeProduct.id] || 0}
-                          gstRate={getProductGstRate(activeProduct, storeSettings)}
-                          gstEnabled={storeSettings.gstEnabled}
                           onToggleWishlist={onToggleWishlist}
                           onQuickAdd={handleQuickAdd}
                           onUpdateQuantity={onUpdateQuantity}
@@ -608,8 +596,6 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   }
                   isWishlisted={wishlist.includes(activeProduct.id)}
                   qtyInCart={cartQuantities[activeProduct.id] || 0}
-                  gstRate={getProductGstRate(activeProduct, storeSettings)}
-                  gstEnabled={storeSettings.gstEnabled}
                   onToggleWishlist={onToggleWishlist}
                   onQuickAdd={handleQuickAdd}
                   onUpdateQuantity={onUpdateQuantity}

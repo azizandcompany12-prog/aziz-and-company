@@ -240,8 +240,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setAuthError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setAuthError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setAuthError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -313,8 +313,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (!supabase) return;
     setAuthError('');
     setAuthSuccess('');
-    if (newPassword.length < 6) {
-      setAuthError('New password must be at least 6 characters.');
+    if (newPassword.length < 8) {
+      setAuthError('New password must be at least 8 characters.');
       return;
     }
     if (newPassword !== newPasswordConfirm) {
@@ -399,7 +399,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <form onSubmit={handleUpdateRecoveredPassword} className="space-y-3.5">
               <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 text-xs text-[#06281E] flex items-center gap-2">
                 <KeyRound className="w-4 h-4 shrink-0" />
-                <span>Enter your new password below (minimum 6 characters).</span>
+                <span>Enter your new password below (minimum 8 characters).</span>
               </div>
 
               {authError && (
@@ -417,7 +417,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="At least 8 characters"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                     required
                   />
@@ -749,7 +749,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           autoComplete="new-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Password (min 6 characters)"
+                          placeholder="Password (min 8 characters)"
                           className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-stone-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                           required
                         />
