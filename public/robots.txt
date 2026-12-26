@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://azizco.store/sitemap.xml
+Sitemap: https://www.azizco.store/sitemap.xml
