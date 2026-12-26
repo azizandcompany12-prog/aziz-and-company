@@ -102,6 +102,65 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
 
   return (
     <div className="bg-white">
+      {/* 4B. SIMPLE 3-STEP HOW TO ORDER GUIDE (easy for elders & kids) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+        <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <h2 className="font-serif text-base sm:text-lg font-bold text-stone-900">
+              How to Order in 3 Easy Steps
+            </h2>
+            <a
+              href="tel:+917416188179"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-300 hover:border-[#06281E] text-[11px] sm:text-xs font-bold text-[#06281E] transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#06281E]" />
+              <span>Need Help? Call Shop</span>
+            </a>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3">
+              <span className="w-7 h-7 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">
+                  Pick Items
+                </p>
+                <p className="text-[11px] text-stone-600 mt-0.5 leading-snug">
+                  Tap <strong>+ Add</strong>, speak using the Mic, or take a photo of your list.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3">
+              <span className="w-7 h-7 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">
+                  Check Your Basket
+                </p>
+                <p className="text-[11px] text-stone-600 mt-0.5 leading-snug">
+                  Tap the green bar at the bottom to check items and weight (250 g, 500 g, 1 kg).
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3">
+              <span className="w-7 h-7 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                3
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">
+                  Choose Pay &amp; Done
+                </p>
+                <p className="text-[11px] text-stone-600 mt-0.5 leading-snug">
+                  Pick Cash on Delivery or Online Pay. Same-day delivery!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 5. SHOP BY CATEGORY (Balanced 2x4 mobile / 4x2 desktop with 8th 'See More' card) */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="flex items-end justify-between gap-3 mb-5">

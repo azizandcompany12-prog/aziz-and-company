@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
-import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight } from 'lucide-react';
+import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight, Mic, MicOff, X } from 'lucide-react';
 import { Product, ProductCategory, StoreSettings } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
+import { useVoiceSearch } from '../lib/useVoiceSearch';
 import {
   CatalogFilter,
   isRetailRiceItem,
@@ -82,7 +83,7 @@ interface BestSellerStyleCardProps {
   onOpenProduct?: (productId: string) => void;
 }
 
-const POPULAR_CHIPS = ['Basmati', 'Ghee', 'Gold Drop', 'Kaju', 'Badam', 'Elaichi', 'Atta', 'Dal', 'Sugar'];
+const POPULAR_CHIPS = ['Kaju', 'Badam', 'Rice', 'Dal', 'Atta', 'Oil', 'Sugar', 'Ghee', 'Tea', 'Elaichi'];
 
 const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
   product,
@@ -239,32 +240,32 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
             <span>Ask Rate</span>
           </button>
         ) : qtyInCart > 0 && onUpdateQuantity ? (
-          <div className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1 shadow-xs">
+          <div className="w-full h-9 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1 shadow-xs">
             <button
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart - 1)}
               aria-label={`Remove one ${product.name}`}
-              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
-              <Minus className="w-3.5 h-3.5 text-[#EBC986]" />
+              <Minus className="w-4 h-4 text-[#EBC986]" />
             </button>
-            <span className="text-xs font-bold font-mono tabular-nums">{qtyInCart}</span>
+            <span className="text-sm font-bold font-mono tabular-nums">{qtyInCart}</span>
             <button
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart + 1)}
               aria-label={`Add one more ${product.name}`}
-              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
-              <Plus className="w-3.5 h-3.5 text-[#EBC986]" />
+              <Plus className="w-4 h-4 text-[#EBC986]" />
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => onQuickAdd(product)}
-            className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
+            className="w-full h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>Add</span>
           </button>
         )}
@@ -296,6 +297,11 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   const setSelectedCategory = onSelectCategory ?? setInternalCategory;
   const searchQuery = controlledSearch ?? internalSearch;
   const setSearchQuery = onSearchChange ?? setInternalSearch;
+
+  const { supported: voiceSupported, isListening, errorMessage: voiceError, toggleListening } = useVoiceSearch((spoken) => {
+    setSelectedCategory('all');
+    setSearchQuery(spoken);
+  });
 
   const dailyProducts = useMemo(() => {
     return products.filter(p => !p.isBulk);
@@ -411,26 +417,62 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
             </h2>
           </div>
 
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative w-full md:w-80">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search dal, zeera, gold drop..."
+              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-12 py-2 text-sm bg-stone-50 border border-stone-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900 placeholder:text-stone-400"
+              className="w-full pl-9 pr-20 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900 placeholder:text-stone-400"
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+              {voiceSupported && (
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
+                  title={isListening ? 'Stop listening' : 'Speak item name'}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isListening
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-emerald-100 hover:bg-emerald-200 text-[#06281E]'
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                </button>
+              )}
+            </div>
           </div>
         </div>
+
+        {(isListening || voiceError) && (
+          <div
+            role={voiceError ? 'alert' : 'status'}
+            className={`mt-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+              isListening
+                ? 'bg-emerald-50 text-[#06281E] border border-emerald-200'
+                : 'bg-amber-50 text-amber-950 border border-amber-300'
+            }`}
+          >
+            <Mic className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isListening
+                ? 'Listening... say item name now (like kaju, rice, sugar)'
+                : voiceError}
+            </span>
+          </div>
+        )}
 
         {/* One-Tap Quick Search Chips */}
         <div className="pt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">

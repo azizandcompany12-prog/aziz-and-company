@@ -12,10 +12,16 @@ import {
   User,
   Camera,
   Wallet,
-  Bell
+  Bell,
+  Mic,
+  MicOff,
+  Phone,
+  Home,
+  LayoutGrid
 } from 'lucide-react';
 import { CartItem } from '../types';
 import { CatalogFilter } from '../lib/productSorting';
+import { useVoiceSearch } from '../lib/useVoiceSearch';
 
 export type HeaderPage = 'home' | 'daily' | 'functions' | 'budget' | 'quote' | 'product' | 'contact';
 
@@ -57,6 +63,16 @@ export const Header: React.FC<HeaderProps> = ({
   accountLabel
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const {
+    supported: voiceSupported,
+    isListening,
+    errorMessage: voiceError,
+    toggleListening
+  } = useVoiceSearch((spoken) => {
+    onSearchChange(spoken);
+    onNavigate('daily');
+  });
 
   const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
 
@@ -151,28 +167,28 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => handleNavClick('daily')}
               className={desktopLinkClass('daily')}
             >
-              Retail
+              Shop
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('functions')}
               className={desktopLinkClass('functions')}
             >
-              Functions
+              Weddings
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('budget')}
               className={desktopLinkClass('budget')}
             >
-              Budget List
+              Monthly List
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('quote')}
               className={desktopLinkClass('quote')}
             >
-              Event Quote
+              Ask Price
             </button>
             <button
               type="button"
@@ -232,17 +248,35 @@ export const Header: React.FC<HeaderProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search for products, dry fruits, or categories..."
-              className="w-full h-10 pl-10 pr-24 rounded-full bg-white text-stone-900 placeholder:text-stone-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner"
+              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal, sugar...'}
+              className={`w-full h-10 pl-10 rounded-full bg-white text-stone-900 placeholder:text-stone-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner ${
+                voiceSupported ? 'pr-28 sm:pr-40' : 'pr-20 sm:pr-32'
+              }`}
             />
             <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  className="text-[11px] font-semibold text-stone-500 hover:text-stone-900 px-1.5 py-1 cursor-pointer"
+                  aria-label="Clear search"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
                 >
-                  Clear
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {voiceSupported && (
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  title={isListening ? 'Stop listening' : 'Speak item name to search'}
+                  aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
+                  className={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                    isListening
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-[#06281E]'
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                 </button>
               )}
               <button
@@ -268,6 +302,24 @@ export const Header: React.FC<HeaderProps> = ({
             <ChevronDown className="w-3.5 h-3.5 text-emerald-200" />
           </button>
         </div>
+
+        {(isListening || voiceError) && (
+          <div
+            role={voiceError ? 'alert' : 'status'}
+            className={`mb-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+              isListening
+                ? 'bg-emerald-900/90 text-[#F5E1B5] border border-[#EBC986]/40'
+                : 'bg-amber-100 text-amber-950 border border-amber-300'
+            }`}
+          >
+            <Mic className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isListening
+                ? 'Listening... say item name now (like kaju, rice, sugar)'
+                : voiceError}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Left Slide-Over Navigation Drawer */}
@@ -294,112 +346,89 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </div>
 
-              <div className="p-4 space-y-5">
-                {/* Shop Modes */}
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 px-2">
-                    Shop By Mode
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('home')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'home' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
-                    }`}
-                  >
-                    <ShoppingBag className="w-4 h-4 text-[#06281E]" />
-                    <span>Home</span>
-                  </button>
+              <div className="p-3.5 space-y-4">
+                {/* Big Easy Top Actions */}
+                <div className="space-y-2">
                   <button
                     type="button"
                     onClick={() => handleNavClick('daily')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'daily' ? 'bg-emerald-50 text-[#06281E]' : 'text-[#06281E] hover:bg-emerald-50'
-                    }`}
+                    className="w-full py-3 px-4 rounded-2xl bg-[#06281E] hover:bg-[#0b3e2f] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                   >
-                    <ShoppingBag className="w-4 h-4 text-[#06281E]" />
-                    <span>Retail Shopping</span>
+                    <ShoppingBag className="w-4 h-4 text-[#EBC986]" />
+                    <span>Start Shopping</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('functions')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'functions' ? 'bg-rose-50 text-[#6B0F1A]' : 'text-[#6B0F1A] hover:bg-rose-50'
-                    }`}
-                  >
-                    <UtensilsCrossed className="w-4 h-4 text-[#6B0F1A]" />
-                    <span>Functions &amp; Events</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('budget')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'budget' ? 'bg-amber-50 text-[#06281E]' : 'text-[#06281E] hover:bg-amber-50/70'
-                    }`}
-                  >
-                    <Wallet className="w-4 h-4 text-[#9A6533]" />
-                    <span>Family Budget List</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      onOpenScanner();
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#EBF3EE] text-sm font-semibold text-[#06281E] cursor-pointer"
-                  >
-                    <Camera className="w-4 h-4 text-[#06281E]" />
-                    <span>Scan Written List</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('quote')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'quote' ? 'bg-amber-50 text-amber-900' : 'text-stone-800 hover:bg-stone-100'
-                    }`}
-                  >
-                    <UtensilsCrossed className="w-4 h-4 text-amber-700" />
-                    <span>Request Custom Quote</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('contact')}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-                      activePage === 'contact' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
-                    }`}
-                  >
-                    <MapPin className="w-4 h-4 text-emerald-800" />
-                    <span>Store Contact &amp; Hours</span>
-                  </button>
-                </div>
 
-                {/* Categories */}
-                <div className="space-y-1 pt-3 border-t border-stone-100">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 px-2">
-                    Categories
-                  </p>
-                  {[
-                    { label: 'All Daily Essentials', value: 'all' as CatalogFilter },
-                    { label: 'Rice', value: 'rice' as CatalogFilter },
-                    { label: 'Dals & Staples', value: 'pulses-staples' as CatalogFilter },
-                    { label: 'Atta & Grains', value: 'flour-grains' as CatalogFilter },
-                    { label: 'Dry Fruits & Nuts', value: 'dry-fruits' as CatalogFilter },
-                    { label: 'Tea & Pantry', value: 'pantry-snacks' as CatalogFilter },
-                    { label: 'Oils & Desi Ghee', value: 'oils-ghee' as CatalogFilter },
-                    { label: 'Spices & Saffron', value: 'spices-masalas' as CatalogFilter }
-                  ].map((cat) => (
+                  <div className="grid grid-cols-2 gap-2">
                     <button
-                      key={cat.value}
                       type="button"
-                      onClick={() => handleCategoryJump(cat.value)}
-                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onOpenScanner();
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-[#EBF3EE] border border-emerald-200 text-[#06281E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      {cat.label}
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>Photo List</span>
                     </button>
-                  ))}
+                    <a
+                      href="tel:+917416188179"
+                      className="py-2.5 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      <Phone className="w-4 h-4 text-[#9A6533] shrink-0" />
+                      <span>Call Shop</span>
+                    </a>
+                  </div>
                 </div>
 
-                {/* Account & Orders */}
+                {/* Big Picture Grid for Categories (easy for kids & elders) */}
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-stone-800 px-1">
+                    What do you need?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label: 'Rice', value: 'rice' as CatalogFilter, img: '/images/item_basmati_rice.jpg' },
+                      { label: 'Dals', value: 'pulses-staples' as CatalogFilter, img: '/images/item_toor_dal.jpg' },
+                      { label: 'Atta', value: 'flour-grains' as CatalogFilter, img: '/images/brand_aashirvaad_atta.jpg' },
+                      { label: 'Dry Fruits', value: 'dry-fruits' as CatalogFilter, img: '/images/bowl_cashew_w320.jpg' },
+                      { label: 'Oils & Ghee', value: 'oils-ghee' as CatalogFilter, img: '/images/brand_gold_drop_oil.jpg' },
+                      { label: 'Spices', value: 'spices-masalas' as CatalogFilter, img: '/images/item_cumin_seeds.jpg' },
+                      { label: 'Tea & Snacks', value: 'pantry-snacks' as CatalogFilter, img: '/images/item_tea_leaves.jpg' },
+                    ].map((cat) => (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        onClick={() => handleCategoryJump(cat.value)}
+                        className="flex items-center gap-2 p-2 rounded-xl bg-[#FAF9F5] hover:bg-emerald-50 border border-stone-200 hover:border-[#06281E] text-left cursor-pointer transition-colors"
+                      >
+                        <img
+                          src={cat.img}
+                          alt={cat.label}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-10 h-10 rounded-lg bg-white border border-stone-100 object-contain p-0.5 shrink-0"
+                        />
+                        <span className="text-xs font-bold text-stone-900 leading-tight">
+                          {cat.label}
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryJump('all')}
+                      className="flex items-center gap-2 p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left cursor-pointer transition-colors"
+                    >
+                      <span className="w-10 h-10 rounded-lg bg-white border border-emerald-100 flex items-center justify-center shrink-0">
+                        <LayoutGrid className="w-5 h-5 text-[#06281E]" />
+                      </span>
+                      <span className="text-xs font-bold text-[#06281E] leading-tight">
+                        All Items
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Simple Big Buttons for Everything Else */}
                 <div className="space-y-1.5 pt-3 border-t border-stone-100">
                   <button
                     type="button"
@@ -407,14 +436,72 @@ export const Header: React.FC<HeaderProps> = ({
                       setDrawerOpen(false);
                       onOpenOrders();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-semibold text-stone-900 cursor-pointer"
+                    className="w-full flex items-center justify-between px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 cursor-pointer"
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-2.5">
                       <PackageCheck className="w-4 h-4 text-[#06281E]" />
-                      <span>My Orders &amp; Quotes</span>
+                      <span>My Orders</span>
                     </span>
-                    <span className="font-mono text-[#06281E]">{ordersCount}</span>
+                    <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-[#06281E]">
+                      {ordersCount}
+                    </span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('home')}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'home' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <Home className="w-4 h-4 text-[#06281E]" />
+                    <span>Home Page</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('functions')}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'functions' ? 'bg-rose-50 text-[#6B0F1A]' : 'text-[#6B0F1A] hover:bg-rose-50'
+                    }`}
+                  >
+                    <UtensilsCrossed className="w-4 h-4 text-[#6B0F1A]" />
+                    <span>Weddings &amp; Events</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('budget')}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'budget' ? 'bg-amber-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <Wallet className="w-4 h-4 text-[#9A6533]" />
+                    <span>Monthly List</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('quote')}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'quote' ? 'bg-amber-50 text-amber-900' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <UtensilsCrossed className="w-4 h-4 text-amber-700" />
+                    <span>Ask for Price</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('contact')}
+                    className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+                      activePage === 'contact' ? 'bg-emerald-50 text-[#06281E]' : 'text-stone-800 hover:bg-stone-100'
+                    }`}
+                  >
+                    <MapPin className="w-4 h-4 text-emerald-800" />
+                    <span>Shop Address &amp; Hours</span>
+                  </button>
+
                   {onOpenNotifications && (
                     <button
                       type="button"
@@ -422,29 +509,28 @@ export const Header: React.FC<HeaderProps> = ({
                         setDrawerOpen(false);
                         onOpenNotifications();
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer"
                     >
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2.5">
                         <Bell className="w-4 h-4 text-[#06281E]" />
-                        <span>Store Updates &amp; Offers</span>
+                        <span>Offers &amp; Updates</span>
                       </span>
                       {hasUnreadNotifications && (
-                        <span className="w-2 h-2 rounded-full bg-[#D99B26]" aria-hidden="true" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#D99B26]" aria-hidden="true" />
                       )}
                     </button>
                   )}
+
                   <button
                     type="button"
                     onClick={() => {
                       setDrawerOpen(false);
                       onOpenAccount();
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer min-w-0"
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <User className={`w-4 h-4 shrink-0 ${accountLabel ? 'text-[#06281E]' : 'text-stone-500'}`} />
-                      <span className="truncate">{accountLabel ? `Account · ${accountLabel}` : 'Sign In / Account'}</span>
-                    </span>
+                    <User className={`w-4 h-4 shrink-0 ${accountLabel ? 'text-[#06281E]' : 'text-stone-500'}`} />
+                    <span className="truncate">{accountLabel ? accountLabel : 'My Account / Sign In'}</span>
                   </button>
                 </div>
               </div>

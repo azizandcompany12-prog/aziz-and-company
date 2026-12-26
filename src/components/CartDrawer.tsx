@@ -143,16 +143,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setValidationError(`Orders below ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')} cannot be placed online. Please visit our store directly.`);
       return;
     }
-    if (!customerName.trim() || !customerPhone.trim()) {
-      setValidationError('Please enter your name and contact phone number.');
+    if (!customerName.trim()) {
+      setValidationError('Please type your name.');
+      return;
+    }
+    if (!customerPhone.trim()) {
+      setValidationError('Please type your phone number.');
       return;
     }
     if (deliveryMode === 'delivery' && !customerAddress.trim()) {
-      setValidationError('Please enter your delivery street / venue address.');
+      setValidationError('Please type your home address.');
       return;
     }
     if (deliveryMode === 'delivery' && !withinFiveKm) {
-      setValidationError('There is no delivery outside 5 km (even paid). Please confirm your address is within 5 km of Alinagar, Jahanuma Road, or choose Store Pickup.');
+      setValidationError('Please tick the 5 km box above, or tap "I Will Pick Up".');
       return;
     }
 
@@ -290,13 +294,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 )}
               </div>
 
-              <button
-                onClick={handleCloseAndReset}
-                className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200 transition-colors cursor-pointer"
-                aria-label="Close cart"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <a
+                  href="tel:+917416188179"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white border border-stone-200 hover:border-[#06281E] text-[11px] font-bold text-[#06281E] transition-colors whitespace-nowrap"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>Call Help</span>
+                </a>
+                <button
+                  onClick={handleCloseAndReset}
+                  className="p-2 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200 transition-colors cursor-pointer"
+                  aria-label="Close cart"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {checkoutStep !== 'success' && cart.length > 0 && (
@@ -314,7 +327,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
                     checkoutStep === 'cart' ? 'bg-[#06281E] text-[#EBC986]' : 'bg-emerald-100 text-emerald-800'
                   }`}>1</span>
-                  <span>Basket</span>
+                  <span>Items</span>
                 </button>
                 <span className="flex-1 h-px bg-stone-200" />
                 <button
@@ -342,7 +355,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-stone-200 text-stone-500'
                   }`}>2</span>
-                  <span>Payment</span>
+                  <span>Pay</span>
                 </button>
                 <span className="flex-1 h-px bg-stone-200" />
                 <span className={`flex items-center gap-1 ${
@@ -351,7 +364,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <span className={`w-4 h-4 rounded-full text-[10px] font-mono flex items-center justify-center ${
                     checkoutStep === 'checkout' ? 'bg-[#06281E] text-[#EBC986]' : 'bg-stone-200 text-stone-500'
                   }`}>3</span>
-                  <span>Delivery</span>
+                  <span>Address</span>
                 </span>
               </div>
             )}
@@ -465,7 +478,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     }}
                     className="w-full py-3 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-xs sm:text-sm transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <span>View &amp; Track in My Orders Ledger</span>
+                    <span>See My Order</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
@@ -651,33 +664,33 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {/* Delivery Mode Toggle */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-stone-800 block">
-                    Fulfillment Method
+                    How do you want it?
                   </label>
                   <div className="grid grid-cols-2 gap-2 bg-stone-100 p-1 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setDeliveryMode('delivery')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`py-2.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         deliveryMode === 'delivery'
                           ? 'bg-white text-emerald-950 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       <Truck className="w-3.5 h-3.5" />
-                      <span>Free Delivery (≤5 km)</span>
+                      <span>Bring to Home</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setDeliveryMode('pickup')}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`py-2.5 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         deliveryMode === 'pickup'
                           ? 'bg-white text-emerald-950 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Store Pickup (Free)</span>
+                      <span>I Will Pick Up</span>
                     </button>
                   </div>
                 </div>
@@ -716,11 +729,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
 
                 {/* Recipient Details */}
-                <div className="space-y-2.5 pt-2">
+                <div className="space-y-3 pt-2">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
-                      <User className="w-3 h-3 text-stone-500" />
-                      <span>Full Name *</span>
+                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                      <User className="w-3.5 h-3.5 text-stone-500" />
+                      <span>Your Name *</span>
                     </label>
                     <input
                       type="text"
@@ -728,64 +741,69 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       placeholder="e.g. Mohd. Abdul Rahman"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
-                      <Phone className="w-3 h-3 text-stone-500" />
-                      <span>Mobile Number *</span>
+                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 text-stone-500" />
+                      <span>Phone Number *</span>
                     </label>
                     <input
                       type="tel"
+                      inputMode="tel"
                       required
-                      placeholder="e.g. +91 74161 88179"
+                      placeholder="e.g. 98765 43210"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 text-sm font-mono bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                     />
                   </div>
 
                   {deliveryMode === 'delivery' && (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-stone-500" />
-                          <span>Delivery Address (Home, Banquet or Kitchen) *</span>
+                        <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-stone-500" />
+                          <span>Home Address *</span>
                         </label>
                         <textarea
                           required
                           rows={2}
-                          placeholder="House / Flat No, Street, Landmark, Area Pincode"
+                          placeholder="House No., Street, Landmark"
                           value={customerAddress}
                           onChange={(e) => setCustomerAddress(e.target.value)}
-                          className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none leading-relaxed"
+                          className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none leading-relaxed"
                         />
                       </div>
 
-                      <label className="flex items-start gap-2 text-[11px] text-stone-700 cursor-pointer select-none">
+                      <label className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer select-none transition-colors ${
+                        withinFiveKm
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                          : 'bg-amber-50/70 border-amber-300 text-stone-800'
+                      }`}>
                         <input
                           type="checkbox"
                           checked={withinFiveKm}
                           onChange={(e) => setWithinFiveKm(e.target.checked)}
-                          className="mt-0.5 accent-emerald-800"
+                          className="mt-0.5 w-4 h-4 accent-emerald-800 shrink-0"
                         />
-                        <span>I confirm this address is within <strong>5 km</strong> of 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad. (No delivery beyond 5 km, even paid.)</span>
+                        <span>My home is within <strong>5 km</strong> of Alinagar, Jahanuma Road. (Free delivery ≤5 km only; no delivery beyond 5 km.)</span>
                       </label>
                     </div>
                   )}
 
                   {/* Delivery Slot */}
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-stone-500" />
-                      <span>Preferred Delivery Slot</span>
+                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-stone-500" />
+                      <span>Delivery Time</span>
                     </label>
                     <select
                       value={deliverySlot}
                       onChange={(e) => setDeliverySlot(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                     >
                       {availableSlots.map((slot) => (
                         <option key={slot} value={slot}>{slot}</option>
@@ -793,7 +811,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </select>
                     {storeSettings.sameDayPaused ? (
                       <p className="text-[11px] text-amber-800">
-                        Same-day slots are full today — earliest delivery starts tomorrow morning.
+                        Today slots are full — earliest delivery starts tomorrow morning.
                       </p>
                     ) : (
                       <p className="text-[11px] text-emerald-800">
@@ -804,15 +822,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                   {/* Notes / Instructions */}
                   <div className="space-y-1 pt-1">
-                    <label className="text-xs text-stone-600 block">
-                      Special Delivery Instructions (Optional)
+                    <label className="text-xs font-semibold text-stone-700 block">
+                      Extra Note (Optional)
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Ring bell, unload near kitchen entrance"
+                      placeholder="e.g. Ring bell, call before coming"
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg focus:ring-1 focus:ring-emerald-800 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -885,8 +903,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {cart.map((item) => (
                   <div
                     key={item.product.id}
-                    className="p-3.5 rounded-xl border border-stone-200 bg-white flex items-start gap-3 justify-between shadow-2xs"
+                    className="p-3 rounded-xl border border-stone-200 bg-white flex items-center gap-2.5 justify-between shadow-2xs"
                   >
+                    <img
+                      src={item.product.image}
+                      alt={item.product.name}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-14 h-14 rounded-lg border border-stone-100 bg-stone-50 object-contain p-1 shrink-0"
+                    />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
                         <span className="font-mono">{item.product.packageSize}</span>
@@ -897,11 +923,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         )}
                       </div>
 
-                      <h4 className="text-xs sm:text-sm font-bold text-stone-900 truncate mt-0.5">
-                        {item.product.name}
+                      <h4 className="text-xs sm:text-sm font-bold text-stone-900 line-clamp-2 leading-snug mt-0.5">
+                        {item.product.shortName || item.product.name}
                       </h4>
 
-                      <div className="flex items-baseline gap-2 mt-1">
+                      <div className="flex items-baseline gap-1.5 mt-0.5">
                         <span className="text-xs font-mono font-bold text-stone-900 tabular-nums">
                           ₹{item.product.price.toLocaleString('en-IN')}
                         </span>
@@ -911,25 +937,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </div>
                     </div>
 
-                    {/* Stepper + Total + Remove */}
+                    {/* Bigger, easy-to-tap Stepper + Total + Remove */}
                     <div className="flex flex-col items-end gap-2 shrink-0">
-                      <div className="flex items-center border border-stone-200 rounded-md bg-stone-50 h-7">
+                      <div className="flex items-center border border-stone-300 rounded-lg bg-stone-50 h-8">
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
-                          className="w-6 h-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-l transition-colors"
+                          aria-label={`Remove one ${item.product.name}`}
+                          className="w-8 h-full flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-stone-200/70 rounded-l-lg transition-colors cursor-pointer"
                         >
-                          <Minus className="w-3 h-3" />
+                          <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="w-7 text-center text-xs font-mono font-bold text-stone-900">
+                        <span className="w-7 text-center text-xs font-mono font-bold text-stone-900 tabular-nums">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
-                          className="w-6 h-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-r transition-colors"
+                          aria-label={`Add one more ${item.product.name}`}
+                          className="w-8 h-full flex items-center justify-center text-stone-700 hover:text-stone-900 hover:bg-stone-200/70 rounded-r-lg transition-colors cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
@@ -940,7 +968,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onRemoveItem(item.product.id)}
-                          className="text-stone-400 hover:text-red-600 p-0.5 transition-colors cursor-pointer"
+                          aria-label={`Delete ${item.product.name}`}
+                          className="text-stone-400 hover:text-red-600 p-1 transition-colors cursor-pointer"
                           title="Remove item"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1079,7 +1108,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <span>Orders Paused</span>
                     ) : meetsMinimum ? (
                       <>
-                        <span>Choose Payment</span>
+                        <span>Next: Pay</span>
                         <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
                       </>
                     ) : (
@@ -1100,7 +1129,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         : 'bg-stone-200 text-stone-500 cursor-not-allowed'
                     }`}
                   >
-                    <span>Next: Delivery</span>
+                    <span>Next: Address</span>
                     <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
                   </button>
                 ) : (

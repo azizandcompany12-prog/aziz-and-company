@@ -27,7 +27,7 @@ async function startServer() {
     }
     res.setHeader(
       'Permissions-Policy',
-      'geolocation=(), microphone=(), camera=(self), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")'
+      'geolocation=(), microphone=(self), camera=(self), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")'
     );
     next();
   });
