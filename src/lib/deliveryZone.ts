@@ -9,7 +9,7 @@ export const SHOP_INFO = {
   phones: ['+91 74161 88179', '+91 97043 79729'],
   email: 'azizandcompany12@gmail.com',
   hours: 'Open daily 7:00 AM – 10:00 PM',
-  deliveryTime: 'Within 6 hours',
+  deliveryTime: 'Same-day delivery',
   minOnlineOrder: 2000,
   gstin: '36ALOPU8967D2Z8',
   fssai: '23626034002316',

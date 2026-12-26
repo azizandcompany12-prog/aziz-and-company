@@ -53,7 +53,6 @@ export const ContactPage: React.FC<ContactPageProps> = React.memo(({ onShopDaily
               <div>
                 <h2 className="font-bold text-stone-900 text-sm">Opening Hours</h2>
                 <p className="text-sm text-stone-700 mt-1">{SHOP_INFO.hours}</p>
-                <p className="text-xs text-emerald-800 mt-0.5 font-medium">Open 365 days including festivals</p>
               </div>
             </div>
           </div>
@@ -106,7 +105,7 @@ export const ContactPage: React.FC<ContactPageProps> = React.memo(({ onShopDaily
             </div>
             <div className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-1 text-xs text-stone-600 pt-1">
               <span className="inline-flex items-center gap-1">
-                <Truck className="w-3.5 h-3.5 text-[#06281E]" /> Free delivery ≤5 km within 6 hrs (Min ₹2,000)
+                <Truck className="w-3.5 h-3.5 text-[#06281E]" /> Free same-day delivery ≤5 km (Min ₹2,000)
               </span>
               <span className="inline-flex items-center gap-1">
                 <CreditCard className="w-3.5 h-3.5 text-[#06281E]" /> COD &amp; Online Payment

@@ -168,7 +168,7 @@ const HeroBannerCarousel: React.FC<{
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/12 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-amber-50">
               <Clock className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
-              <span>6-Hour Dispatch</span>
+              <span>Same-Day Delivery</span>
             </span>
           </div>
         </div>
@@ -508,7 +508,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-stone-900 leading-tight">Free Delivery</div>
-                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">≤5 km · Within 6 hrs</div>
+                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">≤5 km · Same-day delivery</div>
               </div>
             </div>
 

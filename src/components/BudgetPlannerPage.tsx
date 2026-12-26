@@ -371,7 +371,7 @@ export const BudgetPlannerPage: React.FC<BudgetPlannerPageProps> = React.memo(({
               <Truck className="w-3.5 h-3.5" />
               <span>
                 {liveTotal >= SHOP_INFO.minOnlineOrder
-                  ? `Free delivery ≤5 km (within 6 hrs)`
+                  ? `Free same-day delivery ≤5 km`
                   : `Add ₹${(SHOP_INFO.minOnlineOrder - liveTotal).toLocaleString('en-IN')} for ₹${SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')} min online order`}
               </span>
             </span>

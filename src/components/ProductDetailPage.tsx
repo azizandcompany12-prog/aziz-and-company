@@ -22,6 +22,7 @@ import { Product, StoreSettings } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
 import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
 import { getProductBackLabelInfo } from '../data/productBackLabels';
+import { buildProductSpecs } from '../lib/productSpecs';
 import { VariantOption } from '../lib/productVariants';
 
 interface ProductDetailPageProps {
@@ -67,11 +68,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
 }) => {
   const [activeSlide, setActiveSlide] = useState(0);
   const [selectedQty, setSelectedQty] = useState(1);
+  const [detailsTab, setDetailsTab] = useState<'specs' | 'manufacturer'>('specs');
   const galleryRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActiveSlide(0);
     setSelectedQty(1);
+    setDetailsTab('specs');
     if (galleryRef.current) {
       galleryRef.current.scrollTo({ left: 0, behavior: 'auto' });
     }
@@ -85,6 +88,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
     packageSize: product.packageSize,
     category: product.category,
   });
+  const specs = buildProductSpecs(product, backLabelInfo ?? undefined);
 
   const goToSlide = (idx: number) => {
     const clamped = Math.max(0, Math.min(slides.length - 1, idx));
@@ -601,7 +605,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">
                 <Truck className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-stone-900">Delivery Within 6 Hours</div>
+                  <div className="font-bold text-stone-900">Same-Day Delivery</div>
                   <div className="text-stone-600 mt-0.5">Free ≤5 km only (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). No delivery beyond 5 km.</div>
                 </div>
               </div>
@@ -628,12 +632,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               </div>
             </div>
 
-            {/* Product & Store Specifications Table */}
-            <div className="rounded-2xl border border-stone-200 overflow-hidden">
-              <div className="bg-stone-50 px-4 py-2.5 border-b border-stone-200 flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700 font-mono">
-                  Product &amp; Store Details
-                </h2>
+            {/* All Details: Specifications / Manufacturer info Tabs */}
+            <div className="rounded-2xl border border-stone-200 bg-white overflow-hidden">
+              <div className="px-4 pt-3.5 pb-3 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-stone-900">All details</h2>
                 <button
                   type="button"
                   onClick={() => goToSlide(fssaiSlideIndex)}
@@ -643,36 +645,145 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   <span>View FSSAI Photo</span>
                 </button>
               </div>
-              <table className="w-full text-xs">
-                <tbody className="divide-y divide-stone-100">
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50 w-2/5">Pack Size</th>
-                    <td className="py-2.5 px-4 text-stone-900 font-semibold">{product.packageSize}</td>
-                  </tr>
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Category</th>
-                    <td className="py-2.5 px-4 text-stone-900">{CATEGORY_LABELS[product.category] || product.category}</td>
-                  </tr>
-                  {product.origin && (
-                    <tr>
-                      <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Origin / Brand</th>
-                      <td className="py-2.5 px-4 text-stone-900">{product.origin}</td>
-                    </tr>
-                  )}
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">Sold By</th>
-                    <td className="py-2.5 px-4 text-stone-900">{SHOP_INFO.name} (Est. 1977)</td>
-                  </tr>
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">FSSAI Reg. No.</th>
-                    <td className="py-2.5 px-4 text-stone-900 font-mono tabular-nums">{SHOP_INFO.fssai}</td>
-                  </tr>
-                  <tr>
-                    <th className="py-2.5 px-4 text-left font-medium text-stone-500 bg-stone-50/50">GSTIN</th>
-                    <td className="py-2.5 px-4 text-stone-900 font-mono">{SHOP_INFO.gstin}</td>
-                  </tr>
-                </tbody>
-              </table>
+
+              <div className="px-4 pt-3 flex items-center gap-2" role="tablist" aria-label="Product details tabs">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={detailsTab === 'specs'}
+                  onClick={() => setDetailsTab('specs')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    detailsTab === 'specs'
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  }`}
+                >
+                  Specifications
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={detailsTab === 'manufacturer'}
+                  onClick={() => setDetailsTab('manufacturer')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    detailsTab === 'manufacturer'
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  }`}
+                >
+                  Manufacturer info
+                </button>
+              </div>
+
+              {detailsTab === 'specs' ? (
+                <div className="p-4 space-y-5 text-xs">
+                  {/* In the Box */}
+                  <div className="pb-4 border-b border-stone-100 space-y-1.5">
+                    <div className="font-bold text-stone-900">In the Box</div>
+                    <div>
+                      <div className="text-[11px] text-stone-500">Pack of</div>
+                      <div className="text-stone-900 font-medium mt-0.5">{specs.inTheBox.replace(/^Pack of\s+/i, '')}</div>
+                    </div>
+                  </div>
+
+                  {/* General 2-Column Grid */}
+                  <div className="space-y-3">
+                    <div className="font-bold text-stone-900">General</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                      <div>
+                        <div className="text-[11px] text-stone-500">Brand</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.brand}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Type</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.type}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Quantity</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.quantity}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Form</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.form}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">FSSAI Number</div>
+                        <div className="text-stone-900 font-mono tabular-nums mt-0.5">{specs.fssaiNumber}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Common Name</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.commonName}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Organic</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.organic}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Container Type</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.containerType}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Maximum Shelf Life</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.maxShelfLife}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Nutrient Content</div>
+                        <div className="text-stone-900 font-medium mt-0.5 leading-snug">{specs.nutrientContent}</div>
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <div className="text-[11px] text-stone-500">Model Name</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.modelName}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-stone-500">Net Quantity</div>
+                        <div className="text-stone-900 font-medium mt-0.5">{specs.netQuantity}</div>
+                      </div>
+                      <div className="col-span-2">
+                        <div className="text-[11px] text-stone-500">Ingredients</div>
+                        <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{specs.ingredients}</div>
+                      </div>
+                      <div className="col-span-2">
+                        <div className="text-[11px] text-stone-500">Storage</div>
+                        <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{specs.storage}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 space-y-3.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+                    <div>
+                      <div className="text-[11px] text-stone-500">Packed &amp; Sold By</div>
+                      <div className="text-stone-900 font-semibold mt-0.5">{SHOP_INFO.name} (Est. 1977)</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-500">Country of Origin</div>
+                      <div className="text-stone-900 font-medium mt-0.5">{specs.countryOfOrigin}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-500">FSSAI Reg. No.</div>
+                      <div className="text-stone-900 font-mono tabular-nums mt-0.5">{SHOP_INFO.fssai}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-500">GSTIN</div>
+                      <div className="text-stone-900 font-mono mt-0.5">{SHOP_INFO.gstin}</div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <div className="text-[11px] text-stone-500">Registered Address</div>
+                      <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{SHOP_INFO.registeredAddress}</div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <div className="text-[11px] text-stone-500">Customer Care</div>
+                      <div className="text-stone-900 font-medium mt-0.5">
+                        {SHOP_INFO.phones[0]} / {SHOP_INFO.phones[1]} · {SHOP_INFO.email}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-stone-500 pt-2 border-t border-stone-100 leading-relaxed">
+                    Batch details, shelf life, and printed manufacturer markings may vary slightly by pack — please check the physical label upon delivery.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 text-[11px] text-stone-500">

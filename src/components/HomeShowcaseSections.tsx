@@ -454,7 +454,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
             </div>
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-[#7A5415]">Step 3</div>
-              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Delivery in 6 hrs</h3>
+              <h3 className="text-sm font-bold text-stone-900 mt-0.5">Free Same-Day Delivery</h3>
               <p className="text-xs text-stone-600 mt-1 leading-relaxed">
                 Free doorstep delivery strictly within 5 km of our Alinagar shop, or free store pickup.
               </p>
