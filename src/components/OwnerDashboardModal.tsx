@@ -371,10 +371,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
     for (const o of orders) {
       statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
-      if (o.status === 'Cancelled') continue;
+      if (o.status !== 'Delivered') continue;
+      deliveredCount += 1;
       totalSales += o.grandTotal;
       if (o.createdAt.slice(0, 10) === todayKey) todaySales += o.grandTotal;
-      if (o.status === 'Delivered') deliveredCount += 1;
       for (const it of o.items) {
         const key = it.product.id;
         if (!itemMap[key]) {
@@ -1384,14 +1384,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
                       <div className="flex items-center justify-between text-xs text-stone-500">
-                        <span>Total Sales</span>
+                        <span>Delivered Sales</span>
                         <IndianRupee className="w-4 h-4 text-[#06281E]" />
                       </div>
                       <div className="text-xl sm:text-2xl font-bold font-mono text-[#06281E] tabular-nums">
                         ₹{metrics.totalSales.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[11px] text-emerald-700 font-medium tabular-nums">
-                        Today: ₹{metrics.todaySales.toLocaleString('en-IN')}
+                        Today: ₹{metrics.todaySales.toLocaleString('en-IN')} · delivered only
                       </div>
                     </div>
 
@@ -1404,7 +1404,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         {orders.length}
                       </div>
                       <div className="text-[11px] text-stone-500 tabular-nums">
-                        {metrics.deliveredCount} delivered
+                        {metrics.deliveredCount} delivered · {metrics.statusCounts.Cancelled} cancelled
                       </div>
                     </div>
 
@@ -1493,7 +1493,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </h3>
                       {metrics.topItems.length === 0 ? (
                         <p className="text-xs text-stone-500 py-6 text-center">
-                          Orders placed in the store will appear here automatically.
+                          Delivered orders will appear here automatically.
                         </p>
                       ) : (
                         <div className="divide-y divide-stone-100">
