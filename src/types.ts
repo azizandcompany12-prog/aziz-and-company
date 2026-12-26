@@ -32,6 +32,9 @@ export interface Product {
   galleryImages?: string[];
   description: string;
   origin?: string;
+  brand?: string;
+  shelfLife?: string;
+  ingredients?: string;
   weddingRecommended?: boolean;
   gstRate?: number;
 }

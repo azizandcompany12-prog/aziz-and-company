@@ -129,6 +129,8 @@ const CATEGORY_SHELF_LIFE: Record<string, string> = {
 };
 
 function inferBrand(product: Product): string {
+  const explicitBrand = (product.brand || '').trim();
+  if (explicitBrand) return explicitBrand;
   const haystack = `${product.name} ${product.origin || ''}`;
   for (const brand of KNOWN_BRANDS) {
     const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -267,11 +269,11 @@ export function buildProductSpecs(
     commonName: inferCommonName(product),
     organic: isOrganic ? 'Yes' : 'No',
     containerType: inferContainerType(product),
-    maxShelfLife: inferShelfLife(product),
+    maxShelfLife: (product.shelfLife || '').trim() || inferShelfLife(product),
     nutrientContent,
     modelName: product.name,
     netQuantity: product.packageSize,
-    ingredients: backLabelInfo?.ingredients || 'See pack label',
+    ingredients: (product.ingredients || '').trim() || backLabelInfo?.ingredients || 'See pack label',
     storage: backLabelInfo?.storage || 'Store in a cool, dry place away from sunlight.',
     countryOfOrigin: inferCountryOfOrigin(product),
   };

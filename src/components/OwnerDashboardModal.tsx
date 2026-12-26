@@ -220,6 +220,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [newBackImage, setNewBackImage] = useState<string>('');
   const [newGalleryImages, setNewGalleryImages] = useState<string[]>([]);
   const [newDescription, setNewDescription] = useState<string>('');
+  const [newBrand, setNewBrand] = useState<string>('');
+  const [newShelfLife, setNewShelfLife] = useState<string>('');
+  const [newIngredients, setNewIngredients] = useState<string>('');
   const [newFormError, setNewFormError] = useState('');
   const [photoTargetProductId, setPhotoTargetProductId] = useState<string | null>(null);
   const [photoTargetSlot, setPhotoTargetSlot] = useState<'front' | 'back' | 'extra'>('front');
@@ -623,7 +626,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       image: product.image,
       backImage: product.backImage || '',
       galleryImages: Array.isArray(product.galleryImages) ? [...product.galleryImages] : [],
-      description: product.description || ''
+      description: product.description || '',
+      brand: product.brand || '',
+      shelfLife: product.shelfLife || '',
+      ingredients: product.ingredients || ''
     });
   };
 
@@ -647,7 +653,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       image: editDraft.image || undefined,
       backImage: (editDraft.backImage || '').trim(),
       galleryImages: cleanExtras,
-      description: (editDraft.description || '').trim()
+      description: (editDraft.description || '').trim(),
+      brand: (editDraft.brand || '').trim(),
+      shelfLife: (editDraft.shelfLife || '').trim(),
+      ingredients: (editDraft.ingredients || '').trim()
     });
     setEditingProductId(null);
     setEditDraft({});
@@ -987,7 +996,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       description:
         trimmedDesc ||
         `${trimmedName} (${newSize.trim() || '1 pack'}). Quality-checked stock supplied directly by Aziz&co., Hyderabad.`,
-      origin: 'Aziz&co. Direct Stock'
+      brand: newBrand.trim() || undefined,
+      shelfLife: newShelfLife.trim() || undefined,
+      ingredients: newIngredients.trim() || undefined,
+      origin: newBrand.trim() || 'Aziz&co. Direct Stock'
     };
     onAddProduct(newItem);
     setNewName('');
@@ -1002,6 +1014,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewBackImage('');
     setNewGalleryImages([]);
     setNewDescription('');
+    setNewBrand('');
+    setNewShelfLife('');
+    setNewIngredients('');
     setNewFormError('');
     setShowAddForm(false);
     flashFeedback(`Added "${trimmedName}" to store`);
@@ -2344,6 +2359,40 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         </label>
                       </div>
 
+                      {/* Brand, Shelf Life & Ingredients for New Item */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Brand (optional)</span>
+                          <input
+                            type="text"
+                            value={newBrand}
+                            onChange={(e) => setNewBrand(e.target.value)}
+                            placeholder="e.g. Aashirvaad or Unbranded"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Shelf Life (optional)</span>
+                          <input
+                            type="text"
+                            value={newShelfLife}
+                            onChange={(e) => setNewShelfLife(e.target.value)}
+                            placeholder="e.g. 6 Months / 123 Days"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-semibold text-stone-700">Ingredients (optional)</span>
+                          <input
+                            type="text"
+                            value={newIngredients}
+                            onChange={(e) => setNewIngredients(e.target.value)}
+                            placeholder="e.g. 100% Raw Peanuts"
+                            className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          />
+                        </label>
+                      </div>
+
                       {/* Description for New Item */}
                       <label className="block space-y-1 text-xs">
                         <span className="font-semibold text-stone-700">Product Description</span>
@@ -2860,6 +2909,36 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     className="accent-[#06281E]"
                                   />
                                   <span className="text-[11px] font-medium text-stone-700">Ask rate</span>
+                                </label>
+                                <label className="sm:col-span-4 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Brand (optional)</span>
+                                  <input
+                                    type="text"
+                                    value={editDraft.brand ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, brand: e.target.value }))}
+                                    placeholder="Leave blank for auto / Unbranded"
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md"
+                                  />
+                                </label>
+                                <label className="sm:col-span-3 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Shelf Life (optional)</span>
+                                  <input
+                                    type="text"
+                                    value={editDraft.shelfLife ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, shelfLife: e.target.value }))}
+                                    placeholder="e.g. 6 Months"
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md"
+                                  />
+                                </label>
+                                <label className="sm:col-span-5 space-y-0.5">
+                                  <span className="text-[10px] font-semibold text-stone-500">Ingredients (optional)</span>
+                                  <input
+                                    type="text"
+                                    value={editDraft.ingredients ?? ''}
+                                    onChange={(e) => setEditDraft((d) => ({ ...d, ingredients: e.target.value }))}
+                                    placeholder="e.g. 100% Whole Wheat"
+                                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-md"
+                                  />
                                 </label>
                                 <label className="sm:col-span-10 space-y-0.5">
                                   <span className="text-[10px] font-semibold text-stone-500">Product Description</span>
