@@ -122,52 +122,56 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {categoryData.map((cat) => (
             <button
               key={cat.value}
               type="button"
               onClick={() => onSelectCategory(cat.value)}
-              className="group rounded-xl sm:rounded-2xl border border-stone-200/90 bg-[#FAF9F5] hover:bg-white hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 lg:p-2.5 transition-colors cursor-pointer flex flex-row sm:flex-col items-center gap-2.5 sm:gap-2 text-left sm:text-center"
+              className="group rounded-2xl border border-stone-200/90 bg-[#FAF9F5] hover:bg-white hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 lg:p-2.5 transition-colors cursor-pointer flex flex-col justify-between gap-2 text-left sm:text-center"
             >
-              <div className="w-12 h-12 sm:w-full sm:h-auto sm:aspect-square rounded-lg sm:rounded-xl bg-white border border-stone-100 overflow-hidden shrink-0">
+              <div className="w-full aspect-square rounded-xl bg-white border border-stone-100 overflow-hidden">
                 <img
                   src={cat.image}
                   alt={cat.label}
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-1 sm:p-2"
+                  className="w-full h-full object-contain p-2"
                 />
               </div>
-              <div className="min-w-0 flex-1 sm:flex-none sm:w-full">
-                <h3 className="text-xs font-bold text-stone-900 group-hover:text-[#06281E] leading-tight line-clamp-2 sm:line-clamp-1">
+              <div className="w-full">
+                <h3 className="text-xs font-bold text-stone-900 group-hover:text-[#06281E] leading-snug line-clamp-1">
                   {cat.label}
                 </h3>
-                <p className="text-[10px] font-semibold text-[#06281E]/80 mt-0.5 leading-none">
-                  {cat.count} items
+                <p className="text-[11px] font-semibold text-[#06281E]/80 mt-0.5 leading-none inline-flex items-center gap-0.5">
+                  <span>{cat.count} items</span>
+                  <ArrowRight className="w-3 h-3 sm:hidden lg:hidden" />
                 </p>
               </div>
             </button>
           ))}
 
-          {/* 8th Card: See More (shown on phone & tablet to fill 2x4 / 4x2 grid evenly; hidden on desktop so all 7 sit neatly in 1 row) */}
+          {/* 8th Card: See More (all 8 shown as vertical square cards in 2x4 on phone & 4x2 on tablet; hidden on desktop so all 7 sit neatly in 1 row) */}
           <button
             type="button"
             onClick={onShopDaily}
-            className="lg:hidden group rounded-xl sm:rounded-2xl border border-[#06281E]/25 bg-[#EBF3EE] hover:bg-[#E0ECE4] hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 transition-colors cursor-pointer flex flex-row sm:flex-col items-center gap-2.5 sm:gap-2 text-left sm:text-center"
+            className="lg:hidden group rounded-2xl border border-[#06281E]/25 bg-[#EBF3EE] hover:bg-[#E0ECE4] hover:border-[#06281E] hover:shadow-sm p-2.5 sm:p-3 transition-colors cursor-pointer flex flex-col justify-between gap-2 text-left sm:text-center"
           >
-            <div className="w-12 h-12 sm:w-full sm:h-auto sm:aspect-square rounded-lg sm:rounded-xl bg-white/85 border border-emerald-900/10 flex items-center justify-center shrink-0">
-              <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center group-hover:scale-105 transition-transform">
-                <LayoutGrid className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.8]" />
+            <div className="w-full aspect-square rounded-xl bg-white/85 border border-emerald-900/10 flex flex-col items-center justify-center gap-2 p-2">
+              <div className="w-12 h-12 rounded-2xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <LayoutGrid className="w-6 h-6 stroke-[1.8]" />
               </div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#06281E]">
+                All Shelves
+              </span>
             </div>
-            <div className="min-w-0 flex-1 sm:flex-none sm:w-full">
-              <h3 className="text-xs font-bold text-[#06281E] leading-tight flex items-center sm:justify-center gap-1">
+            <div className="w-full">
+              <h3 className="text-xs font-bold text-[#06281E] leading-snug flex items-center sm:justify-center gap-1">
                 <span>See More</span>
                 <ArrowRight className="w-3 h-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
               </h3>
-              <p className="text-[10px] font-semibold text-stone-600 mt-0.5 leading-none">
+              <p className="text-[11px] font-semibold text-stone-600 mt-0.5 leading-none">
                 {totalRetailCount} items
               </p>
             </div>
