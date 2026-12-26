@@ -88,8 +88,8 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-[#05231A] text-white shadow-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        {/* Top Row: Hamburger | Gold Monogram Brand | Desktop Nav | Cart */}
-        <div className="h-14 lg:h-16 flex items-center justify-between gap-4">
+        {/* Top Row: Hamburger | Centered Brand Wordmark | Desktop Nav | Cart */}
+        <div className="relative h-14 lg:h-16 flex items-center justify-between gap-4">
           {/* Left: Hamburger (mobile) / Brand (desktop) */}
           <div className="flex items-center gap-3">
             <button
@@ -107,20 +107,20 @@ export const Header: React.FC<HeaderProps> = ({
               className="hidden lg:flex items-center gap-2.5 group focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
               aria-label="Aziz&co. Home"
             >
-              <span className="font-serif text-2xl font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors">
+              <span className="font-serif text-[28px] leading-none font-bold tracking-wide text-white group-hover:text-[#F5E1B5] transition-colors">
                 Aziz&amp;co.
               </span>
             </button>
           </div>
 
-          {/* Center: Mobile Brand Wordmark */}
+          {/* Center: Mobile Brand Wordmark (Dead-Center) */}
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className="lg:hidden flex items-center gap-2 focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
+            className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center justify-center focus:outline-none cursor-pointer shrink-0 whitespace-nowrap"
             aria-label="Aziz&co. Home"
           >
-            <span className="font-serif text-xl font-bold tracking-[0.04em] text-white">
+            <span className="font-serif text-[26px] sm:text-[28px] leading-none font-bold tracking-[0.03em] text-white">
               Aziz&amp;co.
             </span>
           </button>
@@ -195,23 +195,6 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>Sign In</span>
               )}
             </button>
-
-            {onOpenNotifications && (
-              <button
-                type="button"
-                onClick={onOpenNotifications}
-                className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-emerald-50 hover:bg-white/10 transition-colors cursor-pointer"
-                aria-label="Open store updates and offers"
-              >
-                <Bell className="w-5 h-5" />
-                {hasUnreadNotifications && (
-                  <span
-                    className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#EBC986] ring-2 ring-[#05231A]"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            )}
 
             <button
               type="button"
@@ -420,6 +403,24 @@ export const Header: React.FC<HeaderProps> = ({
                     </span>
                     <span className="font-mono text-[#06281E]">{ordersCount}</span>
                   </button>
+                  {onOpenNotifications && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        onOpenNotifications();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Bell className="w-4 h-4 text-[#06281E]" />
+                        <span>Store Updates &amp; Offers</span>
+                      </span>
+                      {hasUnreadNotifications && (
+                        <span className="w-2 h-2 rounded-full bg-[#D99B26]" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
