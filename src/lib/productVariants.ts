@@ -130,6 +130,143 @@ const VARIANT_GROUPS: VariantGroupDef[] = [
       { id: 'vinegar-large', label: 'Large' },
     ],
   },
+  // --- Dry Fruits (250 g / 500 g / 1 kg) ---
+  {
+    key: 'group-kaju',
+    displayTitle: 'Kaju (Cashew)',
+    members: [
+      { id: 'kaju-250g', label: '250 g' },
+      { id: 'kaju-500g', label: '500 g' },
+      { id: 'kaju-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-badam',
+    displayTitle: 'Badam (Almond)',
+    members: [
+      { id: 'badam-250g', label: '250 g' },
+      { id: 'badam-500g', label: '500 g' },
+      { id: 'badam-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-pista',
+    displayTitle: 'Pista (Pistachio)',
+    members: [
+      { id: 'pista-250g', label: '250 g' },
+      { id: 'pista-500g', label: '500 g' },
+      { id: 'pista-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-khajoor',
+    displayTitle: 'Khajoor (Dates)',
+    members: [
+      { id: 'khajoor-250g', label: '250 g' },
+      { id: 'khajoor-500g', label: '500 g' },
+      { id: 'khajoor-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-kishmish',
+    displayTitle: 'Kishmish (Golden Raisins)',
+    members: [
+      { id: 'kishmish-250g', label: '250 g' },
+      { id: 'kishmish-500g', label: '500 g' },
+      { id: 'kishmish-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-akhroot',
+    displayTitle: 'Akhroot (Walnut)',
+    members: [
+      { id: 'akhroot-250g', label: '250 g' },
+      { id: 'akhroot-500g', label: '500 g' },
+      { id: 'akhroot-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-anjeer-premium',
+    displayTitle: 'Anjeer Premium (Figs)',
+    members: [
+      { id: 'anjeer-premium-250g', label: '250 g' },
+      { id: 'anjeer-premium-500g', label: '500 g' },
+      { id: 'anjeer-premium-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-anjeer-regular',
+    displayTitle: 'Anjeer Regular (Figs)',
+    members: [
+      { id: 'anjeer-regular-250g', label: '250 g' },
+      { id: 'anjeer-regular-500g', label: '500 g' },
+      { id: 'anjeer-regular-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-phool-makhana',
+    displayTitle: 'Phool Makhana (Fox Nuts)',
+    members: [
+      { id: 'phool-makhana-250g', label: '250 g' },
+      { id: 'phool-makhana-500g', label: '500 g' },
+      { id: 'phool-makhana-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-mamra-badam',
+    displayTitle: 'Mamra Badam (Mamda Badam)',
+    members: [
+      { id: 'mamra-badam-250g', label: '250 g' },
+      { id: 'mamra-badam-500g', label: '500 g' },
+      { id: 'mamra-badam-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-qurbani',
+    displayTitle: 'Qurbani (Dried Apricot / Khubani)',
+    members: [
+      { id: 'qurbani-250g', label: '250 g' },
+      { id: 'qurbani-500g', label: '500 g' },
+      { id: 'qurbani-1kg', label: '1 kg' },
+    ],
+  },
+  // --- Expensive Loose Staples & Spices (250 g / 500 g / 1 kg) ---
+  {
+    key: 'group-khopra',
+    displayTitle: 'Khopra (Dry Coconut)',
+    members: [
+      { id: 'khopra-250g', label: '250 g' },
+      { id: 'khopra-500g', label: '500 g' },
+      { id: 'khopra-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-khopra-powder',
+    displayTitle: 'Khopra Powder (Desiccated Coconut)',
+    members: [
+      { id: 'khopra-powder-250g', label: '250 g' },
+      { id: 'khopra-powder-500g', label: '500 g' },
+      { id: 'khopra-powder-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-khash-kas',
+    displayTitle: 'Khash Kas (Poppy Seeds)',
+    members: [
+      { id: 'khash-kas-250g', label: '250 g' },
+      { id: 'khash-kas-500g', label: '500 g' },
+      { id: 'khash-kas-1kg', label: '1 kg' },
+    ],
+  },
+  {
+    key: 'group-zeera',
+    displayTitle: 'Zeera (Cumin Seeds)',
+    members: [
+      { id: 'zeera-250g', label: '250 g' },
+      { id: 'zeera-500g', label: '500 g' },
+      { id: 'zeera-1kg', label: '1 kg' },
+    ],
+  },
 ];
 
 const PRODUCT_ID_TO_GROUP = new Map<string, VariantGroupDef>();

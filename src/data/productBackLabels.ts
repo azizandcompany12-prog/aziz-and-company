@@ -1379,12 +1379,48 @@ const BACK_LABEL_INFO: Record<string, ProductBackLabelInfo> = {
   'func-corn-starch-1kg': WEIKFIELD_CORN_STARCH,
 };
 
+const VARIANT_PARENT_LABEL_ID: Record<string, string> = {
+  'kaju-250g': 'kaju-1kg',
+  'kaju-500g': 'kaju-1kg',
+  'badam-250g': 'badam-1kg',
+  'badam-500g': 'badam-1kg',
+  'pista-250g': 'pista-1kg',
+  'pista-500g': 'pista-1kg',
+  'khajoor-250g': 'khajoor-1kg',
+  'khajoor-500g': 'khajoor-1kg',
+  'kishmish-250g': 'kishmish-1kg',
+  'kishmish-500g': 'kishmish-1kg',
+  'akhroot-500g': 'akhroot-250g',
+  'akhroot-1kg': 'akhroot-250g',
+  'anjeer-premium-250g': 'anjeer-premium-1kg',
+  'anjeer-premium-500g': 'anjeer-premium-1kg',
+  'anjeer-regular-250g': 'anjeer-regular-1kg',
+  'anjeer-regular-500g': 'anjeer-regular-1kg',
+  'phool-makhana-500g': 'phool-makhana-250g',
+  'phool-makhana-1kg': 'phool-makhana-250g',
+  'mamra-badam-500g': 'mamra-badam-250g',
+  'mamra-badam-1kg': 'mamra-badam-250g',
+  'qurbani-250g': 'qurbani-1kg',
+  'qurbani-500g': 'qurbani-1kg',
+  'khopra-250g': 'khopra-1kg',
+  'khopra-500g': 'khopra-1kg',
+  'khopra-powder-250g': 'khopra-powder-1kg',
+  'khopra-powder-500g': 'khopra-powder-1kg',
+  'khash-kas-250g': 'khash-kas-1kg',
+  'khash-kas-500g': 'khash-kas-1kg',
+  'zeera-250g': 'zeera-1kg',
+  'zeera-500g': 'zeera-1kg',
+};
+
 export function getProductBackLabelInfo(
   productId: string,
   fallback?: { name: string; packageSize: string; category: string }
 ): ProductBackLabelInfo | null {
-  if (BACK_LABEL_INFO[productId]) {
-    return BACK_LABEL_INFO[productId];
+  const resolvedId = BACK_LABEL_INFO[productId]
+    ? productId
+    : VARIANT_PARENT_LABEL_ID[productId];
+  if (resolvedId && BACK_LABEL_INFO[resolvedId]) {
+    return BACK_LABEL_INFO[resolvedId];
   }
   if (!fallback) return null;
   return {
