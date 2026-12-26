@@ -5,6 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    envPrefix: ['VITE_', 'GTMID', 'MEASUREMENT_ID'],
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

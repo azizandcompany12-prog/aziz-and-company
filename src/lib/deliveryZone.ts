@@ -14,6 +14,8 @@ export const SHOP_INFO = {
   gstin: '36ALOPU8967D2Z8',
   fssai: '23626034002316',
   fssaiImage: '/assets/aistudio/IMG-20261222-WA0118_1dbef67f.jpg',
+  googleMapsUrl:
+    'https://www.google.com/maps/search/?api=1&query=19-3-543%2F1%2F14%2C+Alinagar%2C+Jahanuma+Road%2C+Shamsher+Gunj%2C+Hyderabad%2C+Telangana+500053',
   imageDisclaimer:
     'Images are for reference only. Product appearance may vary slightly. Quality assured.',
 };

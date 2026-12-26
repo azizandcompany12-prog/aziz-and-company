@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, Phone, Clock, MessageCircle, ShieldCheck, Mail, ArrowUp } from 'lucide-react';
+import { MapPin, Phone, Clock, MessageCircle, ShieldCheck, Mail, ArrowUp, ExternalLink } from 'lucide-react';
 import { SHOP_INFO } from '../lib/deliveryZone';
 
 interface FooterProps {
@@ -50,9 +50,9 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
           {/* Store Location & Hours */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
               Physical Store &amp; Mandi Godown
-            </h4>
+            </h3>
 
             <div className="space-y-3 text-xs text-stone-400">
               <div className="flex items-start gap-2.5">
@@ -61,6 +61,16 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                   <strong className="text-stone-200 block">Retail Counter &amp; Store:</strong>
                   <span>19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad</span>
                   <span className="block text-emerald-400 text-[11px] mt-0.5">Free delivery within 5 km · Delivered within 6 hours</span>
+                  <a
+                    href={SHOP_INFO.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-amber-300 text-[11px] font-bold transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span>Open in Google Maps</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
                 </div>
               </div>
 
@@ -77,9 +87,9 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
           {/* Emergency Catering Hotline & Contacts */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
               Helpline &amp; Wedding Desk
-            </h4>
+            </h3>
 
             <div className="space-y-3 text-xs text-stone-400">
               <div className="flex items-start gap-2.5">
@@ -117,9 +127,9 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
           {/* Order & Delivery Policy */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
               Order &amp; Delivery Terms
-            </h4>
+            </h3>
 
             <div className="space-y-2.5 text-xs text-stone-400">
               <div className="flex items-start gap-2">
@@ -150,6 +160,8 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 alt={`FSSAI Registration ${SHOP_INFO.fssai}`}
                 loading="lazy"
                 decoding="async"
+                width={48}
+                height={48}
                 className="w-12 h-12 rounded bg-[#FFFDF7] object-contain shrink-0"
               />
               <div className="text-[11px] leading-snug">
@@ -162,7 +174,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
         </div>
 
         {/* Bottom Bar: Copyright & Back to top */}
-        <div className="pt-8 space-y-3 text-xs text-stone-500">
+        <div className="pt-8 space-y-3 text-xs text-stone-400">
           <p className="text-[11px] text-stone-400">
             {SHOP_INFO.imageDisclaimer}
           </p>

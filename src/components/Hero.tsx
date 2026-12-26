@@ -95,8 +95,10 @@ const HeroBannerCarousel: React.FC<{
             src={slide.image}
             alt={slide.title}
             fetchPriority={idx === 0 ? 'high' : 'low'}
-            loading="eager"
+            loading={idx === 0 ? 'eager' : 'lazy'}
             decoding="async"
+            width={1200}
+            height={675}
             referrerPolicy="no-referrer"
             aria-hidden={idx !== activeSlide}
             className={`absolute inset-0 w-full h-full object-cover object-right transition-opacity duration-500 ${
@@ -171,19 +173,24 @@ const HeroBannerCarousel: React.FC<{
           </div>
         </div>
 
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5">
+        <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5">
           {SLIDES.map((s, idx) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setActiveSlide(idx)}
               aria-label={`Show slide ${idx + 1}: ${s.title}`}
-              className={`h-1.5 rounded-full transition-colors cursor-pointer ${
-                idx === activeSlide
-                  ? 'w-5 bg-white'
-                  : 'w-1.5 bg-white/45 hover:bg-white/75'
-              }`}
-            />
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 rounded-full transition-colors block ${
+                  idx === activeSlide
+                    ? 'w-5 bg-white'
+                    : 'w-1.5 bg-white/55 hover:bg-white/85'
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>
@@ -225,6 +232,8 @@ const HeroBestSellerCard: React.FC<{
               alt={product.name}
               loading="lazy"
               decoding="async"
+              width={240}
+              height={240}
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain p-1.5"
             />
@@ -233,10 +242,10 @@ const HeroBestSellerCard: React.FC<{
             type="button"
             onClick={() => onToggleWishlist(product.id)}
             aria-label={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
-            className="absolute top-1 right-1 w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-white/95 border border-stone-100 hover:bg-stone-50 transition-colors cursor-pointer"
+            className="absolute top-0.5 right-0.5 w-9 h-9 flex items-center justify-center rounded-full bg-white/95 border border-stone-100 hover:bg-stone-50 transition-colors cursor-pointer"
           >
             <Heart
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
+              className={`w-4 h-4 transition-colors ${
                 isWishlisted ? 'text-rose-600 fill-rose-600' : 'text-rose-500'
               }`}
             />
@@ -268,7 +277,7 @@ const HeroBestSellerCard: React.FC<{
             ₹{product.price.toLocaleString('en-IN')}
           </span>
           {product.mrp > product.price && (
-            <span className="text-[10px] sm:text-xs text-stone-400 line-through font-mono tabular-nums">
+            <span className="text-[10px] sm:text-xs text-stone-500 line-through font-mono tabular-nums">
               ₹{product.mrp.toLocaleString('en-IN')}
             </span>
           )}
@@ -283,12 +292,12 @@ const HeroBestSellerCard: React.FC<{
             Out of Stock
           </button>
         ) : qtyInCart > 0 ? (
-          <div className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1.5 shadow-xs">
+          <div className="w-full h-9 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1 shadow-xs">
             <button
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart - 1)}
               aria-label={`Remove one ${product.name}`}
-              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
               <Minus className="w-3.5 h-3.5 text-[#EBC986]" />
             </button>
@@ -297,7 +306,7 @@ const HeroBestSellerCard: React.FC<{
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart + 1)}
               aria-label={`Add one more ${product.name}`}
-              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
               <Plus className="w-3.5 h-3.5 text-[#EBC986]" />
             </button>
@@ -447,7 +456,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="flex items-end justify-between gap-3 mb-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9A6F26]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7A5415]">
               Customer Favourites
             </p>
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">

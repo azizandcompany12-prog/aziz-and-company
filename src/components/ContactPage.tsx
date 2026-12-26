@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, Phone, Clock, Mail, ShieldCheck, Truck, CreditCard, MessageSquareQuote, ShoppingBag } from 'lucide-react';
+import { MapPin, Phone, Clock, Mail, ShieldCheck, Truck, CreditCard, MessageSquareQuote, ShoppingBag, ExternalLink } from 'lucide-react';
 import { SHOP_INFO } from '../lib/deliveryZone';
 
 interface ContactPageProps {
@@ -33,6 +33,16 @@ export const ContactPage: React.FC<ContactPageProps> = React.memo(({ onShopDaily
                 <h2 className="font-bold text-stone-900 text-sm">Store &amp; Pickup Address</h2>
                 <p className="text-sm text-stone-700 mt-1">{SHOP_INFO.address}</p>
                 <p className="text-xs text-stone-500 mt-1 leading-relaxed">{SHOP_INFO.registeredAddress}</p>
+                <a
+                  href={SHOP_INFO.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 mt-3 px-3.5 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>Open in Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
               </div>
             </div>
 
