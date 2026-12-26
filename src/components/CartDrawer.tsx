@@ -267,8 +267,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         className="absolute inset-0 bg-stone-950/65"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-md bg-white border-l border-stone-200 shadow-2xl flex flex-col justify-between">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10 w-full justify-end">
+        <div className="w-full max-w-md bg-white border-l border-stone-200 shadow-2xl flex flex-col justify-between overflow-hidden">
           
           {/* Header */}
           <div className="px-5 py-4 border-b border-stone-200 bg-[#FAF9F5] space-y-2.5">
@@ -359,7 +359,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           </div>
 
           {/* Body Content based on Step */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
             
             {/* STEP 3: SUCCESS CONFIRMATION */}
             {checkoutStep === 'success' && lastPlacedOrder ? (
@@ -824,8 +824,42 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 </div>
 
+                {/* Scrollable Bill Summary inside Delivery Step */}
+                <div className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF9F5] space-y-1.5 text-xs text-stone-600">
+                  <div className="flex justify-between gap-2">
+                    <span>Groceries Subtotal</span>
+                    <span className="font-mono font-semibold text-stone-900 tabular-nums">
+                      ₹{subtotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  {bill.gstEnabled ? (
+                    <div className="flex justify-between gap-2">
+                      <span>GST ({bill.defaultGstRate}% on taxable items)</span>
+                      <span className="font-mono font-semibold text-stone-900 tabular-nums">
+                        +₹{bill.gstAmount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  ) : null}
+                  {bill.discountAmount > 0 && (
+                    <div className="flex justify-between gap-2 text-emerald-800 font-semibold">
+                      <span>{bill.discountLabel || 'Discount'}</span>
+                      <span className="font-mono tabular-nums">-₹{bill.discountAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-2">
+                    <span>{deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)'}</span>
+                    <span className="font-mono font-semibold text-emerald-800">FREE</span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
+                    <span>Total Amount</span>
+                    <span className="font-mono text-emerald-950 tabular-nums">
+                      ₹{grandTotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
                 {/* Back button */}
-                <div className="pt-2">
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -956,129 +990,153 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <strong>Delivery Note:</strong> Large event sacks will be dispatched directly from our store godown via delivery vehicle.
                   </div>
                 )}
+
+                {/* Minimum ₹2,000 Online Order Progress Bar (scrolls with items, never covers screen) */}
+                <div
+                  className={`p-3 rounded-xl border text-[11px] space-y-1.5 ${
+                    meetsMinimum
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 font-semibold">
+                    <span className="min-w-0">
+                      {meetsMinimum
+                        ? 'Online order & free delivery (≤5 km) unlocked'
+                        : `Add ₹${remainingForMin.toLocaleString('en-IN')} more for online order & delivery`}
+                    </span>
+                    <span className="font-mono text-[10px] shrink-0 tabular-nums">
+                      ₹{subtotal.toLocaleString('en-IN')} / ₹{MIN_ONLINE_ORDER.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <progress
+                    value={minProgressPct}
+                    max={100}
+                    aria-label="Minimum order progress"
+                    className={`w-full h-1.5 rounded-full overflow-hidden [&::-webkit-progress-bar]:bg-white/80 ${
+                      meetsMinimum
+                        ? 'accent-emerald-700 [&::-webkit-progress-value]:bg-emerald-700 [&::-moz-progress-bar]:bg-emerald-700'
+                        : 'accent-amber-500 [&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500'
+                    }`}
+                  />
+                  <p className="text-[10px] opacity-90 leading-snug">
+                    {meetsMinimum
+                      ? 'Delivery within 6 hours · Free strictly within 5 km only (no delivery beyond 5 km, even paid).'
+                      : 'Orders below ₹2,000 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
+                  </p>
+                </div>
+
+                {/* Scrollable Full Bill Breakdown */}
+                <div className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF9F5] space-y-1.5 text-xs text-stone-600">
+                  <div className="flex justify-between gap-2">
+                    <span>Groceries Subtotal</span>
+                    <span className="font-mono font-semibold text-stone-900 tabular-nums">
+                      ₹{subtotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  {bill.gstEnabled ? (
+                    <>
+                      {bill.zeroRatedSubtotal > 0 && (
+                        <div className="flex justify-between gap-2 text-[11px] text-stone-500">
+                          <span>Atta &amp; Pulses (0% GST)</span>
+                          <span className="font-mono tabular-nums">₹{bill.zeroRatedSubtotal.toLocaleString('en-IN')} · ₹0 GST</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between gap-2">
+                        <span>GST ({bill.defaultGstRate}% on other items)</span>
+                        <span className="font-mono font-semibold text-stone-900 tabular-nums">
+                          +₹{bill.gstAmount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between gap-2 text-[11px] text-stone-500">
+                      <span>GST</span>
+                      <span className="font-mono">Not applied</span>
+                    </div>
+                  )}
+                  {bill.discountAmount > 0 && (
+                    <div className="flex justify-between gap-2 text-emerald-800 font-semibold">
+                      <span>{bill.discountLabel || 'Discount'}</span>
+                      <span className="font-mono tabular-nums">-₹{bill.discountAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-2">
+                    <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
+                    <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
+                      {meetsMinimum ? 'FREE' : 'Min ₹2,000'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
+                    <span>Total Amount</span>
+                    <span className="font-mono text-emerald-950 text-base tabular-nums">
+                      ₹{grandTotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Store Trust Details (scrollable, doesn't crowd sticky bar) */}
+                <div className="text-center space-y-1 pt-1 pb-2">
+                  <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-500">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>GSTIN: {SHOP_INFO.gstin} · FSSAI: {SHOP_INFO.fssai}</span>
+                  </div>
+                  <p className="text-[10px] text-stone-400">
+                    {SHOP_INFO.imageDisclaimer}
+                  </p>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Footer with Calculations & In-App CTAs */}
+          {/* Slim Sticky Footer: Only Total + Primary Action Button */}
           {checkoutStep !== 'success' && cart.length > 0 && (
-            <div className="p-5 border-t border-stone-200 bg-[#FAF9F5] space-y-3">
-              {/* Minimum ₹2,000 Online Order Progress Bar */}
-              <div
-                className={`p-2.5 rounded-lg border text-[11px] space-y-1.5 ${
-                  meetsMinimum
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                    : 'bg-amber-50 border-amber-200 text-amber-950'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 font-semibold">
-                  <span>
-                    {meetsMinimum
-                      ? 'Online order & free delivery (≤5 km) unlocked'
-                      : `Add ₹${remainingForMin.toLocaleString('en-IN')} more for online order & delivery`}
-                  </span>
-                  <span className="font-mono text-[10px] shrink-0">
-                    ₹{subtotal.toLocaleString('en-IN')} / ₹{MIN_ONLINE_ORDER.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <progress
-                  value={minProgressPct}
-                  max={100}
-                  aria-label="Minimum order progress"
-                  className={`w-full h-1.5 rounded-full overflow-hidden [&::-webkit-progress-bar]:bg-white/80 ${
-                    meetsMinimum
-                      ? 'accent-emerald-700 [&::-webkit-progress-value]:bg-emerald-700 [&::-moz-progress-bar]:bg-emerald-700'
-                      : 'accent-amber-500 [&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500'
-                  }`}
-                />
-                <p className="text-[10px] opacity-90 leading-snug">
-                  {meetsMinimum
-                    ? 'Delivery within 6 hours · Free strictly within 5 km only (no delivery beyond 5 km, even paid).'
-                    : 'Orders below ₹2,000 are not accepted online. Please visit our store at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad (7:00 AM – 10:00 PM).'}
-                </p>
-              </div>
-
-              <div className="space-y-1.5 text-xs text-stone-600">
-                <div className="flex justify-between">
-                  <span>Groceries Subtotal</span>
-                  <span className="font-mono font-semibold text-stone-900">
-                    ₹{subtotal.toLocaleString('en-IN')}
-                  </span>
-                </div>
-                {bill.gstEnabled ? (
-                  <>
-                    {bill.zeroRatedSubtotal > 0 && (
-                      <div className="flex justify-between text-[11px] text-stone-500">
-                        <span>Atta &amp; Pulses (0% GST)</span>
-                        <span className="font-mono">₹{bill.zeroRatedSubtotal.toLocaleString('en-IN')} · ₹0 GST</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span>GST ({bill.defaultGstRate}% on other items)</span>
-                      <span className="font-mono font-semibold text-stone-900">
-                        +₹{bill.gstAmount.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-between text-[11px] text-stone-500">
-                    <span>GST</span>
-                    <span className="font-mono">Not applied</span>
-                  </div>
-                )}
-                {bill.discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-800 font-semibold">
-                    <span>{bill.discountLabel || 'Discount'}</span>
-                    <span className="font-mono">-₹{bill.discountAmount.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
-                  <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
-                    {meetsMinimum ? 'FREE' : 'Min ₹2,000'}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
-                  <span>Total Amount</span>
-                  <span className="font-mono text-emerald-950 text-base">
-                    ₹{grandTotal.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
-
+            <div className="px-4 py-3 border-t border-stone-200 bg-[#FAF9F5] space-y-2 shrink-0">
               {storeSettings.onlineOrderingPaused && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-medium leading-snug">
+                <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-medium leading-snug">
                   Online ordering is temporarily paused. Please visit {SHOP_INFO.address} or call {SHOP_INFO.phones[0]}.
                 </div>
               )}
 
               {validationError && (
-                <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-[11px] font-medium leading-snug">
+                <div role="alert" className="p-2 rounded-lg bg-red-50 border border-red-200 text-red-800 text-[11px] font-medium leading-snug">
                   {validationError}
                 </div>
               )}
 
-              <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-3">
+                <div className="shrink-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 leading-none">
+                    Total
+                  </div>
+                  <div className="text-base font-bold font-mono text-emerald-950 tabular-nums leading-tight mt-0.5">
+                    ₹{grandTotal.toLocaleString('en-IN')}
+                  </div>
+                  <div className={`text-[10px] font-semibold leading-none mt-0.5 ${meetsMinimum ? 'text-emerald-700' : 'text-amber-700'}`}>
+                    {meetsMinimum ? 'Free ≤5 km' : `Min ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}`}
+                  </div>
+                </div>
+
                 {checkoutStep === 'cart' ? (
                   <button
                     type="button"
                     disabled={!meetsMinimum || storeSettings.onlineOrderingPaused}
                     onClick={handleProceedToCheckout}
-                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
+                    className={`flex-1 py-3 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
                         : 'bg-stone-200 text-stone-500 cursor-not-allowed'
                     }`}
                   >
                     {storeSettings.onlineOrderingPaused ? (
-                      <span>Online Orders Paused · Call Shop</span>
+                      <span>Orders Paused</span>
                     ) : meetsMinimum ? (
                       <>
-                        <span>Continue to Payment Option</span>
-                        <ArrowRight className="w-4 h-4 text-amber-300" />
+                        <span>Choose Payment</span>
+                        <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
                       </>
                     ) : (
-                      <span>Add ₹{remainingForMin.toLocaleString('en-IN')} More to Checkout</span>
+                      <span>Add ₹{remainingForMin.toLocaleString('en-IN')} More</span>
                     )}
                   </button>
                 ) : checkoutStep === 'payment' ? (
@@ -1089,25 +1147,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       setValidationError(null);
                       setCheckoutStep('checkout');
                     }}
-                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
+                    className={`flex-1 py-3 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
                         : 'bg-stone-200 text-stone-500 cursor-not-allowed'
                     }`}
                   >
-                    <span>
-                      {paymentMethod === 'cod'
-                        ? 'Continue with COD to Delivery'
-                        : `Continue with Online Payment (${onlinePreference})`}
-                    </span>
-                    <ArrowRight className="w-4 h-4 text-amber-300" />
+                    <span>Next: Delivery</span>
+                    <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
                   </button>
                 ) : (
                   <button
                     type="submit"
                     form="in-app-checkout-form"
                     disabled={!meetsMinimum || storeSettings.onlineOrderingPaused || paymentStage !== 'idle'}
-                    className={`w-full py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 shadow-sm ${
+                    className={`flex-1 py-3 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused && paymentStage === 'idle'
                         ? 'bg-emerald-900 hover:bg-emerald-950 text-white cursor-pointer active:scale-98'
                         : 'bg-stone-200 text-stone-600 cursor-not-allowed'
@@ -1115,37 +1169,25 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   >
                     {paymentStage !== 'idle' ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                         <span>
                           {paymentStage === 'creating'
-                            ? 'Starting Secure Payment...'
+                            ? 'Starting...'
                             : paymentStage === 'opening'
-                            ? 'Opening Razorpay...'
-                            : 'Verifying Payment...'}
+                            ? 'Opening...'
+                            : 'Verifying...'}
                         </span>
                       </>
                     ) : (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                        <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
                         <span>
-                          {paymentMethod === 'cod'
-                            ? `Place Order · ₹${grandTotal.toLocaleString('en-IN')} (COD)`
-                            : `Pay Online · ₹${grandTotal.toLocaleString('en-IN')}`}
+                          {paymentMethod === 'cod' ? 'Place Order (COD)' : 'Pay Online'}
                         </span>
                       </>
                     )}
                   </button>
                 )}
-              </div>
-
-              <div className="text-center space-y-1 pt-1">
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-500">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>GSTIN: {SHOP_INFO.gstin} · FSSAI: {SHOP_INFO.fssai}</span>
-                </div>
-                <p className="text-[10px] text-stone-400">
-                  {SHOP_INFO.imageDisclaimer}
-                </p>
               </div>
             </div>
           )}
