@@ -29,8 +29,11 @@ export function initAnalytics(): void {
   const ga4Id = (env.VITE_GA4_MEASUREMENT_ID || env.MEASUREMENT_ID || '').trim();
   const gtmId = (env.VITE_GTM_ID || env.GTMID || '').trim();
 
-  // Google Tag Manager (load first if configured)
-  if (GTM_RE.test(gtmId)) {
+  // Google Tag Manager (skip if already injected in index.html at build time)
+  const gtmAlreadyLoaded = Boolean(
+    document.querySelector('script[src*="googletagmanager.com/gtm.js"]')
+  );
+  if (GTM_RE.test(gtmId) && !gtmAlreadyLoaded) {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
 
