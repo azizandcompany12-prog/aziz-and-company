@@ -320,18 +320,14 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
 
-  -- Authorization: owner account can always match their own user_id; guests must match last 10 digits of phone
-  if v_order.user_id is not null then
-    if v_uid is null or v_order.user_id <> v_uid then
-      if not public.is_az_owner() then
-        return jsonb_build_object('ok', false, 'reason', 'not_found');
-      end if;
-    end if;
-  else
-    v_clean_saved := right(regexp_replace(coalesce(v_order.customer_phone, ''), '\D', '', 'g'), 10);
-    if length(v_clean_input) < 10 or v_clean_input <> v_clean_saved then
-      return jsonb_build_object('ok', false, 'reason', 'not_found');
-    end if;
+  -- Authorization: owner account, matching signed-in user_id, OR matching exact 10-digit phone + order ID
+  v_clean_saved := right(regexp_replace(coalesce(v_order.customer_phone, ''), '\D', '', 'g'), 10);
+  if not (
+    public.is_az_owner()
+    or (v_order.user_id is not null and v_uid is not null and v_order.user_id = v_uid)
+    or (length(v_clean_input) = 10 and length(v_clean_saved) = 10 and v_clean_input = v_clean_saved)
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
 
   -- Must still be Confirmed (not packing / out for delivery / delivered / already cancelled)

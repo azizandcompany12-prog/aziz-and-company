@@ -747,13 +747,15 @@ export default function App() {
     setCart([]);
   };
 
-  const notifyOwnerWhatsApp = (payload: Record<string, unknown>) => {
+  const pendingOrderInsertsRef = useRef<Map<string, Promise<boolean>>>(new Map());
+
+  const notifyOwnerWhatsApp = useCallback((payload: Record<string, unknown>) => {
     void fetch('/api/notify-owner', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }).catch(() => undefined);
-  };
+  }, []);
 
   const handlePlaceOrder = (newOrder: Order) => {
     const orderWithUser: Order = currentUser ? { ...newOrder, userId: currentUser.id } : newOrder;
@@ -776,37 +778,44 @@ export default function App() {
       areaLabel: orderWithUser.areaLabel || orderWithUser.customerAddress || '',
     });
     if (supabase) {
-      supabase
-        .from('orders')
-        .insert(orderToRow(orderWithUser, true, true, true))
-        .then(async ({ error }) => {
-          if (!error) {
+      const insertPromise = (async () => {
+        try {
+          const first = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, true));
+          if (!first.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
-            return;
+            return true;
           }
           // Fallback if optional Razorpay payment columns haven't been added via schema.sql yet
           const retryNoPayCols = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, false));
           if (!retryNoPayCols.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
-            return;
+            return true;
           }
           // Fallback if user_id or GST/discount SQL migration columns haven't been run yet
           const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false, false));
           if (!retryNoUser.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
-            return;
+            return true;
           }
           const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false, false));
           if (!retryLegacy.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
-          } else {
-            showToast(`Order saved locally — could not reach store cloud`);
+            return true;
           }
-        });
+          showToast(`Order saved locally — could not reach store cloud`);
+          return false;
+        } catch {
+          showToast(`Order saved locally — could not reach store cloud`);
+          return false;
+        } finally {
+          pendingOrderInsertsRef.current.delete(orderWithUser.id);
+        }
+      })();
+      pendingOrderInsertsRef.current.set(orderWithUser.id, insertPromise);
       return;
     }
     showToast(`Order ${orderWithUser.id} placed directly in app!`);
@@ -828,15 +837,53 @@ export default function App() {
       }
 
       if (supabase) {
-        const res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
-        if (!res.ok) {
-          if (res.reason === 'error') {
-            return {
-              ok: false,
-              errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 97043 79729.',
-            };
+        // Wait if this order's initial cloud insert is still in flight
+        const inFlight = pendingOrderInsertsRef.current.get(order.id);
+        let cloudSaved = true;
+        if (inFlight) {
+          cloudSaved = await inFlight;
+        }
+
+        if (cloudSaved) {
+          let res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
+          // Retry once shortly after if the order was just placed
+          if (!res.ok && res.reason === 'not_found') {
+            const ageMs = Date.now() - Date.parse(order.createdAt);
+            if (!Number.isNaN(ageMs) && ageMs < 20_000) {
+              await new Promise((resolve) => window.setTimeout(resolve, 1200));
+              res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
+            }
           }
-          return res;
+
+          if (!res.ok && res.reason === 'missing_rpc' && isOwnerEmail(ownerEmail)) {
+            const cancelledAtIso = new Date().toISOString();
+            const direct = await supabase
+              .from('orders')
+              .update({ status: 'Cancelled', cancelled_at: cancelledAtIso, cancelled_by: 'customer' })
+              .eq('id', order.id);
+            if (!direct.error) {
+              res = { ok: true };
+            } else {
+              const directMin = await supabase.from('orders').update({ status: 'Cancelled' }).eq('id', order.id);
+              if (!directMin.error) res = { ok: true };
+            }
+          }
+
+          if (!res.ok) {
+            if (res.reason === 'missing_rpc') {
+              return {
+                ok: false,
+                errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 97043 79729.',
+              };
+            }
+            if (res.reason === 'error') {
+              return {
+                ok: false,
+                errorMessage: 'Could not reach the store right now. Please try again or call +91 97043 79729.',
+              };
+            }
+            return res;
+          }
         }
       }
 
@@ -860,7 +907,7 @@ export default function App() {
       showToast(`Order ${order.id} cancelled`);
       return { ok: true };
     },
-    [showToast]
+    [notifyOwnerWhatsApp, ownerEmail, showToast]
   );
 
   const handleSaveQuote = (quote: WeddingQuoteRecord) => {

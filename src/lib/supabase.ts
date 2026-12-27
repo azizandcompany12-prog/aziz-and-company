@@ -489,7 +489,11 @@ export async function upsertCustomerProfile(
 export async function cancelCustomerOrderInCloud(
   orderId: string,
   customerPhone: string
-): Promise<{ ok: boolean; reason?: 'expired' | 'started' | 'not_found' | 'error'; errorMessage?: string }> {
+): Promise<{
+  ok: boolean;
+  reason?: 'expired' | 'started' | 'not_found' | 'missing_rpc' | 'error';
+  errorMessage?: string;
+}> {
   if (!supabase) {
     return { ok: true };
   }
@@ -500,10 +504,15 @@ export async function cancelCustomerOrderInCloud(
   });
 
   if (error) {
-    // RPC might not be installed yet if schema.sql section 8 wasn't re-run
+    const msg = (error.message || '').toLowerCase();
+    const isMissingRpc =
+      msg.includes('could not find the function') ||
+      msg.includes('does not exist') ||
+      error.code === 'PGRST202' ||
+      error.code === '42883';
     return {
       ok: false,
-      reason: 'error',
+      reason: isMissingRpc ? 'missing_rpc' : 'error',
       errorMessage: error.message,
     };
   }

@@ -231,20 +231,14 @@ async function callOpenAiCompatibleVision(
   let lastError = '';
 
   for (const model of models) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+    for (const useJsonMode of [true, false]) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+      try {
+        const payload: Record<string, unknown> = {
           model,
           temperature: 0.1,
           max_tokens: 1800,
-          response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: SYSTEM_INSTRUCTION },
             {
@@ -258,40 +252,58 @@ async function callOpenAiCompatibleVision(
               ],
             },
           ],
-        }),
-        signal: controller.signal,
-      });
-
-      const bodyText = await res.text();
-      if (!res.ok) {
-        lastStatus = res.status;
-        lastError = bodyText.slice(0, 300);
-        // Retry next fallback model only on model-not-found / unsupported format errors
-        if (res.status === 404 || (res.status === 400 && /model|deprecat|not found|response_format/i.test(bodyText))) {
-          continue;
+        };
+        if (useJsonMode) {
+          payload.response_format = { type: 'json_object' };
         }
-        return { text: '', status: res.status, errorText: lastError };
-      }
 
-      const data = JSON.parse(bodyText) as {
-        choices?: { message?: { content?: string | { text?: string }[] } }[];
-      };
-      const content = data?.choices?.[0]?.message?.content;
-      const text =
-        typeof content === 'string'
-          ? content
-          : Array.isArray(content)
-          ? content.map((c) => c?.text || '').join('\n')
-          : '';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
 
-      if (text.trim()) {
-        return { text: text.trim() };
+        const bodyText = await res.text();
+        if (!res.ok) {
+          lastStatus = res.status;
+          lastError = bodyText.slice(0, 300);
+          // Retry same model without response_format if provider rejected JSON mode
+          if (useJsonMode && res.status === 400 && /response_format|json_object|unsupported|invalid/i.test(bodyText)) {
+            continue;
+          }
+          // Try next fallback model if this model name is deprecated/missing
+          if (res.status === 404 || (res.status === 400 && /model|deprecat|not found/i.test(bodyText))) {
+            break;
+          }
+          return { text: '', status: res.status, errorText: lastError };
+        }
+
+        const data = JSON.parse(bodyText) as {
+          choices?: { message?: { content?: string | { text?: string }[] } }[];
+        };
+        const content = data?.choices?.[0]?.message?.content;
+        const text =
+          typeof content === 'string'
+            ? content
+            : Array.isArray(content)
+            ? content.map((c) => c?.text || '').join('\n')
+            : '';
+
+        if (text.trim()) {
+          return { text: text.trim() };
+        }
+        lastError = 'Empty response content';
+        break;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : 'Request failed';
+        break;
+      } finally {
+        clearTimeout(timer);
       }
-      lastError = 'Empty response content';
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : 'Request failed';
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -326,8 +338,8 @@ function resolveGrokOrGroqConfig(): { endpoint: string; apiKey: string; models: 
       endpoint: 'https://api.x.ai/v1/chat/completions',
       apiKey: chosenXaiKey,
       models: customModel
-        ? [customModel, 'grok-2-vision-latest', 'grok-2-vision-1212', 'grok-4']
-        : ['grok-2-vision-latest', 'grok-2-vision-1212', 'grok-4'],
+        ? [customModel, 'grok-2-vision-1212', 'grok-2-vision-latest', 'grok-4']
+        : ['grok-2-vision-1212', 'grok-2-vision-latest', 'grok-4'],
     };
   }
 
