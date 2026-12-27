@@ -12,10 +12,13 @@ interface ApiResponse extends ServerResponse {
 }
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024; // 4 MB compressed photo payload cap
-const UPSTREAM_TIMEOUT_MS = 25_000;
+const PER_TRY_TIMEOUT_MS = 14_000;
+const PROVIDER_DEADLINE_MS = 28_000;
+const MODELS_DISCOVERY_TIMEOUT_MS = 4_500;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 15;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const cachedWorkingModel = new Map<string, string>();
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const VALID_UNITS = new Set(['kg', 'g', 'L', 'ml', 'bag', 'tin', 'box', 'pack', 'jar', 'pcs']);
@@ -221,111 +224,252 @@ function buildNormalizedResponse(rawOutput: string) {
   return { rawText: typedText, summary, items };
 }
 
-async function callOpenAiCompatibleVision(
+interface VisionProviderConfig {
+  label: 'Groq' | 'Grok';
+  endpoint: string;
+  modelsEndpoint: string;
+  apiKey: string;
+  models: string[];
+  keyPrefixValid: boolean;
+}
+
+async function discoverCandidateModels(
+  modelsEndpoint: string,
+  apiKey: string,
+  label: 'Groq' | 'Grok'
+): Promise<string[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MODELS_DISCOVERY_TIMEOUT_MS);
+  try {
+    const res = await fetch(modelsEndpoint, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { data?: { id?: string }[] };
+    const ids = (data.data || [])
+      .map((m) => String(m?.id || '').trim())
+      .filter(Boolean);
+
+    const filtered = ids.filter((id) => {
+      const low = id.toLowerCase();
+      if (/whisper|audio|tts|speech|embed|guard|imagine|video|moderation|playai|orpheus|compound/i.test(low)) {
+        return false;
+      }
+      if (label === 'Groq') {
+        return /vision|qwen3|llama-4|multimodal|vl/i.test(low);
+      }
+      return /grok-4|vision/i.test(low) && !/code-fast|imagine/i.test(low);
+    });
+
+    // Prefer non-reasoning/fast vision variants first
+    filtered.sort((a, b) => {
+      const score = (id: string) => {
+        const l = id.toLowerCase();
+        let s = 0;
+        if (l.includes('vision')) s += 4;
+        if (l.includes('qwen3.8')) s += 5;
+        if (l.includes('grok-4.7')) s += 5;
+        if (l.includes('grok-4.6')) s += 4;
+        if (l.includes('grok-4.5')) s += 3;
+        if (l.includes('non-reasoning') || l.includes('fast')) s += 2;
+        if (l.includes('mini') || l.includes('lite')) s += 1;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+
+    return filtered.slice(0, 4);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function trySingleVisionCall(
   endpoint: string,
   apiKey: string,
-  models: string[],
-  imageDataUri: string
-): Promise<{ text: string; status?: number; errorText?: string }> {
+  model: string,
+  imageDataUri: string,
+  timeoutMs: number
+): Promise<{ text: string; status: number; errorText: string; retryNextModel: boolean }> {
+  let useJsonMode = true;
+  let useMaxCompletionTokens = true;
+  let useTemperature = true;
   let lastStatus = 0;
   let lastError = '';
 
-  for (const model of models) {
-    for (const useJsonMode of [true, false]) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-      try {
-        const payload: Record<string, unknown> = {
-          model,
-          temperature: 0.1,
-          max_tokens: 1800,
-          messages: [
-            { role: 'system', content: SYSTEM_INSTRUCTION },
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: SCAN_PROMPT },
-                {
-                  type: 'image_url',
-                  image_url: { url: imageDataUri },
-                },
-              ],
-            },
-          ],
-        };
-        if (useJsonMode) {
-          payload.response_format = { type: 'json_object' };
-        }
-
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const payload: Record<string, unknown> = {
+        model,
+        messages: [
+          { role: 'system', content: SYSTEM_INSTRUCTION },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: SCAN_PROMPT },
+              {
+                type: 'image_url',
+                image_url: { url: imageDataUri },
+              },
+            ],
           },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
+        ],
+      };
+      if (useMaxCompletionTokens) payload.max_completion_tokens = 1800;
+      else payload.max_tokens = 1800;
+      if (useTemperature) payload.temperature = 0.1;
+      if (useJsonMode) payload.response_format = { type: 'json_object' };
 
-        const bodyText = await res.text();
-        if (!res.ok) {
-          lastStatus = res.status;
-          lastError = bodyText.slice(0, 300);
-          // Retry same model without response_format if provider rejected JSON mode
-          if (useJsonMode && res.status === 400 && /response_format|json_object|unsupported|invalid/i.test(bodyText)) {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      const bodyText = await res.text();
+      if (!res.ok) {
+        lastStatus = res.status;
+        lastError = bodyText.slice(0, 320);
+
+        if (res.status === 400) {
+          if (useJsonMode && /response_format|json_object/i.test(bodyText)) {
+            useJsonMode = false;
             continue;
           }
-          // Try next fallback model if this model name is deprecated/missing
-          if (res.status === 404 || (res.status === 400 && /model|deprecat|not found/i.test(bodyText))) {
-            break;
+          if (useMaxCompletionTokens && /max_completion_tokens/i.test(bodyText)) {
+            useMaxCompletionTokens = false;
+            continue;
           }
-          return { text: '', status: res.status, errorText: lastError };
+          if (useTemperature && /temperature/i.test(bodyText)) {
+            useTemperature = false;
+            continue;
+          }
+          if (/model|deprecat|decommission|not found|does not exist|image_url|multimodal|vision|modality/i.test(bodyText)) {
+            return { text: '', status: res.status, errorText: lastError, retryNextModel: true };
+          }
         }
 
-        const data = JSON.parse(bodyText) as {
-          choices?: { message?: { content?: string | { text?: string }[] } }[];
-        };
-        const content = data?.choices?.[0]?.message?.content;
-        const text =
-          typeof content === 'string'
-            ? content
-            : Array.isArray(content)
-            ? content.map((c) => c?.text || '').join('\n')
-            : '';
-
-        if (text.trim()) {
-          return { text: text.trim() };
+        if (res.status === 404) {
+          return { text: '', status: res.status, errorText: lastError, retryNextModel: true };
         }
-        lastError = 'Empty response content';
-        break;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : 'Request failed';
-        break;
-      } finally {
-        clearTimeout(timer);
+
+        return { text: '', status: res.status, errorText: lastError, retryNextModel: false };
       }
+
+      const data = JSON.parse(bodyText) as {
+        choices?: { message?: { content?: string | { text?: string }[] } }[];
+      };
+      const content = data?.choices?.[0]?.message?.content;
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+          ? content.map((c) => c?.text || '').join('\n')
+          : '';
+
+      if (text.trim()) {
+        return { text: text.trim(), status: 200, errorText: '', retryNextModel: false };
+      }
+      return { text: '', status: 502, errorText: 'Empty response content', retryNextModel: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Request failed';
+      return { text: '', status: 504, errorText: msg, retryNextModel: false };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { text: '', status: lastStatus || 502, errorText: lastError, retryNextModel: true };
+}
+
+async function callOpenAiCompatibleVision(
+  config: VisionProviderConfig,
+  imageDataUri: string
+): Promise<{ text: string; status: number; errorText: string }> {
+  const deadline = Date.now() + PROVIDER_DEADLINE_MS;
+  const tried = new Set<string>();
+  const cached = cachedWorkingModel.get(config.label);
+  const queue = cached ? [cached, ...config.models.filter((m) => m !== cached)] : [...config.models];
+
+  let lastStatus = 0;
+  let lastError = '';
+  let sawModelMiss = false;
+
+  const drainQueue = async (models: string[]) => {
+    for (const model of models) {
+      if (tried.has(model)) continue;
+      const remaining = deadline - Date.now();
+      if (remaining < 2500) break;
+      tried.add(model);
+
+      const attempt = await trySingleVisionCall(
+        config.endpoint,
+        config.apiKey,
+        model,
+        imageDataUri,
+        Math.min(PER_TRY_TIMEOUT_MS, remaining)
+      );
+      if (attempt.text) {
+        cachedWorkingModel.set(config.label, model);
+        return attempt.text;
+      }
+      lastStatus = attempt.status;
+      lastError = attempt.errorText;
+      if (attempt.retryNextModel) {
+        sawModelMiss = true;
+        continue;
+      }
+      break;
+    }
+    return '';
+  };
+
+  const firstPass = await drainQueue(queue);
+  if (firstPass) return { text: firstPass, status: 200, errorText: '' };
+
+  // Dynamic model discovery fallback if hardcoded models were deprecated/unavailable
+  if (sawModelMiss && deadline - Date.now() > 6000) {
+    const discovered = await discoverCandidateModels(config.modelsEndpoint, config.apiKey, config.label);
+    const extra = discovered.filter((m) => !tried.has(m));
+    if (extra.length > 0) {
+      const secondPass = await drainQueue(extra);
+      if (secondPass) return { text: secondPass, status: 200, errorText: '' };
     }
   }
 
   return { text: '', status: lastStatus || 502, errorText: lastError };
 }
 
-function resolveGrokOrGroqConfig(): { endpoint: string; apiKey: string; models: string[]; label: string } | null {
+function resolveGrokOrGroqConfig(): VisionProviderConfig | null {
   const grokKey = (process.env.GROK_API_KEY || '').trim();
   const xaiKey = (process.env.XAI_API_KEY || '').trim();
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
 
   // Detect Groq key (starts with gsk_) regardless of which env var name was used
-  const chosenGroqKey = groqKey || (grokKey.startsWith('gsk_') ? grokKey : '') || (xaiKey.startsWith('gsk_') ? xaiKey : '');
+  const chosenGroqKey =
+    groqKey ||
+    (grokKey.startsWith('gsk_') ? grokKey : '') ||
+    (xaiKey.startsWith('gsk_') ? xaiKey : '');
   if (chosenGroqKey) {
     const customModel = (process.env.GROQ_VISION_MODEL || '').trim();
+    const defaults = ['qwen/qwen3.8-27b'];
     return {
       label: 'Groq',
       endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      modelsEndpoint: 'https://api.groq.com/openai/v1/models',
       apiKey: chosenGroqKey,
-      models: customModel
-        ? [customModel, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
-        : ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct'],
+      models: customModel ? [customModel, ...defaults] : defaults,
+      keyPrefixValid: chosenGroqKey.startsWith('gsk_'),
     };
   }
 
@@ -333,17 +477,130 @@ function resolveGrokOrGroqConfig(): { endpoint: string; apiKey: string; models: 
   const chosenXaiKey = xaiKey || grokKey;
   if (chosenXaiKey) {
     const customModel = (process.env.XAI_VISION_MODEL || '').trim();
+    const defaults = [
+      'grok-4.7',
+      'grok-4.6',
+      'grok-4.5',
+      'grok-4.20-0309-non-reasoning',
+      'grok-4',
+    ];
     return {
       label: 'Grok',
       endpoint: 'https://api.x.ai/v1/chat/completions',
+      modelsEndpoint: 'https://api.x.ai/v1/models',
       apiKey: chosenXaiKey,
-      models: customModel
-        ? [customModel, 'grok-2-vision-1212', 'grok-2-vision-latest', 'grok-4']
-        : ['grok-2-vision-1212', 'grok-2-vision-latest', 'grok-4'],
+      models: customModel ? [customModel, ...defaults] : defaults,
+      keyPrefixValid: chosenXaiKey.startsWith('xai-'),
     };
   }
 
   return null;
+}
+
+function buildFriendlyProviderError(config: VisionProviderConfig, status: number, errorText: string): string {
+  const low = errorText.toLowerCase();
+  if (status === 402 || /credit|billing|balance|insufficient_quota|spending limit|exhausted/i.test(low)) {
+    return `${config.label} API account has no available credits right now. Please add credits or billing in your ${config.label} dashboard.`;
+  }
+  if (status === 429) {
+    return `Smart reader is busy right now (${config.label} rate limit). Please retry in a moment or use the Offline Reader.`;
+  }
+  if (status === 401 || status === 403) {
+    const prefixHint = !config.keyPrefixValid
+      ? config.label === 'Grok'
+        ? ' xAI Grok keys normally start with "xai-" (Groq keys start with "gsk_").'
+        : ' Groq keys normally start with "gsk_".'
+      : '';
+    return `${config.label} API key was rejected.${prefixHint} Please check the server key and redeploy.`;
+  }
+  if (status === 404 || /model|deprecat|decommission|not found/i.test(low)) {
+    return `No active vision model was available for your ${config.label} key right now.`;
+  }
+  if (status === 504 || /abort|timeout/i.test(low)) {
+    return `Smart reader timed out waiting for ${config.label}. Please retry or use the Offline Reader.`;
+  }
+  return `Could not read the photo with ${config.label} right now. Please retry, use the Offline Reader, or send the photo directly.`;
+}
+
+async function runGeminiVision(
+  geminiKey: string,
+  mimeType: string,
+  base64: string
+): Promise<string> {
+  const ai = new GoogleGenAI({
+    apiKey: geminiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+
+  const modelOrder = ['gemini-3.5-flash-lite', 'gemini-helium'] as const;
+  let lastError: unknown = null;
+
+  for (const model of modelOrder) {
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        input: [
+          {
+            type: 'image',
+            mime_type: mimeType,
+            data: base64,
+          },
+          {
+            type: 'text',
+            text: SCAN_PROMPT,
+          },
+        ],
+        system_instruction: SYSTEM_INSTRUCTION,
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              typedText: { type: 'string' },
+              summary: { type: 'string' },
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    quantity: { type: 'number' },
+                    unit: { type: 'string' },
+                    notes: { type: 'string' },
+                    uncertain: { type: 'boolean' },
+                  },
+                  required: ['name', 'quantity', 'unit'],
+                },
+              },
+            },
+            required: ['typedText', 'summary', 'items'],
+          },
+        },
+        store: false,
+      });
+
+      const rawOutput = (interaction.output_text || '').trim();
+      if (rawOutput) return rawOutput;
+    } catch (err) {
+      lastError = err;
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 0;
+      const message = err instanceof Error ? err.message : '';
+      // Do not retry with second model on invalid key
+      if (status === 401 || status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) {
+        throw err;
+      }
+    }
+  }
+
+  if (lastError) throw lastError;
+  return '';
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -369,7 +626,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   if (!grokConfig && !geminiKey) {
     sendJson(res, 503, {
-      error: 'Smart slip reader is not set up on this server yet. You can use the Offline Reader or send the photo directly.',
+      error: 'Smart slip reader is not set up on this server yet. Use the Offline Reader or send the photo directly.',
     });
     return;
   }
@@ -395,100 +652,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // 1) Preferred: Groq / xAI Grok vision API when configured
   if (grokConfig) {
-    const result = await callOpenAiCompatibleVision(
-      grokConfig.endpoint,
-      grokConfig.apiKey,
-      grokConfig.models,
-      parsedImage.dataUri
-    );
+    const result = await callOpenAiCompatibleVision(grokConfig, parsedImage.dataUri);
     if (result.text) {
       sendJson(res, 200, buildNormalizedResponse(result.text));
       return;
     }
     console.error(`[scan-list] ${grokConfig.label} vision failed:`, result.status, result.errorText);
 
-    // If Gemini is NOT available as fallback, return an accurate friendly message
     if (!geminiKey) {
-      if (result.status === 429) {
-        sendJson(res, 429, {
-          error: 'Smart reader is busy right now (rate limit). Please retry in a moment or use the Offline Reader.',
-        });
-        return;
-      }
-      if (result.status === 401 || result.status === 403) {
-        sendJson(res, 502, {
-          error: 'Smart reader key was rejected. Please check the server key or use the Offline Reader.',
-        });
-        return;
-      }
-      sendJson(res, 502, {
-        error: 'Could not read the photo right now. Please retry, use the Offline Reader, or send the photo directly.',
+      const httpStatus = result.status === 429 ? 429 : 502;
+      sendJson(res, httpStatus, {
+        error: buildFriendlyProviderError(grokConfig, result.status, result.errorText),
       });
       return;
     }
   }
 
   // 2) Fallback: Gemini vision API
-  const ai = new GoogleGenAI({
-    apiKey: geminiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-
   try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: [
-        {
-          type: 'image',
-          mime_type: parsedImage.mimeType,
-          data: parsedImage.base64,
-        },
-        {
-          type: 'text',
-          text: SCAN_PROMPT,
-        },
-      ],
-      system_instruction: SYSTEM_INSTRUCTION,
-      generation_config: {
-        thinking_level: 'low',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            typedText: { type: 'string' },
-            summary: { type: 'string' },
-            items: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  quantity: { type: 'number' },
-                  unit: { type: 'string' },
-                  notes: { type: 'string' },
-                  uncertain: { type: 'boolean' },
-                },
-                required: ['name', 'quantity', 'unit'],
-              },
-            },
-          },
-          required: ['typedText', 'summary', 'items'],
-        },
-      },
-      store: false,
-    });
-
-    const rawOutput = (interaction.output_text || '').trim();
+    const rawOutput = await runGeminiVision(geminiKey, parsedImage.mimeType, parsedImage.base64);
     if (!rawOutput) {
       sendJson(res, 502, {
         error: 'The reader returned an empty answer. Please try a clearer photo or use the Offline Reader.',
       });
       return;
     }
-
     sendJson(res, 200, buildNormalizedResponse(rawOutput));
   } catch (err) {
     const status =
@@ -504,7 +692,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     if (status === 403 || status === 401 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) {
       sendJson(res, 502, {
-        error: 'Smart reader is temporarily unavailable. Please use the Offline Reader or send the photo directly.',
+        error: 'Smart reader key was rejected. Please check the server key or use the Offline Reader.',
       });
       return;
     }

@@ -172,19 +172,20 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     setOcrProgress(25);
     setOcrStatus('Reading handwriting & items...');
 
-    try {
-      const progressTimer = window.setTimeout(() => {
-        setOcrProgress(65);
-        setOcrStatus('Typing out weights & names cleanly...');
-      }, 1200);
+    const controller = new AbortController();
+    const abortTimer = window.setTimeout(() => controller.abort(), 50_000);
+    const progressTimer = window.setTimeout(() => {
+      setOcrProgress(65);
+      setOcrStatus('Typing out weights & names cleanly...');
+    }, 1200);
 
+    try {
       const response = await fetch('/api/scan-list', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageDataUrl: dataUrl }),
+        signal: controller.signal,
       });
-
-      window.clearTimeout(progressTimer);
 
       const payload = (await response.json().catch(() => ({}))) as {
         rawText?: string;
@@ -194,12 +195,21 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
       };
 
       if (!response.ok) {
-        setErrorMsg(
+        const cloudReason =
           payload.error ||
-            'Could not read this photo right now. You can retry, try the Offline Reader, or send the photo directly.'
+          'Cloud slip reader is unavailable right now.';
+        // Invalid image format / oversized photo cannot be helped by offline OCR
+        if (response.status === 400 || response.status === 413) {
+          setErrorMsg(cloudReason);
+          setCanTryOfflineFallback(false);
+          setStep('upload');
+          return;
+        }
+        // Automatically switch to built-in Offline Reader so customers still get a typed list
+        await runOfflineOcr(
+          dataUrl,
+          `${cloudReason} Switched to the built-in Offline Reader — please double-check every line.`
         );
-        setCanTryOfflineFallback(true);
-        setStep('upload');
         return;
       }
 
@@ -212,21 +222,29 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
       setReviewMode('bill');
       setCopiedBill(false);
       setStep('review');
-    } catch {
-      setErrorMsg(
-        'Could not reach the smart slip reader. Check your internet, try the Offline Reader, or send the photo directly.'
+    } catch (err) {
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+      const reason = isTimeout
+        ? 'Cloud slip reader took too long.'
+        : 'Could not reach the cloud slip reader.';
+      await runOfflineOcr(
+        dataUrl,
+        `${reason} Switched to the built-in Offline Reader — please double-check every line.`
       );
-      setCanTryOfflineFallback(true);
-      setStep('upload');
+    } finally {
+      window.clearTimeout(progressTimer);
+      window.clearTimeout(abortTimer);
     }
   };
 
-  const runOfflineOcr = async (dataUrl: string) => {
+  const runOfflineOcr = async (dataUrl: string, fallbackNotice?: string) => {
     setStep('scanning');
-    setErrorMsg(null);
+    setErrorMsg(fallbackNotice || null);
     setCanTryOfflineFallback(false);
     setOcrProgress(4);
-    setOcrStatus('Starting offline text reader...');
+    setOcrStatus(
+      fallbackNotice ? 'Using built-in Offline Reader...' : 'Starting offline text reader...'
+    );
 
     try {
       const result = await scanListInBrowser(dataUrl, (info) => {
@@ -235,14 +253,15 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
       });
 
       setItems(result.items);
-      setSummary(result.summary);
+      setSummary(fallbackNotice || result.summary);
       setTypedBillText(result.rawText);
       setReviewMode('bill');
       setCopiedBill(false);
       setStep('review');
     } catch {
       setErrorMsg(
-        'Could not read text on this photo. Please try a clearer photo or send the photo directly to our shop team.'
+        fallbackNotice ||
+          'Could not read text on this photo. Please try a clearer photo or send the photo directly to our shop team.'
       );
       setStep('upload');
     }
