@@ -13,7 +13,10 @@ import {
   Camera,
   Sparkles,
   Boxes,
-  CheckCircle2
+  CheckCircle2,
+  Utensils,
+  Package,
+  CalendarDays
 } from 'lucide-react';
 import { Order, Product } from '../types';
 
@@ -47,10 +50,10 @@ const SLIDES = [
   {
     id: 'events',
     kicker: 'WEDDING & CATERING',
-    title: 'Function & Event Supply',
-    subtitle: 'Wholesale-grade packs for weddings, dawat, and functions — delivery anywhere in Hyderabad.',
-    cta: 'Plan Event',
-    image: '/images/wedding_bulk_supplies.jpg',
+    title: 'Functions & Event Supply',
+    subtitle: 'Weddings • Parties • Corporate Events',
+    cta: 'Enquire Now',
+    image: '/images/hero_functions_banquet.jpg',
     action: 'events' as const
   },
   {
@@ -66,9 +69,9 @@ const SLIDES = [
 
 const HeroBannerCarousel: React.FC<{
   onShopDaily: () => void;
-  onShopFunctions: () => void;
+  onRequestQuote: () => void;
   onOpenScanner: () => void;
-}> = React.memo(({ onShopDaily, onShopFunctions, onOpenScanner }) => {
+}> = React.memo(({ onShopDaily, onRequestQuote, onOpenScanner }) => {
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
@@ -80,15 +83,20 @@ const HeroBannerCarousel: React.FC<{
   }, []);
 
   const currentSlide = SLIDES[activeSlide];
+  const isEventsSlide = currentSlide.id === 'events';
 
   const handleSlideAction = () => {
-    if (currentSlide.action === 'events') onShopFunctions();
+    if (currentSlide.action === 'events') onRequestQuote();
     else onShopDaily();
   };
 
   return (
     <div className="lg:max-w-7xl lg:mx-auto lg:px-8 lg:pt-6">
-      <div className="relative overflow-hidden bg-[#042118] lg:rounded-2xl min-h-[260px] sm:min-h-[310px] lg:min-h-[360px] flex items-center shadow-sm">
+      <div
+        className={`relative overflow-hidden lg:rounded-2xl min-h-[260px] sm:min-h-[310px] lg:min-h-[360px] flex items-center shadow-sm transition-colors duration-500 ${
+          isEventsSlide ? 'bg-[#3D0B14]' : 'bg-[#042118]'
+        }`}
+      >
         {SLIDES.map((slide, idx) => (
           <img
             key={slide.id}
@@ -108,7 +116,10 @@ const HeroBannerCarousel: React.FC<{
               const target = e.target as HTMLImageElement;
               if (!target.dataset.fallback) {
                 target.dataset.fallback = 'true';
-                target.src = '/images/hero_grocery_store.jpg';
+                target.src =
+                  slide.id === 'events'
+                    ? '/images/wedding_bulk_supplies.jpg'
+                    : '/images/hero_grocery_store.jpg';
               }
             }}
           />
@@ -117,50 +128,104 @@ const HeroBannerCarousel: React.FC<{
         <div
           aria-hidden="true"
           className={`absolute inset-0 ${
-            activeSlide === 0
-              ? 'bg-gradient-to-r from-[#042118]/95 via-[#042118]/65 to-transparent sm:from-[#042118]/88 sm:via-[#042118]/42'
-              : 'bg-gradient-to-r from-[#042118]/96 via-[#042118]/82 to-[#042118]/30'
+            isEventsSlide
+              ? 'bg-gradient-to-r from-[#3D0B14] via-[#3D0B14]/82 to-[#3D0B14]/15 sm:from-[#3D0B14] sm:via-[#3D0B14]/60 sm:to-transparent'
+              : activeSlide === 0
+                ? 'bg-gradient-to-r from-[#042118]/95 via-[#042118]/65 to-transparent sm:from-[#042118]/88 sm:via-[#042118]/42'
+                : 'bg-gradient-to-r from-[#042118]/96 via-[#042118]/82 to-[#042118]/30'
           }`}
         />
 
-        <div className="relative z-10 w-full px-5 sm:px-9 lg:px-12 py-7 sm:py-10 max-w-[82%] sm:max-w-xl lg:max-w-2xl space-y-3 sm:space-y-4">
-          <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.24em] text-[#EBC986] uppercase">
-            <Sparkles className="w-3.5 h-3.5 text-[#EBC986]" />
-            <span>{currentSlide.kicker}</span>
+        {isEventsSlide ? (
+          <div className="relative z-10 w-full px-5 sm:px-9 lg:px-12 py-7 sm:py-9 max-w-[92%] sm:max-w-md lg:max-w-lg space-y-3 sm:space-y-4">
+            <h1 className="font-serif text-[28px] sm:text-4xl lg:text-[46px] font-bold text-[#F5DDA3] leading-[1.08] tracking-tight">
+              Functions &amp;
+              <br />
+              Event Supply
+            </h1>
+
+            <p className="text-xs sm:text-[15px] lg:text-base font-medium text-white/95 tracking-wide">
+              {currentSlide.subtitle}
+            </p>
+
+            <div className="flex items-start gap-5 sm:gap-7 pt-1">
+              <div className="flex flex-col items-center text-center gap-1.5">
+                <Utensils className="w-6 h-6 sm:w-7 sm:h-7 text-[#F4CA69] stroke-[1.9]" />
+                <span className="text-[11px] sm:text-xs font-semibold text-white leading-tight">
+                  Catering
+                  <br />
+                  Supply
+                </span>
+              </div>
+              <div className="flex flex-col items-center text-center gap-1.5">
+                <Package className="w-6 h-6 sm:w-7 sm:h-7 text-[#F4CA69] stroke-[1.9]" />
+                <span className="text-[11px] sm:text-xs font-semibold text-white leading-tight">
+                  Bulk
+                  <br />
+                  Orders
+                </span>
+              </div>
+              <div className="flex flex-col items-center text-center gap-1.5">
+                <CalendarDays className="w-6 h-6 sm:w-7 sm:h-7 text-[#F4CA69] stroke-[1.9]" />
+                <span className="text-[11px] sm:text-xs font-semibold text-white leading-tight">
+                  On-Time
+                  <br />
+                  Delivery
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-1.5">
+              <button
+                type="button"
+                onClick={handleSlideAction}
+                className="inline-flex items-center gap-2 px-7 py-2.5 sm:py-3 rounded-full bg-gradient-to-b from-[#FAE4A8] via-[#F2CA6E] to-[#E1AF4A] hover:from-[#fcebb8] hover:to-[#e9bc5b] text-[#2B070D] text-sm sm:text-base font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <span>{currentSlide.cta}</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.4]" />
+              </button>
+            </div>
           </div>
+        ) : (
+          <div className="relative z-10 w-full px-5 sm:px-9 lg:px-12 py-7 sm:py-10 max-w-[82%] sm:max-w-xl lg:max-w-2xl space-y-3 sm:space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.24em] text-[#EBC986] uppercase">
+              <Sparkles className="w-3.5 h-3.5 text-[#EBC986]" />
+              <span>{currentSlide.kicker}</span>
+            </div>
 
-          <h1 className="font-serif text-[23px] sm:text-4xl lg:text-[42px] font-bold text-white leading-[1.14] tracking-tight text-balance">
-            {currentSlide.title}
-          </h1>
+            <h1 className="font-serif text-[23px] sm:text-4xl lg:text-[42px] font-bold text-white leading-[1.14] tracking-tight text-balance">
+              {currentSlide.title}
+            </h1>
 
-          <p className="hidden sm:block text-sm text-emerald-50/90 max-w-lg leading-relaxed">
-            {currentSlide.subtitle}
-          </p>
+            <p className="hidden sm:block text-sm text-emerald-50/90 max-w-lg leading-relaxed">
+              {currentSlide.subtitle}
+            </p>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
-            <button
-              type="button"
-              onClick={handleSlideAction}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm sm:text-[15px] font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <span>{currentSlide.cta}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenScanner}
-              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-full border border-[#EBC986]/60 bg-[#042118]/80 hover:bg-[#073628] text-[#F6DDA0] text-sm sm:text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Camera className="w-4 h-4" />
-              <span>Photo / Voice List</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleSlideAction}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm sm:text-[15px] font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <span>{currentSlide.cta}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenScanner}
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-full border border-[#EBC986]/60 bg-[#042118]/80 hover:bg-[#073628] text-[#F6DDA0] text-sm sm:text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Camera className="w-4 h-4" />
+                <span>Photo / Voice List</span>
+              </button>
+            </div>
+
+            {/* Clean single-line trust summary (keeps all 3 facts, less visual noise) */}
+            <p className="pt-1.5 text-xs sm:text-sm font-semibold text-amber-100/95 tracking-wide">
+              Trusted Since 1977 · Free ≤5 km (Events: All Hyderabad)
+            </p>
           </div>
-
-          {/* Clean single-line trust summary (keeps all 3 facts, less visual noise) */}
-          <p className="pt-1.5 text-xs sm:text-sm font-semibold text-amber-100/95 tracking-wide">
-            Trusted Since 1977 · Free ≤5 km (Events: All Hyderabad)
-          </p>
-        </div>
+        )}
 
         <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5">
           {SLIDES.map((s, idx) => (
@@ -340,7 +405,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
       {/* 1. HERO BANNER CAROUSEL */}
       <HeroBannerCarousel
         onShopDaily={onShopDaily}
-        onShopFunctions={onShopFunctions}
+        onRequestQuote={onRequestQuote}
         onOpenScanner={onOpenScanner}
       />
 
