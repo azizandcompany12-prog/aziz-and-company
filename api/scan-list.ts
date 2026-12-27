@@ -12,13 +12,27 @@ interface ApiResponse extends ServerResponse {
 }
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024; // 4 MB compressed photo payload cap
+const UPSTREAM_TIMEOUT_MS = 25_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 15;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
 const VALID_UNITS = new Set(['kg', 'g', 'L', 'ml', 'bag', 'tin', 'box', 'pack', 'jar', 'pcs']);
+
+const SYSTEM_INSTRUCTION =
+  'You are an accurate grocery slip transcriber for Aziz&co., a Hyderabad kirana and dry-fruits store. Never invent items not visible in the photo. Convert unclear handwriting cautiously and mark uncertain=true when unsure. Return ONLY valid JSON with no markdown fences.';
+
+const SCAN_PROMPT = [
+  'Read this handwritten or printed Indian grocery slip / bill photo carefully.',
+  'The handwriting may be messy or written in English, Hindi, Urdu, Telugu, or Romanized Hyderabadi kirana names (e.g., Kaju, Badam, Chana Dal, Tuwar Dal, Khash Kas, Gold Drop, Aashirvaad Atta, Zeera, Elaichi, Sugar, Chawal, Mirchi, Haldi, Oil, Ghee, etc.).',
+  'Common Indian weights: 1/4 kg = 250 g, paw kilo = 250 g, 1/2 kg = 500 g, adha kilo = 500 g, 1 ltr = 1 L, pkt = pack, bori = bag.',
+  'Return ONLY a JSON object with these exact keys:',
+  '- typedText: string — clean line-by-line typed copy of the full bill/slip (include prices/totals if written; keep each item on its own line like "Kaju - 500 g" or "Chana Dal - 2 kg").',
+  '- summary: string — one short friendly plain-English sentence saying how many items were read and if any line is unclear.',
+  '- items: array of objects { name: string, quantity: number, unit: one of kg|g|L|ml|bag|tin|box|pack|jar|pcs, notes: string, uncertain: boolean }.',
+  'If the image has no readable text at all, return empty typedText, empty items array, and explain briefly in summary.',
+].join('\n');
 
 function getClientIp(req: ApiRequest): string {
   const fwd = req.headers['x-forwarded-for'];
@@ -117,14 +131,14 @@ async function readJsonBody(req: ApiRequest): Promise<Record<string, unknown>> {
   });
 }
 
-function parseDataUrl(dataUrl: string): { mimeType: string; base64: string } | null {
+function parseDataUrl(dataUrl: string): { mimeType: string; base64: string; dataUri: string } | null {
   const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return null;
   const mimeType = match[1].toLowerCase();
   if (!ALLOWED_MIME_TYPES.has(mimeType)) return null;
   const base64 = match[2].replace(/\s+/g, '');
   if (!base64 || base64.length < 32) return null;
-  return { mimeType, base64 };
+  return { mimeType, base64, dataUri: `data:${mimeType};base64,${base64}` };
 }
 
 function normalizeUnit(raw: unknown): string {
@@ -139,7 +153,17 @@ function normalizeUnit(raw: unknown): string {
   return 'pcs';
 }
 
-interface GeminiScanItem {
+function extractJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) return fenced[1].trim();
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start >= 0 && end > start) return trimmed.slice(start, end + 1);
+  return trimmed;
+}
+
+interface ScanItemRaw {
   name?: string;
   quantity?: number;
   unit?: string;
@@ -147,10 +171,167 @@ interface GeminiScanItem {
   uncertain?: boolean;
 }
 
-interface GeminiScanOutput {
+interface ScanOutputRaw {
   typedText?: string;
   summary?: string;
-  items?: GeminiScanItem[];
+  items?: ScanItemRaw[];
+}
+
+function buildNormalizedResponse(rawOutput: string) {
+  let parsed: ScanOutputRaw;
+  try {
+    parsed = JSON.parse(extractJsonText(rawOutput)) as ScanOutputRaw;
+  } catch {
+    return {
+      rawText: rawOutput.trim(),
+      summary: 'Typed text read from your photo — please check and edit if needed.',
+      items: [],
+    };
+  }
+
+  const now = Date.now();
+  const items = Array.isArray(parsed.items)
+    ? parsed.items
+        .map((item, idx) => {
+          const name = String(item?.name || '').trim().slice(0, 120);
+          if (!name) return null;
+          const qtyNum = Number(item?.quantity);
+          const quantity = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.min(10000, qtyNum) : 1;
+          return {
+            id: `ai-${now}-${idx}`,
+            name,
+            quantity,
+            unit: normalizeUnit(item?.unit),
+            notes: typeof item?.notes === 'string' ? item.notes.trim().slice(0, 120) : '',
+            uncertain: Boolean(item?.uncertain),
+            checked: true,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+    : [];
+
+  const typedText = typeof parsed.typedText === 'string' ? parsed.typedText.trim() : '';
+  const summary =
+    typeof parsed.summary === 'string' && parsed.summary.trim()
+      ? parsed.summary.trim()
+      : items.length > 0
+      ? `Read ${items.length} item${items.length === 1 ? '' : 's'} from your photo — check any unclear line.`
+      : 'No clear grocery text was found in this photo.';
+
+  return { rawText: typedText, summary, items };
+}
+
+async function callOpenAiCompatibleVision(
+  endpoint: string,
+  apiKey: string,
+  models: string[],
+  imageDataUri: string
+): Promise<{ text: string; status?: number; errorText?: string }> {
+  let lastStatus = 0;
+  let lastError = '';
+
+  for (const model of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: 1800,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: SYSTEM_INSTRUCTION },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: SCAN_PROMPT },
+                {
+                  type: 'image_url',
+                  image_url: { url: imageDataUri },
+                },
+              ],
+            },
+          ],
+        }),
+        signal: controller.signal,
+      });
+
+      const bodyText = await res.text();
+      if (!res.ok) {
+        lastStatus = res.status;
+        lastError = bodyText.slice(0, 300);
+        // Retry next fallback model only on model-not-found / unsupported format errors
+        if (res.status === 404 || (res.status === 400 && /model|deprecat|not found|response_format/i.test(bodyText))) {
+          continue;
+        }
+        return { text: '', status: res.status, errorText: lastError };
+      }
+
+      const data = JSON.parse(bodyText) as {
+        choices?: { message?: { content?: string | { text?: string }[] } }[];
+      };
+      const content = data?.choices?.[0]?.message?.content;
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+          ? content.map((c) => c?.text || '').join('\n')
+          : '';
+
+      if (text.trim()) {
+        return { text: text.trim() };
+      }
+      lastError = 'Empty response content';
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : 'Request failed';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { text: '', status: lastStatus || 502, errorText: lastError };
+}
+
+function resolveGrokOrGroqConfig(): { endpoint: string; apiKey: string; models: string[]; label: string } | null {
+  const grokKey = (process.env.GROK_API_KEY || '').trim();
+  const xaiKey = (process.env.XAI_API_KEY || '').trim();
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+
+  // Detect Groq key (starts with gsk_) regardless of which env var name was used
+  const chosenGroqKey = groqKey || (grokKey.startsWith('gsk_') ? grokKey : '') || (xaiKey.startsWith('gsk_') ? xaiKey : '');
+  if (chosenGroqKey) {
+    const customModel = (process.env.GROQ_VISION_MODEL || '').trim();
+    return {
+      label: 'Groq',
+      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      apiKey: chosenGroqKey,
+      models: customModel
+        ? [customModel, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+        : ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct'],
+    };
+  }
+
+  // Otherwise use xAI Grok key (XAI_API_KEY or GROK_API_KEY)
+  const chosenXaiKey = xaiKey || grokKey;
+  if (chosenXaiKey) {
+    const customModel = (process.env.XAI_VISION_MODEL || '').trim();
+    return {
+      label: 'Grok',
+      endpoint: 'https://api.x.ai/v1/chat/completions',
+      apiKey: chosenXaiKey,
+      models: customModel
+        ? [customModel, 'grok-2-vision-latest', 'grok-2-vision-1212', 'grok-4']
+        : ['grok-2-vision-latest', 'grok-2-vision-1212', 'grok-4'],
+    };
+  }
+
+  return null;
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -171,8 +352,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  const grokConfig = resolveGrokOrGroqConfig();
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+  if (!grokConfig && !geminiKey) {
     sendJson(res, 503, {
       error: 'Smart slip reader is not set up on this server yet. You can use the Offline Reader or send the photo directly.',
     });
@@ -198,21 +381,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // 1) Preferred: Groq / xAI Grok vision API when configured
+  if (grokConfig) {
+    const result = await callOpenAiCompatibleVision(
+      grokConfig.endpoint,
+      grokConfig.apiKey,
+      grokConfig.models,
+      parsedImage.dataUri
+    );
+    if (result.text) {
+      sendJson(res, 200, buildNormalizedResponse(result.text));
+      return;
+    }
+    console.error(`[scan-list] ${grokConfig.label} vision failed:`, result.status, result.errorText);
+
+    // If Gemini is NOT available as fallback, return an accurate friendly message
+    if (!geminiKey) {
+      if (result.status === 429) {
+        sendJson(res, 429, {
+          error: 'Smart reader is busy right now (rate limit). Please retry in a moment or use the Offline Reader.',
+        });
+        return;
+      }
+      if (result.status === 401 || result.status === 403) {
+        sendJson(res, 502, {
+          error: 'Smart reader key was rejected. Please check the server key or use the Offline Reader.',
+        });
+        return;
+      }
+      sendJson(res, 502, {
+        error: 'Could not read the photo right now. Please retry, use the Offline Reader, or send the photo directly.',
+      });
+      return;
+    }
+  }
+
+  // 2) Fallback: Gemini vision API
   const ai = new GoogleGenAI({
-    apiKey,
+    apiKey: geminiKey,
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
-
-  const prompt = [
-    'Read this handwritten or printed Indian grocery slip / bill photo carefully.',
-    'The handwriting may be messy or written in English, Hindi, Urdu, Telugu, or Romanized Hyderabadi kirana names (e.g., Kaju, Badam, Chana Dal, Tuwar Dal, Khash Kas, Gold Drop, Aashirvaad Atta, Zeera, Elaichi, Sugar, Chawal, Mirchi, Haldi, Oil, Ghee, etc.).',
-    'Common Indian weights: 1/4 kg = 250 g, paw kilo = 250 g, 1/2 kg = 500 g, adha kilo = 500 g, 1 ltr = 1 L, pkt = pack, bori = bag.',
-    'Return ONLY valid JSON matching the schema:',
-    '- typedText: A clean, easy-to-read line-by-line typed copy of the full bill/slip (include prices/totals if written on the slip; keep each item on its own line like "Kaju - 500 g" or "Chana Dal - 2 kg").',
-    '- summary: One short friendly plain-English sentence saying how many items were read and if any line is unclear.',
-    '- items: Structured array of grocery items with name (clean English name, keep brand/variety if visible), quantity (number, default 1), unit (one of: kg, g, L, ml, bag, tin, box, pack, jar, pcs), notes (short note if price or extra detail is written, else ""), uncertain (true if handwriting was hard to read).',
-    'If the image has no readable text at all, return empty typedText, empty items array, and explain briefly in summary.',
-  ].join('\n');
 
   try {
     const interaction = await ai.interactions.create({
@@ -225,11 +433,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         },
         {
           type: 'text',
-          text: prompt,
+          text: SCAN_PROMPT,
         },
       ],
-      system_instruction:
-        'You are an accurate grocery slip transcriber for Aziz&co., a Hyderabad kirana and dry-fruits store. Never invent items not visible in the photo. Convert unclear handwriting cautiously and mark uncertain=true when unsure.',
+      system_instruction: SYSTEM_INSTRUCTION,
       generation_config: {
         thinking_level: 'low',
       },
@@ -270,52 +477,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return;
     }
 
-    let parsed: GeminiScanOutput;
-    try {
-      parsed = JSON.parse(rawOutput) as GeminiScanOutput;
-    } catch {
-      sendJson(res, 200, {
-        rawText: rawOutput,
-        summary: 'Typed text read from your photo — please check and edit if needed.',
-        items: [],
-      });
-      return;
-    }
-
-    const now = Date.now();
-    const items = Array.isArray(parsed.items)
-      ? parsed.items
-          .map((item, idx) => {
-            const name = String(item?.name || '').trim().slice(0, 120);
-            if (!name) return null;
-            const qtyNum = Number(item?.quantity);
-            const quantity = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.min(10000, qtyNum) : 1;
-            return {
-              id: `ai-${now}-${idx}`,
-              name,
-              quantity,
-              unit: normalizeUnit(item?.unit),
-              notes: typeof item?.notes === 'string' ? item.notes.trim().slice(0, 120) : '',
-              uncertain: Boolean(item?.uncertain),
-              checked: true,
-            };
-          })
-          .filter((x): x is NonNullable<typeof x> => x !== null)
-      : [];
-
-    const typedText = typeof parsed.typedText === 'string' ? parsed.typedText.trim() : '';
-    const summary =
-      typeof parsed.summary === 'string' && parsed.summary.trim()
-        ? parsed.summary.trim()
-        : items.length > 0
-        ? `Read ${items.length} item${items.length === 1 ? '' : 's'} from your photo — check any unclear line.`
-        : 'No clear grocery text was found in this photo.';
-
-    sendJson(res, 200, {
-      rawText: typedText,
-      summary,
-      items,
-    });
+    sendJson(res, 200, buildNormalizedResponse(rawOutput));
   } catch (err) {
     const status =
       typeof err === 'object' && err !== null && 'status' in err

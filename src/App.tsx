@@ -747,6 +747,14 @@ export default function App() {
     setCart([]);
   };
 
+  const notifyOwnerWhatsApp = (payload: Record<string, unknown>) => {
+    void fetch('/api/notify-owner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => undefined);
+  };
+
   const handlePlaceOrder = (newOrder: Order) => {
     const orderWithUser: Order = currentUser ? { ...newOrder, userId: currentUser.id } : newOrder;
     setOrders((prev) => [orderWithUser, ...prev]);
@@ -756,6 +764,17 @@ export default function App() {
     if (isOwnerEmail(ownerEmail)) {
       setCloudOrders((prev) => [orderWithUser, ...prev]);
     }
+    notifyOwnerWhatsApp({
+      event: 'order_placed',
+      id: orderWithUser.id,
+      customerName: orderWithUser.customerName,
+      customerPhone: orderWithUser.customerPhone,
+      itemCount: orderWithUser.items.length,
+      grandTotal: orderWithUser.grandTotal,
+      paymentMethod: orderWithUser.paymentMethod,
+      deliveryMode: orderWithUser.deliveryMode,
+      areaLabel: orderWithUser.areaLabel || orderWithUser.customerAddress || '',
+    });
     if (supabase) {
       supabase
         .from('orders')
@@ -831,6 +850,13 @@ export default function App() {
       setOrders(applyCancel);
       setCustomerOrders(applyCancel);
       setCloudOrders(applyCancel);
+      notifyOwnerWhatsApp({
+        event: 'order_cancelled',
+        id: order.id,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        grandTotal: order.grandTotal,
+      });
       showToast(`Order ${order.id} cancelled`);
       return { ok: true };
     },
@@ -846,6 +872,15 @@ export default function App() {
     if (isOwnerEmail(ownerEmail)) {
       setCloudQuotes((prev) => [quoteWithUser, ...prev]);
     }
+    notifyOwnerWhatsApp({
+      event: 'quote_submitted',
+      id: quoteWithUser.id,
+      fullName: quoteWithUser.fullName,
+      phoneNumber: quoteWithUser.phoneNumber,
+      guestCount: quoteWithUser.guestCount,
+      eventDate: quoteWithUser.eventDate,
+      deliveryLocation: quoteWithUser.deliveryLocation,
+    });
     if (supabase) {
       supabase
         .from('quotes')

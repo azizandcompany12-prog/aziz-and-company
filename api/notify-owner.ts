@@ -1,0 +1,271 @@
+import type { IncomingMessage, ServerResponse } from 'http';
+
+interface ApiRequest extends IncomingMessage {
+  body?: unknown;
+  method?: string;
+}
+
+interface ApiResponse extends ServerResponse {
+  status?: (code: number) => ApiResponse;
+  json?: (data: unknown) => ApiResponse;
+}
+
+const MAX_BODY_BYTES = 16 * 1024;
+const UPSTREAM_TIMEOUT_MS = 8_000;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 15;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: ApiRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
+  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX_REQUESTS;
+}
+
+function isAllowedOrigin(req: ApiRequest): boolean {
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite === 'cross-site') return false;
+  const origin = req.headers.origin;
+  if (!origin || typeof origin !== 'string') return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (hostHeader && parsed.host.toLowerCase() === hostHeader) return true;
+    const h = parsed.hostname.toLowerCase();
+    return (
+      h === 'azizco.store' ||
+      h.endsWith('.azizco.store') ||
+      h === 'localhost' ||
+      h === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const next = res.status(statusCode);
+    if (typeof next.json === 'function') {
+      next.json(payload);
+      return;
+    }
+  }
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
+
+async function readJsonBody(req: ApiRequest): Promise<Record<string, unknown>> {
+  if (req.body && typeof req.body === 'object') {
+    return req.body as Record<string, unknown>;
+  }
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    chunks.push(buf);
+  }
+  const raw = Buffer.concat(chunks).toString('utf-8').trim();
+  if (!raw) return {};
+  return JSON.parse(raw) as Record<string, unknown>;
+}
+
+function cleanText(val: unknown, maxLen = 120): string {
+  if (typeof val !== 'string') return '';
+  return val.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function cleanNumber(val: unknown, min = 0, max = 10_000_000): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
+  const event = String(body.event || '').trim();
+
+  if (event === 'order_placed') {
+    const id = cleanText(body.id, 40);
+    const customerName = cleanText(body.customerName, 80);
+    const customerPhone = cleanText(body.customerPhone, 24);
+    const itemCount = cleanNumber(body.itemCount, 1, 500);
+    const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
+    const paymentLabel = body.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment';
+    const modeLabel = body.deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery';
+    const area = cleanText(body.areaLabel, 140);
+    if (!id || !customerName) return null;
+    return [
+      `NEW ORDER - Aziz&co.`,
+      `Order: ${id}`,
+      `Total: Rs ${grandTotal.toLocaleString('en-IN')} (${itemCount} items)`,
+      `Payment: ${paymentLabel}`,
+      `Mode: ${modeLabel}${area ? ` - ${area}` : ''}`,
+      `Customer: ${customerName} (${customerPhone})`,
+    ].join('\n');
+  }
+
+  if (event === 'order_cancelled') {
+    const id = cleanText(body.id, 40);
+    const customerName = cleanText(body.customerName, 80);
+    const customerPhone = cleanText(body.customerPhone, 24);
+    const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
+    if (!id) return null;
+    return [
+      `ORDER CANCELLED - Aziz&co.`,
+      `Order: ${id}`,
+      `Amount: Rs ${grandTotal.toLocaleString('en-IN')}`,
+      `Customer: ${customerName || 'Customer'}${customerPhone ? ` (${customerPhone})` : ''}`,
+      `Cancelled by customer within 15-min window.`,
+    ].join('\n');
+  }
+
+  if (event === 'quote_submitted') {
+    const id = cleanText(body.id, 40);
+    const fullName = cleanText(body.fullName, 80);
+    const phoneNumber = cleanText(body.phoneNumber, 24);
+    const guestCount = cleanNumber(body.guestCount, 0, 100_000);
+    const eventDate = cleanText(body.eventDate, 30);
+    const location = cleanText(body.deliveryLocation, 140);
+    if (!id || !fullName) return null;
+    return [
+      `NEW EVENT QUOTE - Aziz&co.`,
+      `Quote: ${id}`,
+      `Name: ${fullName} (${phoneNumber})`,
+      guestCount > 0 ? `Guests: ${guestCount}` : '',
+      eventDate ? `Event Date: ${eventDate}` : '',
+      location ? `Venue/Area: ${location}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return null;
+}
+
+async function sendViaMetaCloudApi(
+  ownerPhone: string,
+  token: string,
+  phoneNumberId: string,
+  text: string
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: ownerPhone,
+          type: 'text',
+          text: { body: text },
+        }),
+        signal: controller.signal,
+      }
+    );
+    return res.ok;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendViaCallMeBot(
+  ownerPhone: string,
+  apiKey: string,
+  text: string
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const url =
+      `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(ownerPhone)}` +
+      `&text=${encodeURIComponent(text)}` +
+      `&apikey=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    return res.ok;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+    return;
+  }
+
+  if (!isAllowedOrigin(req)) {
+    sendJson(res, 403, { ok: false, error: 'Forbidden origin' });
+    return;
+  }
+
+  const clientIp = getClientIp(req);
+  if (isRateLimited(clientIp)) {
+    sendJson(res, 429, { ok: false, error: 'Too many requests' });
+    return;
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    const code = err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+    sendJson(res, code, { ok: false, error: 'Invalid request body' });
+    return;
+  }
+
+  const message = formatOwnerAlertMessage(body);
+  if (!message) {
+    sendJson(res, 400, { ok: false, error: 'Invalid notification event' });
+    return;
+  }
+
+  const ownerPhone = (process.env.OWNER_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+  const metaToken = (process.env.WHATSAPP_CLOUD_TOKEN || '').trim();
+  const metaPhoneId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const callMeBotKey = (process.env.CALLMEBOT_API_KEY || '').trim();
+
+  if (!ownerPhone || (!(metaToken && metaPhoneId) && !callMeBotKey)) {
+    sendJson(res, 200, { ok: true, sent: false, reason: 'not_configured' });
+    return;
+  }
+
+  try {
+    const sent =
+      metaToken && metaPhoneId
+        ? await sendViaMetaCloudApi(ownerPhone, metaToken, metaPhoneId, message)
+        : await sendViaCallMeBot(ownerPhone, callMeBotKey, message);
+
+    sendJson(res, 200, { ok: true, sent });
+  } catch (err) {
+    console.error('notify-owner WhatsApp error:', err);
+    sendJson(res, 200, { ok: true, sent: false, reason: 'upstream_error' });
+  }
+}
