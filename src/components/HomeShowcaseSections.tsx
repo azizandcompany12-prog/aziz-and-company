@@ -1,24 +1,29 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Camera,
   CheckCircle2,
   ClipboardList,
-  ExternalLink,
+  Film,
   LayoutGrid,
   Mail,
   MapPin,
+  MessageCircle,
   MessageSquareQuote,
+  Mic,
   Minus,
   Phone,
+  PhoneCall,
+  Play,
   Plus,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Truck,
-  Wallet
+  Wallet,
+  X
 } from 'lucide-react';
-import { Product } from '../types';
+import { Product, ReelVideoItem } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
 import {
   CatalogFilter,
@@ -40,6 +45,13 @@ interface HomeShowcaseSectionsProps {
   onOpenBudget: () => void;
   onRequestQuote: (productName: string) => void;
   onOpenContact: () => void;
+  reelVideos?: ReelVideoItem[];
+}
+
+function getInstagramReelEmbedUrl(url: string): string | null {
+  const match = url.match(/instagram\.com\/(?:reel|reels|p)\/([A-Za-z0-9_-]+)/i);
+  if (!match?.[1]) return null;
+  return `https://www.instagram.com/reel/${match[1]}/embed/`;
 }
 
 const CATEGORY_CARDS: { value: CatalogFilter; label: string; fallbackImg: string }[] = [
@@ -64,8 +76,14 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
   onOpenScanner,
   onOpenBudget,
   onRequestQuote,
-  onOpenContact
+  onOpenContact,
+  reelVideos = []
 }) => {
+  const [activeReel, setActiveReel] = useState<ReelVideoItem | null>(null);
+  const visibleReels = useMemo(
+    () => (reelVideos || []).filter((r) => r && typeof r.url === 'string' && r.url.trim().length > 0).slice(0, 3),
+    [reelVideos]
+  );
   const { categoryData, totalRetailCount } = useMemo(() => {
     const sampleImg: Record<string, string> = {};
     const counts: Record<string, number> = {};
@@ -102,61 +120,34 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
 
   return (
     <div className="bg-white">
-      {/* 4B. SIMPLE 3-STEP HOW TO ORDER GUIDE (easy for elders & kids) */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8">
-        <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-            <h2 className="font-serif text-lg sm:text-xl font-bold text-stone-900">
-              How to Order in 3 Easy Steps
-            </h2>
-            <a
-              href="tel:+917416188179"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-stone-300 hover:border-[#06281E] text-xs sm:text-sm font-bold text-[#06281E] transition-colors whitespace-nowrap"
-            >
-              <Phone className="w-4 h-4 text-[#06281E]" />
-              <span>Need Help? Call Shop</span>
-            </a>
+      {/* 4B. AI CALL TO ORDER (in the upper Home slot where 3 Easy Steps used to be) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-7">
+        <div className="rounded-2xl border-2 border-[#06281E]/25 bg-gradient-to-r from-[#06281E] via-[#09382a] to-[#06281E] text-white p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-md">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#EBC986] text-[#05231A] flex items-center justify-center shrink-0 shadow-sm">
+              <PhoneCall className="w-6 h-6 sm:w-7 sm:h-7" />
+            </div>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#EBC986]">
+                <Mic className="w-3.5 h-3.5" />
+                <span>Speak &amp; Order Automatically</span>
+              </div>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-white leading-tight mt-0.5">
+                AI Call to Order
+              </h2>
+              <p className="text-xs sm:text-sm text-emerald-50/90 mt-1 leading-snug max-w-xl">
+                Tap to open your phone call app and order by voice. Give your items, payment mode &amp; address — then review your cart and confirm to place your order.
+              </p>
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3.5">
-              <span className="w-8 h-8 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
-                1
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm sm:text-base font-bold text-stone-900 leading-tight">
-                  Pick Items
-                </p>
-                <p className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-snug">
-                  Tap <strong>+ Add</strong>, speak with the Mic, or scan a photo list.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3.5">
-              <span className="w-8 h-8 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
-                2
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm sm:text-base font-bold text-stone-900 leading-tight">
-                  Check Your Basket
-                </p>
-                <p className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-snug">
-                  Tap the green bar at bottom to review items and weights.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 bg-white rounded-xl border border-stone-200/80 p-3.5">
-              <span className="w-8 h-8 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
-                3
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm sm:text-base font-bold text-stone-900 leading-tight">
-                  Choose Pay &amp; Done
-                </p>
-                <p className="text-xs sm:text-sm text-stone-600 mt-0.5 leading-snug">
-                  Cash on Delivery or Online Pay. Same-day delivery!
-                </p>
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+            <a
+              href={`tel:${SHOP_INFO.aiOrderPhoneTel}`}
+              className="flex-1 sm:flex-none px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer whitespace-nowrap active:scale-95 transition-transform"
+            >
+              <PhoneCall className="w-4 h-4" />
+              <span>AI Call to Order</span>
+            </a>
           </div>
         </div>
       </section>
@@ -454,7 +445,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                 Need Custom Rates for a Wedding or Dawat?
               </h3>
               <p className="text-xs sm:text-sm text-stone-700 mt-1 leading-relaxed">
-                Share your guest count or grocery list to receive personal wholesale rates directly from {SHOP_INFO.name}.
+                Share your guest count or grocery list to receive personal wholesale rates directly from {SHOP_INFO.name}. Delivery available anywhere in Hyderabad for functions &amp; events.
               </p>
             </div>
           </div>
@@ -469,58 +460,161 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
         </div>
       </section>
 
-      {/* 10. ORDER IN 3 SIMPLE STEPS */}
+      {/* 10. HOW TO ORDER IN 3 EASY STEPS (moved here from upper Home slot) */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10">
-        <div className="text-center mb-6">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A5415]">
-            Simple Ordering
-          </p>
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 mt-0.5">
-            Order in 3 Simple Steps
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-2xl border-2 border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <ClipboardList className="w-5 h-5" />
-            </div>
+        <div className="rounded-2xl border-2 border-stone-200 bg-[#FAF9F5] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7A5415]">Step 1</div>
-              <h3 className="text-base font-bold text-stone-900 mt-0.5">Browse or Scan List</h3>
-              <p className="text-sm text-stone-600 mt-1 leading-relaxed">
-                Pick items by category, use the Budget List, or snap your handwritten slip.
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A5415]">
+                Simple Ordering
               </p>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 mt-0.5">
+                How to Order in 3 Easy Steps
+              </h2>
             </div>
+            <a
+              href="tel:+919704379729"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border-2 border-stone-300 hover:border-[#06281E] text-xs sm:text-sm font-bold text-[#06281E] transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-4 h-4 text-[#06281E]" />
+              <span>Need Help? Call Shop</span>
+            </a>
           </div>
-
-          <div className="rounded-2xl border-2 border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="flex items-start gap-3.5 bg-white rounded-2xl border-2 border-stone-200/80 p-4">
+              <span className="w-9 h-9 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-stone-900 leading-tight">
+                  Pick Items
+                </p>
+                <p className="text-sm text-stone-600 mt-1 leading-snug">
+                  Tap <strong>+ Add</strong>, speak with the Mic / AI Call, or scan a photo list.
+                </p>
+              </div>
             </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7A5415]">Step 2</div>
-              <h3 className="text-base font-bold text-stone-900 mt-0.5">Choose Payment</h3>
-              <p className="text-sm text-stone-600 mt-1 leading-relaxed">
-                Pay via Cash on Delivery (COD) or Online Payment (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}).
-              </p>
+            <div className="flex items-start gap-3.5 bg-white rounded-2xl border-2 border-stone-200/80 p-4">
+              <span className="w-9 h-9 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-stone-900 leading-tight">
+                  Check Your Basket
+                </p>
+                <p className="text-sm text-stone-600 mt-1 leading-snug">
+                  Tap the green bar at bottom to review items and weights (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}).
+                </p>
+              </div>
             </div>
-          </div>
-
-          <div className="rounded-2xl border-2 border-stone-200 bg-[#FAF9F5] p-5 flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#06281E] text-[#EBC986] flex items-center justify-center shrink-0">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7A5415]">Step 3</div>
-              <h3 className="text-base font-bold text-stone-900 mt-0.5">Free Same-Day Delivery</h3>
-              <p className="text-sm text-stone-600 mt-1 leading-relaxed">
-                Free doorstep delivery strictly within 5 km of our Alinagar shop, or free store pickup.
-              </p>
+            <div className="flex items-start gap-3.5 bg-white rounded-2xl border-2 border-stone-200/80 p-4">
+              <span className="w-9 h-9 rounded-full bg-[#06281E] text-[#EBC986] font-mono text-sm font-bold flex items-center justify-center shrink-0">
+                3
+              </span>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-stone-900 leading-tight">
+                  Choose Pay &amp; Done
+                </p>
+                <p className="text-sm text-stone-600 mt-1 leading-snug">
+                  Cash on Delivery or Online Pay. Free ≤5 km (Events: anywhere in Hyderabad).
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* 10B. STORE REELS VIDEOS (auto-appears as soon as owner uploads 1-3 videos) */}
+      {visibleReels.length > 0 && (
+        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+          <div className="flex items-end justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A5415] inline-flex items-center gap-1.5">
+                <Film className="w-3.5 h-3.5" />
+                <span>Watch &amp; Explore</span>
+              </p>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">
+                Store Reels &amp; Highlights
+              </h2>
+            </div>
+            <a
+              href={SHOP_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-900 text-xs font-bold whitespace-nowrap transition-colors shrink-0"
+            >
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                <circle cx="12" cy="12" r="4" />
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+              </svg>
+              <span>@{SHOP_INFO.instagramHandle}</span>
+            </a>
+          </div>
+
+          <div
+            className={`grid gap-3.5 sm:gap-5 ${
+              visibleReels.length === 1
+                ? 'grid-cols-1 max-w-xs mx-auto'
+                : visibleReels.length === 2
+                ? 'grid-cols-2 max-w-xl mx-auto'
+                : 'grid-cols-1 sm:grid-cols-3'
+            }`}
+          >
+            {visibleReels.map((reel, idx) => {
+              const isIgReel = Boolean(getInstagramReelEmbedUrl(reel.url));
+              return (
+                <button
+                  key={reel.id || `reel-${idx}`}
+                  type="button"
+                  onClick={() => setActiveReel(reel)}
+                  aria-label={`Play reel ${reel.caption || idx + 1}`}
+                  className="group relative aspect-[9/14] rounded-2xl overflow-hidden bg-[#06281E] border-2 border-stone-200 hover:border-[#06281E] shadow-sm cursor-pointer text-left"
+                >
+                  {isIgReel ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center bg-gradient-to-b from-[#0b3e2f] via-[#06281E] to-[#031912]">
+                      <svg className="w-10 h-10 text-[#EBC986] mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                        <circle cx="12" cy="12" r="4" />
+                        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                      </svg>
+                      <span className="font-serif text-lg font-bold text-white">
+                        Aziz&amp;co. Reel
+                      </span>
+                      <span className="text-xs text-emerald-100/80 mt-1">
+                        Tap to watch
+                      </span>
+                    </div>
+                  ) : (
+                    <video
+                      src={reel.url}
+                      poster={reel.posterUrl || undefined}
+                      preload="metadata"
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex flex-col justify-between p-3.5">
+                    <span className="self-end w-10 h-10 rounded-full bg-white/95 text-[#06281E] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                      <Play className="w-4 h-4 fill-[#06281E] ml-0.5" />
+                    </span>
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold text-white line-clamp-2 leading-snug">
+                        {reel.caption?.trim() || `Store Reel ${idx + 1}`}
+                      </p>
+                      <span className="text-[11px] font-semibold text-[#EBC986]">
+                        Tap to play video
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* STORE & FSSAI TRUST CARD (SINCE 1977) */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-10 sm:py-12">
@@ -565,22 +659,29 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
               <span className="font-mono">{SHOP_INFO.phones[0]}</span>
             </a>
             <a
-              href={`tel:${SHOP_INFO.phones[1].replace(/\s+/g, '')}`}
-              className="px-4 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <Phone className="w-3.5 h-3.5 text-[#06281E]" />
-              <span className="font-mono">{SHOP_INFO.phones[1]}</span>
-            </a>
-            <a
-              href={SHOP_INFO.googleMapsUrl}
+              href={SHOP_INFO.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 rounded-xl bg-[#EBF3EE] hover:bg-[#dfece4] border border-emerald-900/15 text-[#06281E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              className="px-4 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
-              <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>Open in Google Maps</span>
-              <ExternalLink className="w-3 h-3 shrink-0" />
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>WhatsApp</span>
             </a>
+            {SHOP_INFO.instagramUrl && (
+              <a
+                href={SHOP_INFO.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-pink-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                </svg>
+                <span>Instagram</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={onOpenContact}
@@ -592,6 +693,65 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
           </div>
         </div>
       </section>
+
+      {/* REEL VIDEO PLAYER LIGHTBOX */}
+      {activeReel && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setActiveReel(null)}
+        >
+          <div
+            className="relative w-full max-w-sm bg-stone-950 rounded-3xl overflow-hidden shadow-2xl border border-white/15"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 px-4 py-3 bg-stone-900 text-white">
+              <p className="text-sm font-bold truncate">
+                {activeReel.caption?.trim() || 'Aziz&co. Store Reel'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveReel(null)}
+                aria-label="Close video"
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {getInstagramReelEmbedUrl(activeReel.url) ? (
+              <div className="bg-black">
+                <iframe
+                  src={getInstagramReelEmbedUrl(activeReel.url) || ''}
+                  title={activeReel.caption || 'Aziz&co. Instagram Reel'}
+                  className="w-full h-[70vh] max-h-[580px] border-0"
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
+                <div className="p-3 bg-stone-900 text-center">
+                  <a
+                    href={activeReel.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold"
+                  >
+                    <span>Open on Instagram</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-black">
+                <video
+                  src={activeReel.url}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full max-h-[75vh] object-contain bg-black"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 });

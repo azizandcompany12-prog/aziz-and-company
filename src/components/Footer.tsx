@@ -93,14 +93,37 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
             <div className="space-y-3 text-sm text-stone-300">
               <div className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-1" />
-                <div className="space-y-0.5">
-                  <strong className="text-white block">Daily Order &amp; Event Lines:</strong>
-                  <a href="tel:+917416188179" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
-                    +91 74161 88179
-                  </a>
+                <div className="space-y-1.5">
+                  <strong className="text-white block">Daily Order &amp; Event Line:</strong>
                   <a href="tel:+919704379729" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
                     +91 97043 79729
                   </a>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={SHOP_INFO.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>WhatsApp</span>
+                    </a>
+                    {SHOP_INFO.instagramUrl && (
+                      <a
+                        href={SHOP_INFO.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                          <circle cx="12" cy="12" r="4" />
+                          <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                        </svg>
+                        <span>Instagram</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
 

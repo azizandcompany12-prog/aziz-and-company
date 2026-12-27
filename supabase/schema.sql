@@ -514,5 +514,39 @@ alter table public.store_settings drop constraint if exists store_settings_disco
 alter table public.store_settings add constraint store_settings_discount_nonneg_check
   check (discount_value >= 0);
 
--- 13. Refresh PostgREST schema cache immediately
+-- 13. Owner Homepage Reel Videos (up to 3 videos — safe to re-run)
+alter table public.store_settings add column if not exists reel_videos jsonb not null default '[]'::jsonb;
+
+alter table public.store_settings drop constraint if exists store_settings_reel_videos_len_check;
+alter table public.store_settings add constraint store_settings_reel_videos_len_check
+  check (jsonb_typeof(reel_videos) = 'array' and jsonb_array_length(reel_videos) <= 3);
+
+-- Public storage bucket for owner-uploaded reel videos (max 50 MB each)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'store-reels',
+  'store-reels',
+  true,
+  52428800,
+  array['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+  set public = true,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Public reads store reels" on storage.objects;
+create policy "Public reads store reels"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'store-reels');
+
+drop policy if exists "Owner manages store reels" on storage.objects;
+create policy "Owner manages store reels"
+  on storage.objects for all
+  to authenticated
+  using (bucket_id = 'store-reels' and public.is_az_owner())
+  with check (bucket_id = 'store-reels' and public.is_az_owner());
+
+-- 14. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

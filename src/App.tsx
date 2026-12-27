@@ -804,7 +804,7 @@ export default function App() {
       if (getCancelRemainingMs(order) <= 0) {
         return {
           ok: false,
-          errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
+          errorMessage: 'The 15-minute cancellation window has ended. Please call +91 97043 79729.',
         };
       }
 
@@ -814,7 +814,7 @@ export default function App() {
           if (res.reason === 'error') {
             return {
               ok: false,
-              errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 74161 88179.',
+              errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 97043 79729.',
             };
           }
           return res;
@@ -1042,10 +1042,12 @@ export default function App() {
         patch.offerPopupImage !== undefined ||
         patch.offerPopupTitle !== undefined ||
         patch.offerPopupLinkPage !== undefined ||
-        patch.offerPopupUpdatedAt !== undefined;
+        patch.offerPopupUpdatedAt !== undefined ||
+        patch.reelVideos !== undefined;
 
       if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
         const nowIso = new Date().toISOString();
+        const cleanedReels = (next.reelVideos || []).filter((r) => r && r.url && r.url.trim()).slice(0, 3);
         supabase
           .from('store_settings')
           .upsert({
@@ -1062,10 +1064,28 @@ export default function App() {
             offer_popup_title: next.offerPopupTitle || '',
             offer_popup_link_page: next.offerPopupLinkPage || 'daily',
             offer_popup_updated_at: next.offerPopupUpdatedAt || '',
+            reel_videos: cleanedReels,
             updated_at: nowIso
           })
           .then(async ({ error }) => {
             if (!error) return;
+            const retryWithoutReels = await supabase!.from('store_settings').upsert({
+              id: 1,
+              notice_banner: next.noticeBanner,
+              same_day_paused: next.sameDayPaused,
+              online_ordering_paused: next.onlineOrderingPaused,
+              gst_enabled: next.gstEnabled,
+              default_gst_rate: next.defaultGstRate,
+              discount_type: next.discountType,
+              discount_value: next.discountValue,
+              offer_popup_enabled: Boolean(next.offerPopupEnabled),
+              offer_popup_image: next.offerPopupImage || '',
+              offer_popup_title: next.offerPopupTitle || '',
+              offer_popup_link_page: next.offerPopupLinkPage || 'daily',
+              offer_popup_updated_at: next.offerPopupUpdatedAt || '',
+              updated_at: nowIso
+            });
+            if (!retryWithoutReels.error) return;
             const retryWithoutOffer = await supabase!.from('store_settings').upsert({
               id: 1,
               notice_banner: next.noticeBanner,
@@ -1418,7 +1438,7 @@ export default function App() {
         <div className="no-print bg-amber-100 border-b border-amber-200 text-amber-950 px-3 sm:px-6 h-9 flex items-center justify-between gap-3 text-xs font-medium">
           <span className="truncate mx-auto">
             {storeSettings.onlineOrderingPaused
-              ? 'Online ordering is temporarily paused — please call +91 74161 88179 or visit our Alinagar store.'
+              ? 'Online ordering is temporarily paused — please call +91 97043 79729 or visit our Alinagar store.'
               : storeSettings.noticeBanner}
           </span>
           <button
@@ -1487,6 +1507,7 @@ export default function App() {
               onOpenBudget={handleOpenBudget}
               onRequestQuote={handleSelectProductForQuote}
               onOpenContact={handleOpenContact}
+              reelVideos={storeSettings.reelVideos || []}
             />
           </>
         )}

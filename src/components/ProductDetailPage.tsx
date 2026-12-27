@@ -606,7 +606,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                 <Truck className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-stone-900">Same-Day Delivery</div>
-                  <div className="text-stone-600 mt-0.5">Free ≤5 km only (min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). No delivery beyond 5 km.</div>
+                  <div className="text-stone-600 mt-0.5">
+                    {product.isBulk
+                      ? 'Delivery available anywhere in Hyderabad for Functions & Events orders.'
+                      : `Free ≤5 km only (min ₹${SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). No delivery beyond 5 km.`}
+                  </div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EBF3EE]/70 border border-emerald-900/10 text-xs">

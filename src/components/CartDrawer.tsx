@@ -156,7 +156,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
     if (deliveryMode === 'delivery' && !withinFiveKm) {
-      setValidationError('Please tick the 5 km box above, or tap "I Will Pick Up".');
+      setValidationError(
+        cart.some((it) => it.product.isBulk)
+          ? 'Please tick the Hyderabad delivery box above, or tap "I Will Pick Up".'
+          : 'Please tick the 5 km box above, or tap "I Will Pick Up".'
+      );
       return;
     }
 
@@ -238,6 +242,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
         ? `Ready in 30 mins at ${SHOP_INFO.address}`
+        : cart.some((it) => it.product.isBulk)
+        ? `Functions & Events delivery across Hyderabad · ${deliverySlot}`
         : `Same-day delivery · ${deliverySlot} · Free within 5 km`
     };
 
@@ -296,7 +302,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               <div className="flex items-center gap-1.5">
                 <a
-                  href="tel:+917416188179"
+                  href="tel:+919704379729"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-300 hover:border-[#06281E] text-xs font-bold text-[#06281E] transition-colors whitespace-nowrap"
                 >
                   <Phone className="w-3.5 h-3.5" />
@@ -789,7 +795,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           onChange={(e) => setWithinFiveKm(e.target.checked)}
                           className="mt-0.5 w-4 h-4 accent-emerald-800 shrink-0"
                         />
-                        <span>My home is within <strong>5 km</strong> of Alinagar, Jahanuma Road. (Free delivery ≤5 km only; no delivery beyond 5 km.)</span>
+                        <span>
+                          {cart.some((it) => it.product.isBulk) ? (
+                            <>My function/event venue is in <strong>Hyderabad</strong>. (Delivery available anywhere in Hyderabad for Functions &amp; Events orders.)</>
+                          ) : (
+                            <>My home is within <strong>5 km</strong> of Alinagar, Jahanuma Road. (Free delivery ≤5 km only; no delivery beyond 5 km for retail orders.)</>
+                          )}
+                        </span>
                       </label>
                     </div>
                   )}
@@ -889,7 +901,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     Browse Store
                   </button>
                   <a
-                    href="tel:+917416188179"
+                    href="tel:+919704379729"
                     className="px-4 py-2.5 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold hover:bg-stone-50 transition-colors inline-flex items-center gap-1.5"
                   >
                     <Phone className="w-3.5 h-3.5 text-emerald-800" />

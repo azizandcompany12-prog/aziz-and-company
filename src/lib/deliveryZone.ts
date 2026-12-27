@@ -6,7 +6,13 @@ export const SHOP_INFO = {
   address: '19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad',
   registeredAddress:
     'Ground Floor, 19-3-543/1/14, Akbar Function Hall, Almas X Road Jahanuma, Near Hyderabad Food Court, Shamsher Gunj, Hyderabad, Telangana - 500053',
-  phones: ['+91 74161 88179', '+91 97043 79729'],
+  phones: ['+91 97043 79729'],
+  aiOrderPhone: (import.meta.env.VITE_AI_ORDER_PHONE || '').trim() || '+91 97043 79729',
+  aiOrderPhoneTel: ((import.meta.env.VITE_AI_ORDER_PHONE || '').trim() || '+919704379729').replace(/[^+\d]/g, ''),
+  whatsappNumber: ((import.meta.env.VITE_WHATSAPP_NUMBER || '').trim() || '919704379729').replace(/\D/g, ''),
+  whatsappUrl: `https://wa.me/${((import.meta.env.VITE_WHATSAPP_NUMBER || '').trim() || '919704379729').replace(/\D/g, '')}?text=${encodeURIComponent('Assalamu Alaikum Aziz&co., I would like to order groceries.')}`,
+  instagramHandle: 'azizco.store',
+  instagramUrl: (import.meta.env.VITE_INSTAGRAM_URL || '').trim() || 'https://www.instagram.com/azizco.store/',
   email: 'azizandcompany12@gmail.com',
   hours: 'Open daily 7:00 AM – 10:00 PM',
   deliveryTime: 'Same-day delivery',
@@ -15,7 +21,7 @@ export const SHOP_INFO = {
   fssai: '23626034002316',
   fssaiImage: '/assets/aistudio/IMG-20261222-WA0118_1dbef67f.jpg',
   googleMapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=19-3-543%2F1%2F14%2C+Alinagar%2C+Jahanuma+Road%2C+Shamsher+Gunj%2C+Hyderabad%2C+Telangana+500053',
+    'https://www.google.com/maps/search/?api=1&query=Aziz+%26+Co.+Kirana+%26+Dry+Fruits%2C+Almas+X+Road%2C+Akbar+Function+Hall%2C+Jahanuma+Road%2C+Shamsher+Gunj%2C+Hyderabad%2C+Telangana+500053',
   imageDisclaimer:
     'Images are for reference only. Product appearance may vary slightly. Quality assured.',
 };
@@ -57,6 +63,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   offerPopupTitle: '',
   offerPopupLinkPage: 'daily',
   offerPopupUpdatedAt: '',
+  reelVideos: [],
 };
 
 const ZERO_GST_PULSE_IDS = new Set([

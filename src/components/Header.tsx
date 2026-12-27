@@ -480,7 +480,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <span>Photo List</span>
                     </button>
                     <a
-                      href="tel:+917416188179"
+                      href="tel:+919704379729"
                       className="py-2.5 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold flex items-center justify-center gap-1.5"
                     >
                       <Phone className="w-4 h-4 text-[#9A6533] shrink-0" />
@@ -648,8 +648,6 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="p-4 border-t border-stone-100 bg-stone-50 text-[11px] text-stone-500 space-y-1">
               <div>Aziz&amp;co. Provisions · Est. 1977 · 7 AM – 10 PM Daily</div>
               <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-stone-700">
-                <a href="tel:+917416188179" className="hover:text-[#06281E]">+91 74161 88179</a>
-                <span>·</span>
                 <a href="tel:+919704379729" className="hover:text-[#06281E]">+91 97043 79729</a>
               </div>
               <div>

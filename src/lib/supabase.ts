@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { CustomerProfile, Order, OrderStatus, Product, StoreSettings, WeddingQuoteRecord } from '../types';
+import { CustomerProfile, Order, OrderStatus, Product, ReelVideoItem, StoreSettings, WeddingQuoteRecord } from '../types';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const supabasePublishableKey =
@@ -243,7 +243,79 @@ export interface PublicStoreSettingsRow {
   offer_popup_title?: string | null;
   offer_popup_link_page?: 'none' | 'daily' | 'functions' | 'budget' | 'quote' | null;
   offer_popup_updated_at?: string | null;
+  reel_videos?: unknown;
   updated_at: string;
+}
+
+export function sanitizeVideoUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^data:video\/(mp4|webm|quicktime);base64,/i.test(trimmed)) return trimmed;
+  return '';
+}
+
+function sanitizeReelVideos(raw: unknown): ReelVideoItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReelVideoItem[] = [];
+  for (let i = 0; i < raw.length && out.length < 3; i++) {
+    const item = raw[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const url = sanitizeVideoUrl(item.url);
+    if (!url) continue;
+    out.push({
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `reel-${i + 1}`,
+      url,
+      caption: typeof item.caption === 'string' ? item.caption.trim().slice(0, 80) : '',
+      posterUrl: typeof item.posterUrl === 'string' ? sanitizeImageUrl(item.posterUrl) : '',
+      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined,
+    });
+  }
+  return out;
+}
+
+export async function uploadStoreReelVideo(
+  file: File,
+  slotIndex: number
+): Promise<{ url?: string; errorMessage?: string }> {
+  if (!supabase) {
+    return {
+      errorMessage: 'Video file upload needs cloud storage. You can also paste an Instagram Reel or MP4 link below.',
+    };
+  }
+  const allowed = ['video/mp4', 'video/webm', 'video/quicktime'];
+  if (!allowed.includes(file.type)) {
+    return { errorMessage: 'Please choose an MP4, WebM, or MOV video file.' };
+  }
+  const maxBytes = 50 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    return { errorMessage: 'Video must be 50 MB or smaller.' };
+  }
+  const ext = file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4';
+  const filePath = `reel-slot-${slotIndex + 1}-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage
+    .from('store-reels')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: file.type,
+    });
+
+  if (error) {
+    return {
+      errorMessage:
+        error.message?.toLowerCase().includes('bucket')
+          ? 'Run the latest Supabase SQL update to create the store-reels bucket, or paste an Instagram Reel / MP4 link.'
+          : error.message || 'Could not upload video right now.',
+    };
+  }
+
+  const { data } = supabase.storage.from('store-reels').getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    return { errorMessage: 'Uploaded, but could not get public video link.' };
+  }
+  return { url: data.publicUrl };
 }
 
 export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSettings> {
@@ -275,6 +347,9 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
   }
   if (typeof row.offer_popup_updated_at === 'string') {
     patch.offerPopupUpdatedAt = row.offer_popup_updated_at;
+  }
+  if (Array.isArray(row.reel_videos)) {
+    patch.reelVideos = sanitizeReelVideos(row.reel_videos);
   }
   return patch;
 }
@@ -441,7 +516,7 @@ export async function cancelCustomerOrderInCloud(
     return {
       ok: false,
       reason: 'expired',
-      errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
+      errorMessage: 'The 15-minute cancellation window has ended. Please call +91 97043 79729.',
     };
   }
   if (result?.reason === 'started') {
@@ -454,7 +529,7 @@ export async function cancelCustomerOrderInCloud(
   return {
     ok: false,
     reason: 'not_found',
-    errorMessage: 'Could not verify this order for cancellation. Please call +91 74161 88179.',
+    errorMessage: 'Could not verify this order for cancellation. Please call +91 97043 79729.',
   };
 }
 

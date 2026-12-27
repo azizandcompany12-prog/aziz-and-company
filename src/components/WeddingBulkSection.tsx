@@ -79,7 +79,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
 
           <div className="pt-1 flex flex-wrap justify-center gap-3 text-xs sm:text-sm text-amber-200/95 font-medium">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-amber-400" /> Free Delivery ≤5 km · Same-Day (Min ₹2,000)
+              <Truck className="w-4 h-4 text-amber-400" /> Delivery Anywhere in Hyderabad (Events &amp; Bulk)
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5">

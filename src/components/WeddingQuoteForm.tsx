@@ -186,7 +186,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
           </h2>
 
           <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
-            Paste your caterer's grocery list or scan a slip. Prices are never auto-calculated—our team shares your personalized custom quote directly within 2 hours.
+            Paste your caterer's grocery list or scan a slip. Prices are never auto-calculated—our team shares your personalized custom quote directly within 2 hours. <strong>Delivery available anywhere in Hyderabad</strong> for functions &amp; events.
           </p>
         </div>
 
@@ -429,7 +429,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     required
                     value={formData.phoneNumber}
                     onChange={handleChange}
-                    placeholder="e.g. +91 74161 88179"
+                    placeholder="e.g. +91 97043 79729"
                     className="w-full pl-10 pr-4 py-3 text-sm font-mono bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                   />
                 </div>

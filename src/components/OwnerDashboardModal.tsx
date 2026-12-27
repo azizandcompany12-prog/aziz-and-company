@@ -33,10 +33,11 @@ import {
   CheckCircle2,
   XCircle,
   MessageSquare,
-  ZoomIn
+  ZoomIn,
+  Film
 } from 'lucide-react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
-import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, StoreSettings, WeddingQuoteRecord } from '../types';
+import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
@@ -50,7 +51,9 @@ import {
   OWNER_EMAIL,
   isOwnerEmail,
   isSupabaseConfigured,
-  supabase
+  sanitizeVideoUrl,
+  supabase,
+  uploadStoreReelVideo
 } from '../lib/supabase';
 import schemaSql from '../../supabase/schema.sql?raw';
 import { MAX_EXTRA_PRODUCT_PHOTOS, getProductPhotoCount } from '../lib/productMedia';
@@ -252,6 +255,19 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   );
   const [offerPhotoBusy, setOfferPhotoBusy] = useState(false);
   const offerFileInputRef = useRef<HTMLInputElement>(null);
+  const buildReelsDraft = (items?: ReelVideoItem[]): ReelVideoItem[] => {
+    const src = Array.isArray(items) ? items : [];
+    return [0, 1, 2].map((idx) => ({
+      id: src[idx]?.id || `reel-${idx + 1}`,
+      url: src[idx]?.url || '',
+      caption: src[idx]?.caption || '',
+      posterUrl: src[idx]?.posterUrl || '',
+      updatedAt: src[idx]?.updatedAt || '',
+    }));
+  };
+  const [reelsDraft, setReelsDraft] = useState<ReelVideoItem[]>(() => buildReelsDraft(storeSettings.reelVideos));
+  const [reelUploadingSlot, setReelUploadingSlot] = useState<number | null>(null);
+  const reelFileRefs = useRef<(HTMLInputElement | null)[]>([null, null, null]);
   const [defaultGstDraft, setDefaultGstDraft] = useState(String(storeSettings.defaultGstRate ?? 5));
   const [storeDiscountTypeDraft, setStoreDiscountTypeDraft] = useState<'none' | 'percent' | 'flat'>(
     storeSettings.discountType || 'none'
@@ -473,6 +489,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setOfferImageDraft(storeSettings.offerPopupImage || '');
       setOfferTitleDraft(storeSettings.offerPopupTitle || '');
       setOfferLinkDraft(storeSettings.offerPopupLinkPage || 'daily');
+      setReelsDraft(buildReelsDraft(storeSettings.reelVideos));
       setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
       setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
       setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
@@ -524,6 +541,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         setOfferImageDraft(storeSettings.offerPopupImage || '');
         setOfferTitleDraft(storeSettings.offerPopupTitle || '');
         setOfferLinkDraft(storeSettings.offerPopupLinkPage || 'daily');
+        setReelsDraft(buildReelsDraft(storeSettings.reelVideos));
         setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
         setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
         setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
@@ -1130,6 +1148,61 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       updatedAt: nowIso,
     });
     flashFeedback('Offer popup removed');
+  };
+
+  const handleReelFilePick = async (slotIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReelUploadingSlot(slotIndex);
+    try {
+      const res = await uploadStoreReelVideo(file, slotIndex);
+      if (res.errorMessage || !res.url) {
+        flashFeedback(res.errorMessage || 'Could not upload video');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      setReelsDraft((prev) =>
+        prev.map((item, idx) =>
+          idx === slotIndex ? { ...item, url: res.url || '', updatedAt: nowIso } : item
+        )
+      );
+      flashFeedback(`Reel ${slotIndex + 1} uploaded — tap Save Reel Videos to publish`);
+    } finally {
+      setReelUploadingSlot(null);
+    }
+  };
+
+  const handleSaveReels = () => {
+    const nowIso = new Date().toISOString();
+    const cleaned: ReelVideoItem[] = reelsDraft
+      .map((item, idx) => ({
+        id: item.id || `reel-${idx + 1}`,
+        url: sanitizeVideoUrl(item.url),
+        caption: (item.caption || '').trim().slice(0, 80),
+        posterUrl: item.posterUrl || '',
+        updatedAt: item.updatedAt || nowIso,
+      }))
+      .filter((item) => Boolean(item.url))
+      .slice(0, 3);
+
+    onUpdateStoreSettings({
+      reelVideos: cleaned,
+      updatedAt: nowIso,
+    });
+    flashFeedback(
+      cleaned.length > 0
+        ? `Published ${cleaned.length} reel video${cleaned.length === 1 ? '' : 's'} on Home page`
+        : 'Reels section hidden (no videos uploaded)'
+    );
+  };
+
+  const handleClearReelSlot = (slotIndex: number) => {
+    setReelsDraft((prev) =>
+      prev.map((item, idx) =>
+        idx === slotIndex ? { ...item, url: '', caption: '', posterUrl: '', updatedAt: '' } : item
+      )
+    );
   };
 
   const handleChangePin = (e: React.FormEvent) => {
@@ -3350,6 +3423,124 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           </button>
                         </div>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Store Reels Videos (up to 3 — auto-shown after How to Order in 3 Easy Steps) */}
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900 flex items-center gap-2">
+                          <Film className="w-4 h-4 text-[#06281E]" />
+                          <span>Store Reels Videos (Up to 3)</span>
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Upload MP4/WebM/MOV videos or paste Instagram Reel links. As soon as you save at least 1 video, the Reels section appears automatically after <strong>How to Order in 3 Easy Steps</strong>.
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded shrink-0 ${
+                          (storeSettings.reelVideos || []).filter((r) => r && r.url).length > 0
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-stone-100 text-stone-600'
+                        }`}
+                      >
+                        {(storeSettings.reelVideos || []).filter((r) => r && r.url).length > 0
+                          ? `Live (${(storeSettings.reelVideos || []).filter((r) => r && r.url).length}/3)`
+                          : 'Hidden'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {reelsDraft.map((reel, idx) => (
+                        <div
+                          key={reel.id || `slot-${idx}`}
+                          className="rounded-xl border border-stone-200 bg-[#FAF9F5] p-3.5 space-y-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#06281E]">Reel {idx + 1}</span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                ref={(el) => {
+                                  reelFileRefs.current[idx] = el;
+                                }}
+                                type="file"
+                                accept="video/mp4,video/webm,video/quicktime"
+                                onChange={(e) => void handleReelFilePick(idx, e)}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                disabled={reelUploadingSlot === idx}
+                                onClick={() => reelFileRefs.current[idx]?.click()}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EBF3EE] hover:bg-emerald-100 text-[#06281E] font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                {reelUploadingSlot === idx ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Upload className="w-3.5 h-3.5" />
+                                )}
+                                <span>{reel.url ? 'Replace Video' : 'Upload Video'}</span>
+                              </button>
+                              {(reel.url || reel.caption) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleClearReelSlot(idx)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Clear</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label className="block space-y-1">
+                              <span className="font-semibold text-stone-700">Video / Instagram Reel Link</span>
+                              <input
+                                type="url"
+                                value={reel.url}
+                                onChange={(e) =>
+                                  setReelsDraft((prev) =>
+                                    prev.map((it, i) => (i === idx ? { ...it, url: e.target.value } : it))
+                                  )
+                                }
+                                placeholder="https://www.instagram.com/reel/..."
+                                className="w-full px-3 py-2 bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <span className="font-semibold text-stone-700">Short Caption (Optional)</span>
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={reel.caption || ''}
+                                onChange={(e) =>
+                                  setReelsDraft((prev) =>
+                                    prev.map((it, i) => (i === idx ? { ...it, caption: e.target.value } : it))
+                                  )
+                                }
+                                placeholder="e.g. Fresh Dry Fruits Unpacking"
+                                className="w-full px-3 py-2 bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-stone-500">
+                        Tip: If uploading files for the first time, run the latest SQL update in Supabase.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSaveReels}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer"
+                      >
+                        Save Reel Videos
+                      </button>
                     </div>
                   </div>
 

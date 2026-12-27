@@ -64,9 +64,9 @@ export const LocationModal: React.FC<LocationModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4">
           <div className="p-3.5 rounded-2xl bg-[#EBF3EE] border-2 border-emerald-900/15 text-sm text-emerald-950 leading-relaxed">
-            <strong className="block">Free Delivery ≤5 km Only · Min Order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
-            <span className="text-xs text-stone-700">
-              No delivery beyond 5 km of <strong>{SHOP_INFO.address}</strong> (even paid). Smaller orders welcome at the store.
+            <strong className="block">Retail: Free Delivery ≤5 km Only · Min Order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
+            <span className="text-xs text-stone-700 block mt-0.5">
+              Regular retail orders deliver within 5 km of <strong>{SHOP_INFO.address}</strong>. <strong>Functions &amp; Events (bulk orders):</strong> delivery is available anywhere in Hyderabad.
             </span>
           </div>
 

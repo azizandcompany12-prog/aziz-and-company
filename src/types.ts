@@ -118,6 +118,14 @@ export interface Order {
 
 export type OfferPopupLinkPage = 'none' | 'daily' | 'functions' | 'budget' | 'quote';
 
+export interface ReelVideoItem {
+  id: string;
+  url: string;
+  caption?: string;
+  posterUrl?: string;
+  updatedAt?: string;
+}
+
 export interface StoreSettings {
   ownerPin: string;
   noticeBanner: string;
@@ -132,6 +140,7 @@ export interface StoreSettings {
   offerPopupTitle?: string;
   offerPopupLinkPage?: OfferPopupLinkPage;
   offerPopupUpdatedAt?: string;
+  reelVideos?: ReelVideoItem[];
   updatedAt?: string;
 }
 
