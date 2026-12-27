@@ -63,21 +63,21 @@ export const LocationModal: React.FC<LocationModalProps> = ({
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
-          <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 text-xs text-emerald-950 leading-relaxed">
+          <div className="p-3.5 rounded-2xl bg-[#EBF3EE] border-2 border-emerald-900/15 text-sm text-emerald-950 leading-relaxed">
             <strong className="block">Free Delivery ≤5 km Only · Min Order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
-            <span className="text-[11px] text-stone-700">
-              No delivery beyond 5 km of <strong>{SHOP_INFO.address}</strong> (even paid). Online orders are accepted for ₹2,000 or more only; smaller orders welcome at the store.
+            <span className="text-xs text-stone-700">
+              No delivery beyond 5 km of <strong>{SHOP_INFO.address}</strong> (even paid). Smaller orders welcome at the store.
             </span>
           </div>
 
-          <form onSubmit={handleCustomSubmit} className="space-y-2.5">
+          <form onSubmit={handleCustomSubmit} className="space-y-3">
             <div className="grid grid-cols-5 gap-2">
               <input
                 type="text"
                 placeholder="Area / Landmark"
                 value={customCity}
                 onChange={(e) => setCustomCity(e.target.value)}
-                className="col-span-3 px-3 py-2.5 text-xs bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                className="col-span-3 px-3.5 py-3 text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
               />
               <input
                 type="text"
@@ -86,16 +86,16 @@ export const LocationModal: React.FC<LocationModalProps> = ({
                 placeholder="6-digit PIN"
                 value={customPincode}
                 onChange={(e) => setCustomPincode(e.target.value.replace(/\D/g, ''))}
-                className="col-span-2 px-3 py-2.5 text-xs font-mono tabular-nums bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                className="col-span-2 px-3.5 py-3 text-sm font-mono font-bold tabular-nums bg-stone-50 border-2 border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#06281E]"
               />
             </div>
 
             {pinReady && (
               <div
-                className={`p-2.5 rounded-xl border text-[11px] flex items-start gap-2 leading-snug ${
+                className={`p-3 rounded-xl border text-xs flex items-start gap-2 leading-snug ${
                   pinInZone
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                    : 'bg-rose-50 border-rose-300 text-rose-900'
                 }`}
               >
                 {pinInZone ? (
@@ -119,14 +119,14 @@ export const LocationModal: React.FC<LocationModalProps> = ({
             <button
               type="submit"
               disabled={!pinReady}
-              className="w-full py-2.5 rounded-xl bg-[#06281E] hover:bg-[#093d2d] disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full py-3.5 rounded-xl bg-[#06281E] hover:bg-[#093d2d] disabled:opacity-50 text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer shadow-sm"
             >
               {pinReady && !pinInZone ? 'Save Area (Store Pickup Only)' : 'Set Delivery Pincode'}
             </button>
           </form>
 
           <div className="space-y-2 pt-2 border-t border-stone-100">
-            <p className="text-[11px] font-semibold text-stone-500">
+            <p className="text-xs font-bold text-stone-600">
               Nearby Free Delivery Areas (≤5 km)
             </p>
             {VERIFIED_FIVE_KM_ZONES.map((loc) => {
@@ -140,17 +140,17 @@ export const LocationModal: React.FC<LocationModalProps> = ({
                     onSelectLocation(label);
                     onClose();
                   }}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors flex items-center justify-between cursor-pointer ${
+                  className={`w-full text-left px-4 py-3 rounded-xl border-2 transition-colors flex items-center justify-between cursor-pointer ${
                     isSelected
-                      ? 'bg-[#EBF3EE] border-[#06281E] text-[#06281E]'
-                      : 'bg-stone-50 border-stone-200 hover:bg-white text-stone-800'
+                      ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                      : 'bg-white border-stone-200 hover:border-[#06281E]/50 text-stone-800'
                   }`}
                 >
                   <div>
-                    <span className="text-xs font-bold block">{label}</span>
-                    <span className="text-[11px] text-stone-500">{loc.note}</span>
+                    <span className="text-sm font-bold block">{label}</span>
+                    <span className={`text-xs ${isSelected ? 'text-emerald-100/85' : 'text-stone-500'}`}>{loc.note}</span>
                   </div>
-                  {isSelected && <Check className="w-4 h-4 text-[#06281E] shrink-0" />}
+                  {isSelected && <Check className="w-5 h-5 text-[#EBC986] shrink-0" />}
                 </button>
               );
             })}

@@ -210,7 +210,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-5">
               {/* Event Date */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-700 block">
+                <label className="text-sm font-bold text-stone-800 block">
                   Event / Delivery Date <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -219,17 +219,17 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                   required
                   value={formData.eventDate}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                  className="w-full px-4 py-3 text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-[#06281E] focus:outline-none"
                 />
               </div>
 
               {/* Guest Count */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-700 block">
+                <label className="text-sm font-bold text-stone-800 block">
                   Estimated Guest Count <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
-                  <Users className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Users className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="number"
                     name="guestCount"
@@ -237,7 +237,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     max={5000}
                     value={formData.guestCount}
                     onChange={handleChange}
-                    className="w-full pl-9 pr-3.5 py-2.5 text-xs sm:text-sm font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                    className="w-full pl-10 pr-4 py-3 text-sm font-mono font-bold bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-[#06281E] focus:outline-none"
                     placeholder="e.g. 500"
                   />
                 </div>
@@ -245,14 +245,14 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
 
               {/* Menu Type */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-700 block">
+                <label className="text-sm font-bold text-stone-800 block">
                   Menu Style
                 </label>
                 <select
                   name="menuType"
                   value={formData.menuType}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                  className="w-full px-4 py-3 text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-[#06281E] focus:outline-none"
                 >
                   <option value="Royal Dum Biryani Feast">Royal Dum Biryani Feast</option>
                   <option value="Traditional North Indian Wedding">Traditional North Indian Wedding</option>
@@ -265,18 +265,18 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
 
             {/* Venue Delivery Address */}
             <div className="mt-5 space-y-1.5">
-              <label className="text-xs font-semibold text-stone-700 block">
+              <label className="text-sm font-bold text-stone-800 block">
                 Banquet Hall, Farmhouse or Delivery Address
               </label>
               <div className="relative">
-                <MapPin className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
+                <MapPin className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
                 <input
                   type="text"
                   name="deliveryLocation"
                   value={formData.deliveryLocation}
                   onChange={handleChange}
                   placeholder="e.g. Function Hall near Falaknuma / Shah Ali Banda, Hyderabad"
-                  className="w-full pl-9 pr-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                  className="w-full pl-10 pr-4 py-3 text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-[#06281E] focus:outline-none"
                 />
               </div>
             </div>
@@ -302,24 +302,24 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                   <button
                     type="button"
                     onClick={onOpenScanner}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                   >
-                    <Camera className="w-3.5 h-3.5" />
+                    <Camera className="w-4 h-4" />
                     <span>Convert Bill to Text</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => directPhotoInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FBF2E4] hover:bg-[#f3e3c9] text-[#06281E] border border-[#E0C7A0] text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FBF2E4] hover:bg-[#f3e3c9] text-[#06281E] border-2 border-[#E0C7A0] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                 >
-                  <ImagePlus className="w-3.5 h-3.5 text-[#8B5A2B]" />
+                  <ImagePlus className="w-4 h-4 text-[#8B5A2B]" />
                   <span>Upload Bill Photo</span>
                 </button>
                 <button
                   type="button"
                   onClick={insertSampleCatererList}
-                  className="text-xs text-emerald-800 hover:text-emerald-950 font-semibold underline cursor-pointer"
+                  className="text-xs sm:text-sm text-emerald-800 hover:text-emerald-950 font-bold underline cursor-pointer px-1"
                 >
                   Insert Sample Slip
                 </button>
@@ -329,7 +329,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => setFormData(prev => ({ ...prev, customGroceryList: '' }))}
-                      className="text-xs text-stone-500 hover:text-stone-800 cursor-pointer"
+                      className="text-xs sm:text-sm font-semibold text-stone-500 hover:text-stone-800 cursor-pointer"
                     >
                       Clear
                     </button>
@@ -339,7 +339,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
             </div>
 
             {attachedPhoto && (
-              <div className="mt-3 p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 flex items-center justify-between gap-3">
+              <div className="mt-3 p-3.5 rounded-xl bg-[#EBF3EE] border-2 border-emerald-900/20 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -362,8 +362,8 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#06281E] group-hover:underline">Bill / list photo attached (click to view)</p>
-                    <p className="text-[11px] text-stone-600">
+                    <p className="text-xs sm:text-sm font-bold text-[#06281E] group-hover:underline">Bill / list photo attached (click to view)</p>
+                    <p className="text-xs text-stone-600">
                       Both the real photo and typed list will be sent to the owner dashboard.
                     </p>
                   </div>
@@ -371,7 +371,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => setAttachedPhoto(undefined)}
-                  className="p-1.5 text-stone-500 hover:text-red-600 rounded-lg hover:bg-white transition-colors cursor-pointer shrink-0"
+                  className="p-2 text-stone-500 hover:text-red-600 rounded-lg hover:bg-white transition-colors cursor-pointer shrink-0"
                   aria-label="Remove attached photo"
                 >
                   <X className="w-4 h-4" />
@@ -379,8 +379,8 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
               </div>
             )}
 
-            <div className="mt-3 space-y-1.5">
-              <p className="text-xs text-stone-500">
+            <div className="mt-3 space-y-2">
+              <p className="text-xs sm:text-sm text-stone-600">
                 Scan your handwritten slip above, or paste your cook/bawarchi's raw material list below:
               </p>
               <textarea
@@ -389,21 +389,21 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                 value={formData.customGroceryList}
                 onChange={handleChange}
                 placeholder="Example:&#10;• 4 Sacks of 25kg Royal Basmati 1121&#10;• 2 Tins (15L) Pure Cow Ghee&#10;• 10kg Whole Cashews W320&#10;• 5kg Biryani Whole Garam Masala Mix&#10;• 25g Kashmiri Kesar"
-                className="w-full p-4 font-mono text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none leading-relaxed"
+                className="w-full p-4 font-mono text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none leading-relaxed"
               ></textarea>
             </div>
           </div>
 
           {/* Section 3: Contact Details */}
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-stone-900 pb-3 border-b border-stone-100 flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-stone-900 pb-3 border-b border-stone-100 flex items-center gap-2">
               <User className="w-4 h-4 text-emerald-800" />
               <span>Contact &amp; Coordination</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-5">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-700 block">
+                <label className="text-sm font-bold text-stone-800 block">
                   Your Full Name / Event Host <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -413,16 +413,16 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                   value={formData.fullName}
                   onChange={handleChange}
                   placeholder="e.g. Mohd. Imran / Abdul Rahman"
-                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                  className="w-full px-4 py-3 text-sm bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-stone-700 block">
+                <label className="text-sm font-bold text-stone-800 block">
                   WhatsApp / Mobile Number <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Phone className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="tel"
                     name="phoneNumber"
@@ -430,22 +430,22 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     value={formData.phoneNumber}
                     onChange={handleChange}
                     placeholder="e.g. +91 74161 88179"
-                    className="w-full pl-9 pr-3.5 py-2.5 text-xs sm:text-sm font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                    className="w-full pl-10 pr-4 py-3 text-sm font-mono bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-stone-600">
-              <label className="flex items-center gap-2 cursor-pointer">
+            <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs sm:text-sm text-stone-600">
+              <label className="flex items-center gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   name="urgentDispatch"
                   checked={formData.urgentDispatch}
                   onChange={handleChange}
-                  className="rounded text-emerald-800 focus:ring-emerald-700 accent-emerald-800 w-4 h-4"
+                  className="rounded text-emerald-800 focus:ring-emerald-700 accent-emerald-800 w-5 h-5"
                 />
-                <span className="font-semibold text-amber-900">
+                <span className="font-bold text-amber-900">
                   Urgent: Need delivery within 48 hours for immediate function
                 </span>
               </label>
@@ -458,16 +458,16 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
 
           {/* Submit Action */}
           <div className="pt-4 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-stone-500 text-center sm:text-left">
-              No automatic prices are calculated online—Aziz&amp;co. contacts you with your custom personal rates, packing weights, and delivery slot.
+            <p className="text-xs sm:text-sm text-stone-600 text-center sm:text-left">
+              No automatic prices are calculated online—Aziz&amp;co. contacts you with personal rates and delivery slot.
             </p>
 
             <button
               type="submit"
-              className="w-full sm:w-auto px-8 py-3.5 rounded-lg bg-emerald-900 hover:bg-emerald-950 text-white font-bold text-sm shadow-md hover:shadow-lg transition-colors active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-8 py-4 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] font-bold text-base shadow-md transition-colors active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
-              <Send className="w-4 h-4 text-amber-300" />
-              <span>Submit &amp; Generate Formal Quote</span>
+              <Send className="w-5 h-5 text-[#EBC986]" />
+              <span>Send List &amp; Get Quote</span>
             </button>
           </div>
 

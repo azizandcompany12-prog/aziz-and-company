@@ -103,42 +103,42 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
                     onClose();
                     onOpenOfferPopup();
                   }}
-                  className="w-full text-left rounded-xl border border-amber-200 bg-amber-50/70 p-3 hover:bg-amber-50 transition-colors cursor-pointer flex items-center gap-3"
+                  className="w-full text-left rounded-2xl border-2 border-amber-300 bg-amber-50 p-3.5 hover:bg-amber-100/80 transition-colors cursor-pointer flex items-center gap-3"
                 >
                   <img
                     src={storeSettings.offerPopupImage}
                     alt={storeSettings.offerPopupTitle || 'Special offer'}
-                    className="w-14 h-14 rounded-lg object-cover border border-amber-200 bg-white shrink-0"
+                    className="w-16 h-16 rounded-xl object-cover border border-amber-200 bg-white shrink-0"
                   />
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                      <Tag className="w-3 h-3" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-900">
+                      <Tag className="w-3.5 h-3.5" />
                       <span>Active Offer</span>
                     </div>
-                    <p className="text-xs font-bold text-stone-900 line-clamp-2">
+                    <p className="text-sm font-bold text-stone-900 line-clamp-2">
                       {storeSettings.offerPopupTitle?.trim() || 'Tap to view current store offer'}
                     </p>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-amber-900 shrink-0" />
+                  <ArrowRight className="w-5 h-5 text-amber-900 shrink-0" />
                 </button>
               )}
 
               {noticeText && (
-                <div className="rounded-xl border border-stone-200 bg-[#FAF9F5] p-3.5 flex items-start gap-2.5">
-                  <Megaphone className="w-4 h-4 text-[#06281E] shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                <div className="rounded-2xl border border-stone-200 bg-[#FAF9F5] p-4 flex items-start gap-3">
+                  <Megaphone className="w-5 h-5 text-[#06281E] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold uppercase tracking-wider text-stone-500">
                       Shop Notice
                     </div>
-                    <p className="text-xs text-stone-800 leading-relaxed">{noticeText}</p>
+                    <p className="text-sm text-stone-800 leading-relaxed">{noticeText}</p>
                   </div>
                 </div>
               )}
 
               {recentOrders.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between px-0.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                    <span className="text-xs font-bold uppercase tracking-wider text-stone-600">
                       Your Order Updates
                     </span>
                     <button
@@ -147,12 +147,12 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
                         onClose();
                         onOpenOrders();
                       }}
-                      className="text-[11px] font-bold text-[#06281E] hover:underline cursor-pointer"
+                      className="text-xs font-bold text-[#06281E] hover:underline cursor-pointer"
                     >
                       View All
                     </button>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {recentOrders.map((order) => (
                       <button
                         key={order.id}
@@ -161,21 +161,21 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
                           onClose();
                           onOpenOrders();
                         }}
-                        className="w-full text-left rounded-xl border border-stone-200 bg-white hover:border-[#06281E] p-3 transition-colors cursor-pointer space-y-1"
+                        className="w-full text-left rounded-2xl border border-stone-200 bg-white hover:border-[#06281E] p-3.5 transition-colors cursor-pointer space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-900">
-                            <span className={`w-2 h-2 rounded-full ${statusDotClass(order.status)}`} />
+                          <span className="inline-flex items-center gap-2 text-sm font-bold text-stone-900">
+                            <span className={`w-2.5 h-2.5 rounded-full ${statusDotClass(order.status)}`} />
                             <span>{formatShortStatus(order)}</span>
                           </span>
-                          <span className="text-[10px] font-mono text-stone-500">{order.id}</span>
+                          <span className="text-xs font-mono text-stone-500">{order.id}</span>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-stone-600">
-                          <span className="inline-flex items-center gap-1">
-                            <PackageCheck className="w-3.5 h-3.5 text-[#06281E]" />
+                        <div className="flex items-center justify-between text-xs text-stone-600">
+                          <span className="inline-flex items-center gap-1.5">
+                            <PackageCheck className="w-4 h-4 text-[#06281E]" />
                             <span>{order.items.length} item{order.items.length === 1 ? '' : 's'}</span>
                           </span>
-                          <span className="font-mono font-bold text-stone-900 tabular-nums">
+                          <span className="text-sm font-mono font-bold text-[#06281E] tabular-nums">
                             ₹{order.grandTotal.toLocaleString('en-IN')}
                           </span>
                         </div>
@@ -188,7 +188,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-stone-100 bg-stone-50 text-[11px] text-stone-500 text-center">
+        <div className="px-4 py-3 border-t border-stone-100 bg-stone-50 text-xs text-stone-600 text-center font-medium">
           {SHOP_INFO.name} · {SHOP_INFO.hours}
         </div>
       </aside>

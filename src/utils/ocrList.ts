@@ -383,3 +383,20 @@ export async function scanListInBrowser(
     });
   }
 }
+
+export function parseSpokenOrTypedList(rawText: string): ScannedListItem[] {
+  const chunks = rawText
+    .split(/\r?\n|,|;|\band\b|\baur\b/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+  const results: ScannedListItem[] = [];
+  let idx = 0;
+  for (const chunk of chunks) {
+    const parsed = parseGroceryLine(chunk, 95, idx++);
+    if (parsed) {
+      results.push({ ...parsed, id: `voice-${Date.now()}-${idx}`, uncertain: false, checked: true });
+    }
+  }
+  return results;
+}
+

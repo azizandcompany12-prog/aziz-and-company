@@ -373,7 +373,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 ? 'My Account'
                 : 'Sign In or Guest Account'}
             </h3>
-            <p className="text-[11px] text-emerald-100/75 truncate">
+            <p className="text-xs text-emerald-100/85 truncate">
               {passwordRecoveryMode
                 ? 'Choose a new password for your Aziz&co. account'
                 : currentUser
@@ -410,7 +410,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
               <div className="space-y-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
                     New Password
                   </label>
                   <input
@@ -418,12 +418,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="At least 8 characters"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    className="w-full px-3.5 py-3 rounded-xl border-2 border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
                     Confirm New Password
                   </label>
                   <input
@@ -431,7 +431,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     value={newPasswordConfirm}
                     onChange={(e) => setNewPasswordConfirm(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                    className="w-full px-3.5 py-3 rounded-xl border-2 border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                     required
                   />
                 </div>
@@ -460,7 +460,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         <div className="text-sm font-bold text-stone-900 truncate">
                           {displayName}
                         </div>
-                        <div className="text-[11px] text-stone-500 truncate">
+                        <div className="text-xs text-stone-500 truncate">
                           {currentUser.email}
                         </div>
                       </div>
@@ -487,7 +487,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   {/* Editable Contact Details */}
                   <div className="p-3.5 rounded-xl border border-stone-200 bg-white space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                      <span className="text-xs font-bold uppercase tracking-wider text-stone-600">
                         Saved Contact Details
                       </span>
                       <button
@@ -497,9 +497,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           setProfileMsg('');
                           setProfileError('');
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#06281E] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#06281E] hover:underline cursor-pointer"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil className="w-3.5 h-3.5" />
                         <span>{editingProfile ? 'Cancel' : 'Edit'}</span>
                       </button>
                     </div>
@@ -511,39 +511,39 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           value={profileName}
                           onChange={(e) => setProfileName(e.target.value)}
                           placeholder="Full name"
-                          className="w-full px-3 py-2 rounded-lg border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          className="w-full px-3.5 py-2.5 rounded-xl border-2 border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                         />
                         <input
                           type="tel"
                           value={profilePhone}
                           onChange={(e) => setProfilePhone(e.target.value)}
                           placeholder="Mobile number (10 digits)"
-                          className="w-full px-3 py-2 rounded-lg border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#06281E]"
+                          className="w-full px-3.5 py-2.5 rounded-xl border-2 border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E]"
                         />
                         <textarea
                           value={profileAddress}
                           onChange={(e) => setProfileAddress(e.target.value)}
                           placeholder="Default delivery address / landmark"
                           rows={2}
-                          className="w-full px-3 py-2 rounded-lg border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#06281E] resize-none"
+                          className="w-full px-3.5 py-2.5 rounded-xl border-2 border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#06281E] resize-none"
                         />
                         {profileError && (
-                          <p className="text-[11px] text-red-600 font-medium">{profileError}</p>
+                          <p className="text-xs text-red-600 font-semibold">{profileError}</p>
                         )}
                         <button
                           type="submit"
                           disabled={profileSaving}
-                          className="w-full py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="w-full py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          {profileSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          {profileSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                           <span>Save Details</span>
                         </button>
                       </form>
                     ) : (
-                      <div className="text-xs text-stone-600 space-y-1">
+                      <div className="text-sm text-stone-600 space-y-1.5">
                         <div>
                           <span className="text-stone-400">Name:</span>{' '}
-                          <span className="font-medium text-stone-800">
+                          <span className="font-semibold text-stone-800">
                             {profileName || 'Not added yet'}
                           </span>
                         </div>
@@ -560,7 +560,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           </span>
                         </div>
                         {profileMsg && (
-                          <p className="text-[11px] text-emerald-700 font-semibold pt-1">
+                          <p className="text-xs text-emerald-700 font-semibold pt-1">
                             {profileMsg}
                           </p>
                         )}
@@ -578,10 +578,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         setAuthError('');
                         setAuthSuccess('');
                       }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
                         authTab === 'signin'
-                          ? 'bg-white text-[#06281E] shadow-2xs'
-                          : 'text-stone-600 hover:text-stone-900'
+                          ? 'bg-[#06281E] text-[#F5E1B5] shadow-2xs'
+                          : 'text-stone-700 hover:text-stone-900'
                       }`}
                     >
                       Sign In
@@ -593,10 +593,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         setAuthError('');
                         setAuthSuccess('');
                       }}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
                         authTab === 'signup'
-                          ? 'bg-white text-[#06281E] shadow-2xs'
-                          : 'text-stone-600 hover:text-stone-900'
+                          ? 'bg-[#06281E] text-[#F5E1B5] shadow-2xs'
+                          : 'text-stone-700 hover:text-stone-900'
                       }`}
                     >
                       Create Account
@@ -648,7 +648,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
                       </button>
 
-                      <div className="flex items-center gap-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-stone-500">
                         <span className="flex-1 h-px bg-stone-200" />
                         <span>or with email</span>
                         <span className="flex-1 h-px bg-stone-200" />
@@ -699,7 +699,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                             setAuthError('');
                             setAuthSuccess('');
                           }}
-                          className="text-[11px] font-semibold text-[#06281E] hover:underline cursor-pointer"
+                          className="text-xs font-bold text-[#06281E] hover:underline cursor-pointer"
                         >
                           Forgot password?
                         </button>
@@ -708,7 +708,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <button
                         type="submit"
                         disabled={authLoading}
-                        className="w-full py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                       >
                         {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                         <span>Sign In</span>
@@ -778,12 +778,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <button
                         type="submit"
                         disabled={authLoading}
-                        className="w-full py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                       >
                         {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                         <span>Create Free Account</span>
                       </button>
-                      <p className="text-[11px] text-center text-stone-500">
+                      <p className="text-xs text-center text-stone-600">
                         You can also continue ordering without an account.
                       </p>
                     </form>
@@ -809,7 +809,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <button
                         type="submit"
                         disabled={authLoading}
-                        className="w-full py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
                       >
                         {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                         <span>Send Reset Link</span>
@@ -821,7 +821,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           setAuthError('');
                           setAuthSuccess('');
                         }}
-                        className="w-full text-center text-[11px] font-semibold text-stone-600 hover:text-stone-900 cursor-pointer"
+                        className="w-full text-center text-xs font-bold text-stone-700 hover:text-stone-900 cursor-pointer py-1"
                       >
                         ← Back to Sign In
                       </button>
@@ -838,13 +838,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     onClose();
                     onOpenOrders('orders');
                   }}
-                  className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 hover:border-[#06281E] text-left transition-colors cursor-pointer"
+                  className="p-4 rounded-2xl bg-stone-50 border-2 border-stone-200 hover:border-[#06281E] text-left transition-colors cursor-pointer"
                 >
-                  <PackageCheck className="w-4 h-4 text-[#06281E] mb-1.5" />
-                  <div className="text-lg font-bold font-mono text-stone-900 tabular-nums">
+                  <PackageCheck className="w-5 h-5 text-[#06281E] mb-1.5" />
+                  <div className="text-2xl font-bold font-mono text-stone-900 tabular-nums">
                     {orders.length}
                   </div>
-                  <div className="text-[11px] text-stone-500">Placed Orders</div>
+                  <div className="text-xs font-semibold text-stone-600">Placed Orders</div>
                 </button>
 
                 <button
@@ -853,23 +853,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     onClose();
                     onOpenOrders('quotes');
                   }}
-                  className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 hover:border-[#06281E] text-left transition-colors cursor-pointer"
+                  className="p-4 rounded-2xl bg-stone-50 border-2 border-stone-200 hover:border-[#06281E] text-left transition-colors cursor-pointer"
                 >
-                  <FileText className="w-4 h-4 text-[#9E6B24] mb-1.5" />
-                  <div className="text-lg font-bold font-mono text-stone-900 tabular-nums">
+                  <FileText className="w-5 h-5 text-[#9E6B24] mb-1.5" />
+                  <div className="text-2xl font-bold font-mono text-stone-900 tabular-nums">
                     {quotes.length}
                   </div>
-                  <div className="text-[11px] text-stone-500">Wedding Quotes</div>
+                  <div className="text-xs font-semibold text-stone-600">Wedding Quotes</div>
                 </button>
               </div>
 
               {/* Delivery Location */}
-              <div className="p-3.5 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[#EBF3EE] border border-emerald-900/15 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <MapPin className="w-4 h-4 text-[#06281E] shrink-0" />
+                  <MapPin className="w-5 h-5 text-[#06281E] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] text-stone-500">Delivery Location</div>
-                    <div className="text-xs font-bold text-[#06281E] truncate">{location}</div>
+                    <div className="text-xs text-stone-600">Delivery Location</div>
+                    <div className="text-sm font-bold text-[#06281E] truncate">{location}</div>
                   </div>
                 </div>
                 <button
@@ -878,7 +878,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     onClose();
                     onOpenLocation();
                   }}
-                  className="text-xs font-semibold text-[#06281E] underline shrink-0 cursor-pointer"
+                  className="text-xs font-bold text-[#06281E] underline shrink-0 cursor-pointer"
                 >
                   Change
                 </button>
@@ -887,34 +887,34 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {/* Wishlist Section */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1.5">
-                    <Heart className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                    <Heart className="w-4 h-4 text-rose-600 fill-rose-600" />
                     <span>Saved Items ({wishlistProducts.length})</span>
                   </h4>
                 </div>
 
                 {wishlistProducts.length === 0 ? (
-                  <p className="text-xs text-stone-500 bg-stone-50 border border-dashed border-stone-200 rounded-xl p-4 text-center">
-                    Tap the heart icon on any Best Seller product to save it here for quick reordering.
+                  <p className="text-sm text-stone-600 bg-stone-50 border border-dashed border-stone-200 rounded-xl p-4 text-center">
+                    Tap the heart icon on any product to save it here for quick reordering.
                   </p>
                 ) : (
                   <div className="space-y-2.5">
                     {wishlistProducts.map((item) => (
                       <div
                         key={item.id}
-                        className="p-2.5 rounded-xl border border-stone-200 flex items-center gap-3 bg-white"
+                        className="p-3 rounded-xl border border-stone-200 flex items-center gap-3 bg-white"
                       >
                         <img
                           src={item.image}
                           alt={item.name}
-                          className="w-12 h-12 rounded-lg object-cover bg-stone-50 shrink-0"
+                          className="w-14 h-14 rounded-lg object-cover bg-stone-50 shrink-0"
                           referrerPolicy="no-referrer"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold text-stone-900 truncate">
+                          <div className="text-sm font-bold text-stone-900 truncate">
                             {item.shortName || item.name}
                           </div>
-                          <div className="text-[11px] text-stone-500">
+                          <div className="text-xs text-stone-600">
                             {item.packageSize} ·{' '}
                             <span className="font-mono font-bold text-rose-700">
                               ₹{item.price.toLocaleString('en-IN')}
@@ -925,9 +925,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onAddToCart(item, 1)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#06281E] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-2 rounded-xl bg-[#06281E] text-[#F5E1B5] text-xs font-bold flex items-center gap-1 cursor-pointer"
                           >
-                            <ShoppingBag className="w-3 h-3" />
+                            <ShoppingBag className="w-3.5 h-3.5" />
                             <span>Add</span>
                           </button>
                           <button
@@ -936,7 +936,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                             className="p-1.5 text-stone-400 hover:text-rose-600 cursor-pointer"
                             aria-label="Remove from saved"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -952,13 +952,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     onClose();
                     onOpenOwner();
                   }}
-                  className="w-full p-3 rounded-xl border border-stone-200 bg-stone-50 hover:bg-[#EBF3EE] hover:border-[#06281E]/30 flex items-center justify-between text-xs font-semibold text-stone-800 transition-colors cursor-pointer"
+                  className="w-full p-3.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-[#EBF3EE] hover:border-[#06281E]/30 flex items-center justify-between text-sm font-bold text-stone-800 transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <Shield className="w-4 h-4 text-[#06281E]" />
                     <span>Store Owner Dashboard</span>
                   </span>
-                  <span className="text-[11px] text-[#06281E]">
+                  <span className="text-xs font-bold text-[#06281E]">
                     {isOwner ? 'Open Dashboard →' : 'Owner Login →'}
                   </span>
                 </button>

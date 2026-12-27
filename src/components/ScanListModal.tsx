@@ -16,12 +16,15 @@ import {
   Send,
   Copy,
   Printer,
-  ZoomIn
+  ZoomIn,
+  Mic,
+  MicOff
 } from 'lucide-react';
 import { Product, ScannedListItem } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
+import { useVoiceSearch } from '../lib/useVoiceSearch';
 import { findBestProductMatch, formatScannedListText } from '../utils/matchProduct';
-import { scanListInBrowser } from '../utils/ocrList';
+import { parseSpokenOrTypedList, scanListInBrowser } from '../utils/ocrList';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
 
 interface ScanListModalProps {
@@ -93,9 +96,41 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
   const [copiedBill, setCopiedBill] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPhotoOnMobile, setShowPhotoOnMobile] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState<string>('Starting text reader...');
+  const [ocrStatus, setOcrStatus] = useState<string>('Reading your slip...');
   const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [canTryOfflineFallback, setCanTryOfflineFallback] = useState(false);
+
+  const handleSpokenList = (spoken: string) => {
+    const clean = spoken.trim();
+    if (!clean) return;
+    const parsedItems = parseSpokenOrTypedList(clean);
+    const formattedLines =
+      parsedItems.length > 0
+        ? parsedItems.map((it) => `${it.name} - ${it.quantity} ${it.unit}`).join('\n')
+        : clean;
+
+    setTypedBillText((prev) => (prev.trim() ? `${prev.trim()}\n${formattedLines}` : formattedLines));
+    if (parsedItems.length > 0) {
+      setItems((prev) => [...prev, ...parsedItems]);
+    }
+    setSummary((prev) =>
+      step === 'review' && prev
+        ? 'Added your spoken items to the typed list below.'
+        : `Heard ${parsedItems.length || 1} line${parsedItems.length === 1 ? '' : 's'} — tap Speak More to add more, or edit any word.`
+    );
+    setErrorMsg(null);
+    setCanTryOfflineFallback(false);
+    setReviewMode('bill');
+    setStep('review');
+  };
+
+  const {
+    supported: voiceSupported,
+    isListening,
+    errorMessage: voiceError,
+    toggleListening
+  } = useVoiceSearch(handleSpokenList);
 
   const matchedMap = useMemo(() => {
     const map: Record<string, Product | null> = {};
@@ -121,19 +156,77 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
     setCopiedBill(false);
     setErrorMsg(null);
     setShowPhotoOnMobile(false);
-    setOcrStatus('Starting text reader...');
+    setOcrStatus('Reading your slip...');
     setOcrProgress(0);
+    setCanTryOfflineFallback(false);
   };
 
   const handleClose = () => {
     onClose();
   };
 
-  const runBrowserOcr = async (dataUrl: string) => {
+  const runSmartAiScan = async (dataUrl: string) => {
     setStep('scanning');
     setErrorMsg(null);
+    setCanTryOfflineFallback(false);
+    setOcrProgress(25);
+    setOcrStatus('Reading handwriting & items...');
+
+    try {
+      const progressTimer = window.setTimeout(() => {
+        setOcrProgress(65);
+        setOcrStatus('Typing out weights & names cleanly...');
+      }, 1200);
+
+      const response = await fetch('/api/scan-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageDataUrl: dataUrl }),
+      });
+
+      window.clearTimeout(progressTimer);
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        rawText?: string;
+        summary?: string;
+        items?: ScannedListItem[];
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setErrorMsg(
+          payload.error ||
+            'Could not read this photo right now. You can retry, try the Offline Reader, or send the photo directly.'
+        );
+        setCanTryOfflineFallback(true);
+        setStep('upload');
+        return;
+      }
+
+      setOcrProgress(100);
+      setItems(Array.isArray(payload.items) ? payload.items : []);
+      setSummary(
+        payload.summary || 'Typed text ready — check and edit any line before sending.'
+      );
+      setTypedBillText(payload.rawText || '');
+      setReviewMode('bill');
+      setCopiedBill(false);
+      setStep('review');
+    } catch {
+      setErrorMsg(
+        'Could not reach the smart slip reader. Check your internet, try the Offline Reader, or send the photo directly.'
+      );
+      setCanTryOfflineFallback(true);
+      setStep('upload');
+    }
+  };
+
+  const runOfflineOcr = async (dataUrl: string) => {
+    setStep('scanning');
+    setErrorMsg(null);
+    setCanTryOfflineFallback(false);
     setOcrProgress(4);
-    setOcrStatus('Starting text reader...');
+    setOcrStatus('Starting offline text reader...');
 
     try {
       const result = await scanListInBrowser(dataUrl, (info) => {
@@ -149,7 +242,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
       setStep('review');
     } catch {
       setErrorMsg(
-        'Could not read text on this photo. You can retry or send the photo directly to your quote for our team to read.'
+        'Could not read text on this photo. Please try a clearer photo or send the photo directly to our shop team.'
       );
       setStep('upload');
     }
@@ -167,11 +260,11 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
     setErrorMsg(null);
     try {
-      const full = await compressImageFile(file, 1600, 0.85);
+      const full = await compressImageFile(file, 1400, 0.84);
       const thumb = await compressImageFile(file, 1100, 0.78);
       setPreviewUrl(full.dataUrl);
       setThumbnailUrl(thumb.dataUrl);
-      await runBrowserOcr(full.dataUrl);
+      await runSmartAiScan(full.dataUrl);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to process photo.');
       setStep('upload');
@@ -316,15 +409,15 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
         {/* Header */}
         <div className="px-5 py-4 bg-[#05231A] text-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#EBC986]/20 border border-[#EBC986]/40 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EBC986]/20 border border-[#EBC986]/40 flex items-center justify-center shrink-0">
               <Camera className="w-5 h-5 text-[#EBC986]" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
-                Scan Bill to Digital Text
+              <h2 className="font-serif text-lg sm:text-2xl font-bold text-[#F5E1B5] leading-tight truncate">
+                Photo or Speak Your List
               </h2>
-              <p className="text-[11px] text-emerald-100/80 truncate">
-                Converts your bill photo into editable typed text — review or edit anything
+              <p className="text-xs sm:text-sm text-emerald-100/85 truncate">
+                Turns slips or voice into clean typed text
               </p>
             </div>
           </div>
@@ -335,7 +428,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
             className="p-2 rounded-lg text-emerald-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             aria-label="Close list scanner"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
@@ -365,33 +458,42 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6">
-          {/* STEP 1: UPLOAD / CAPTURE */}
+          {/* STEP 1: UPLOAD / CAPTURE / SPEAK */}
           {step === 'upload' && (
-            <div className="max-w-xl mx-auto py-3 sm:py-5 space-y-5">
+            <div className="max-w-2xl mx-auto py-3 sm:py-5 space-y-5">
               {errorMsg && (
-                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                  <div className="space-y-2 flex-1">
-                    <p className="font-medium">{errorMsg}</p>
+                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-sm flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+                  <div className="space-y-2.5 flex-1">
+                    <p className="font-semibold leading-snug">{errorMsg}</p>
                     <div className="flex flex-wrap items-center gap-3">
                       {previewUrl && (
                         <button
                           type="button"
-                          onClick={() => runBrowserOcr(previewUrl)}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-red-900 underline cursor-pointer"
+                          onClick={() => runSmartAiScan(previewUrl)}
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-red-900 underline cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Retry same photo</span>
+                          <RotateCcw className="w-4 h-4" />
+                          <span>Retry</span>
+                        </button>
+                      )}
+                      {previewUrl && canTryOfflineFallback && (
+                        <button
+                          type="button"
+                          onClick={() => runOfflineOcr(previewUrl)}
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#06281E] underline cursor-pointer"
+                        >
+                          <span>Try Offline Reader</span>
                         </button>
                       )}
                       {thumbnailUrl && (
                         <button
                           type="button"
                           onClick={handleSendCurrentPhotoDirectly}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#06281E] underline cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#06281E] underline cursor-pointer"
                         >
-                          <Send className="w-3.5 h-3.5" />
-                          <span>Send photo straight to quote</span>
+                          <Send className="w-4 h-4" />
+                          <span>Send photo to shop</span>
                         </button>
                       )}
                     </div>
@@ -399,29 +501,47 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 </div>
               )}
 
-              <div className="text-center space-y-2">
-                <h3 className="font-serif text-2xl font-bold text-stone-900">
-                  Turn Paper Bills into Typed Text
+              {(isListening || voiceError) && (
+                <div
+                  role={voiceError ? 'alert' : 'status'}
+                  className={`p-3.5 rounded-xl text-sm font-bold flex items-center gap-2.5 ${
+                    isListening
+                      ? 'bg-emerald-50 text-[#06281E] border border-emerald-300'
+                      : 'bg-amber-50 text-amber-950 border border-amber-300'
+                  }`}
+                >
+                  <Mic className="w-5 h-5 shrink-0" />
+                  <span>
+                    {isListening
+                      ? 'Listening... say items like "1 kg kaju, 500 g badam, 2 kg dal"'
+                      : voiceError}
+                  </span>
+                </div>
+              )}
+
+              <div className="text-center space-y-1.5">
+                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900">
+                  How do you want to add your list?
                 </h3>
-                <p className="text-sm text-stone-600 leading-relaxed">
-                  Take or upload a photo of your bill or written list. We extract the exact text into a clean digital copy you can edit, copy, print, or send straight to quote.
+                <p className="text-sm sm:text-base text-stone-600">
+                  Tap one big button below. Works for English, Hindi, Urdu &amp; Telugu slips.
                 </p>
               </div>
 
-              {/* Primary Capture & Gallery Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* 3 Big Clear Options: Take Photo | Choose Photo | Speak List */}
+              <div className={`grid grid-cols-1 gap-3.5 ${voiceSupported ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
                   className="p-5 rounded-2xl bg-[#06281E] hover:bg-[#0b3e2f] text-white flex flex-col items-center justify-center gap-2.5 shadow-md transition-colors active:scale-[0.98] cursor-pointer"
                 >
-                  <div className="w-12 h-12 rounded-full bg-[#EBC986]/20 flex items-center justify-center">
-                    <Camera className="w-6 h-6 text-[#EBC986]" />
+                  <div className="w-13 h-13 rounded-full bg-[#EBC986]/20 flex items-center justify-center">
+                    <Camera className="w-7 h-7 text-[#EBC986]" />
                   </div>
                   <div className="text-center">
-                    <div className="text-sm font-bold">Take Photo &amp; Convert</div>
-                    <div className="text-[11px] text-emerald-100/75 mt-0.5">
-                      Free on-device scanner
+                    <div className="text-base font-bold">Take Photo</div>
+                    <div className="text-xs text-emerald-100/85 mt-0.5">
+                      Camera scan
                     </div>
                   </div>
                 </button>
@@ -431,44 +551,61 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                   onClick={() => galleryInputRef.current?.click()}
                   className="p-5 rounded-2xl bg-[#FBF2E4] hover:bg-[#f4e6cf] text-stone-900 border border-[#E6D0AF] flex flex-col items-center justify-center gap-2.5 shadow-xs transition-colors active:scale-[0.98] cursor-pointer"
                 >
-                  <div className="w-12 h-12 rounded-full bg-[#9A6533]/12 flex items-center justify-center">
-                    <ImagePlus className="w-6 h-6 text-[#8B5A2B]" />
+                  <div className="w-13 h-13 rounded-full bg-[#9A6533]/15 flex items-center justify-center">
+                    <ImagePlus className="w-7 h-7 text-[#8B5A2B]" />
                   </div>
                   <div className="text-center">
-                    <div className="text-sm font-bold">Upload &amp; Convert</div>
-                    <div className="text-[11px] text-stone-600 mt-0.5">
-                      Saved bill or list photo
+                    <div className="text-base font-bold">Choose Photo</div>
+                    <div className="text-xs text-stone-600 mt-0.5">
+                      From gallery
                     </div>
                   </div>
                 </button>
+
+                {voiceSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleListening}
+                    className={`p-5 rounded-2xl border flex flex-col items-center justify-center gap-2.5 shadow-xs transition-colors active:scale-[0.98] cursor-pointer ${
+                      isListening
+                        ? 'bg-rose-600 border-rose-700 text-white'
+                        : 'bg-[#EBF3EE] hover:bg-emerald-100 border-emerald-300 text-[#06281E]'
+                    }`}
+                  >
+                    <div className={`w-13 h-13 rounded-full flex items-center justify-center ${
+                      isListening ? 'bg-white/20' : 'bg-[#06281E]/10'
+                    }`}>
+                      {isListening ? (
+                        <MicOff className="w-7 h-7 text-white" />
+                      ) : (
+                        <Mic className="w-7 h-7 text-[#06281E]" />
+                      )}
+                    </div>
+                    <div className="text-center">
+                      <div className="text-base font-bold">
+                        {isListening ? 'Stop Listening' : 'Speak List'}
+                      </div>
+                      <div className={`text-xs mt-0.5 ${isListening ? 'text-rose-100' : 'text-stone-600'}`}>
+                        {isListening ? 'Tap when done' : 'Just say items'}
+                      </div>
+                    </div>
+                  </button>
+                )}
               </div>
 
-              {/* Zero-effort Direct Photo Slip option */}
-              <div className="p-4 rounded-2xl bg-[#EBF3EE] border border-emerald-900/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs sm:text-sm font-bold text-[#06281E]">
-                    Messy handwriting or Hindi / Urdu / Telugu slip?
-                  </p>
-                  <p className="text-[11px] text-stone-600">
-                    Skip text scanning and send your photo directly — Aziz&amp;co. staff will read it and prepare your quote.
-                  </p>
-                </div>
+              {/* Direct photo slip option */}
+              <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-stone-700 font-medium">
+                  Want our staff to read the photo for you directly?
+                </p>
                 <button
                   type="button"
                   onClick={() => directPhotoInputRef.current?.click()}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-[#06281E] border border-[#06281E]/25 font-bold text-xs shadow-2xs transition-colors cursor-pointer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-[#06281E] border border-stone-300 font-bold text-xs sm:text-sm shadow-2xs transition-colors cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-4 h-4" />
                   <span>Send Photo Directly</span>
                 </button>
-              </div>
-
-              {/* Practical tips */}
-              <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1.5">
-                <p className="font-semibold text-stone-900">Honest note about free scanning:</p>
-                <p>· Works best on clear printed bills, typed screenshots, and neat English block writing.</p>
-                <p>· First scan takes a few extra seconds to load the reader into your browser; after that it is faster.</p>
-                <p>· Nothing leaves your device during scanning — zero cost, forever.</p>
               </div>
             </div>
           )}
@@ -483,34 +620,34 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     alt="Uploaded grocery list being read"
                     className="w-full h-full object-cover opacity-85"
                   />
-                  <div className="absolute inset-0 bg-[#05231A]/45 flex flex-col items-center justify-center gap-2.5 text-white px-4">
-                    <Loader2 className="w-9 h-9 text-[#EBC986] animate-spin" />
-                    <span className="text-xs font-bold">{ocrProgress}%</span>
+                  <div className="absolute inset-0 bg-[#05231A]/50 flex flex-col items-center justify-center gap-2.5 text-white px-4">
+                    <Loader2 className="w-10 h-10 text-[#EBC986] animate-spin" />
+                    <span className="text-sm font-bold">{ocrProgress}%</span>
                   </div>
                 </div>
               )}
 
               <div className="space-y-2.5">
-                <h3 className="font-serif text-xl font-bold text-stone-900">
-                  Converting Your Bill to Digital Text
+                <h3 className="font-serif text-2xl font-bold text-stone-900">
+                  Reading Your Slip...
                 </h3>
-                <p className="text-xs text-stone-600">{ocrStatus}</p>
+                <p className="text-sm text-stone-600">{ocrStatus}</p>
 
                 <progress
                   value={ocrProgress}
                   max={100}
                   aria-label="List reading progress"
-                  className="w-full h-2 rounded-full overflow-hidden accent-[#06281E] [&::-webkit-progress-bar]:bg-stone-200 [&::-webkit-progress-value]:bg-[#06281E] [&::-moz-progress-bar]:bg-[#06281E]"
+                  className="w-full h-2.5 rounded-full overflow-hidden accent-[#06281E] [&::-webkit-progress-bar]:bg-stone-200 [&::-webkit-progress-value]:bg-[#06281E] [&::-moz-progress-bar]:bg-[#06281E]"
                 />
 
                 {thumbnailUrl && (
                   <button
                     type="button"
                     onClick={handleSendCurrentPhotoDirectly}
-                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#06281E] underline cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#06281E] underline cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Skip waiting &amp; send photo directly to quote</span>
+                    <Send className="w-4 h-4" />
+                    <span>Skip waiting &amp; send photo directly</span>
                   </button>
                 )}
               </div>
@@ -520,28 +657,30 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
           {/* STEP 3: REVIEW & EDIT */}
           {step === 'review' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left: Original Bill Photo */}
+              {/* Left: Original Bill Photo (when uploaded) */}
               <div className="lg:col-span-4 space-y-3 no-print">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                    Original Bill Photo
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                    {previewUrl ? 'Original Photo' : 'Your Voice List'}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowPhotoOnMobile((prev) => !prev)}
-                      className="lg:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#06281E] cursor-pointer"
-                    >
-                      {showPhotoOnMobile ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      <span>{showPhotoOnMobile ? 'Hide' : 'View Photo'}</span>
-                    </button>
+                  <div className="flex items-center gap-2.5">
+                    {previewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPhotoOnMobile((prev) => !prev)}
+                        className="lg:hidden inline-flex items-center gap-1 text-xs font-bold text-[#06281E] cursor-pointer"
+                      >
+                        {showPhotoOnMobile ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        <span>{showPhotoOnMobile ? 'Hide' : 'View'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={resetAll}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-stone-500 hover:text-stone-900 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-stone-600 hover:text-stone-900 cursor-pointer"
                     >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Rescan</span>
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Start Over</span>
                     </button>
                   </div>
                 </div>
@@ -558,102 +697,128 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     <img
                       src={previewUrl}
                       alt="Original bill photo"
-                      className="w-full max-h-[28rem] object-contain bg-stone-900/5"
+                      className="w-full max-h-[26rem] object-contain bg-stone-900/5"
                     />
-                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#05231A]/85 text-[#F5E1B5] text-[10px] font-bold inline-flex items-center gap-1 shadow-xs">
-                      <ZoomIn className="w-3 h-3" />
-                      <span>Click to Zoom</span>
+                    <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-[#05231A]/90 text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1 shadow-xs">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      <span>Zoom</span>
                     </span>
                   </button>
                 )}
 
-                <div className="p-3 rounded-xl bg-[#EBF3EE] border border-emerald-900/10 text-xs text-stone-700">
-                  <p className="font-medium text-[#06281E]">{summary}</p>
+                <div className="p-3.5 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 text-xs sm:text-sm text-stone-800">
+                  <p className="font-semibold text-[#06281E]">{summary}</p>
                 </div>
 
                 {thumbnailUrl && (
                   <button
                     type="button"
                     onClick={handleSendCurrentPhotoDirectly}
-                    className="w-full py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5 text-[#06281E]" />
-                    <span>Send photo only to quote</span>
+                    <Send className="w-4 h-4 text-[#06281E]" />
+                    <span>Send photo only</span>
                   </button>
                 )}
               </div>
 
-              {/* Right: Typed Digital Bill (Default) + Optional Match to Cart */}
+              {/* Right: Typed Digital Bill (Default) + Match to Cart */}
               <div className="lg:col-span-8 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 no-print">
                   <div className="inline-flex p-1 rounded-xl bg-stone-100 border border-stone-200">
                     <button
                       type="button"
                       onClick={() => setReviewMode('bill')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                         reviewMode === 'bill'
                           ? 'bg-white text-[#06281E] shadow-2xs'
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
-                      Digital Bill (Typed)
+                      Typed List
                     </button>
                     <button
                       type="button"
                       onClick={() => setReviewMode('match')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                         reviewMode === 'match'
                           ? 'bg-white text-[#06281E] shadow-2xs'
                           : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
-                      Match to Cart (Optional)
+                      Add to Cart ({matchedChecked.length})
                     </button>
                   </div>
 
-                  {reviewMode === 'bill' ? (
-                    <span className="text-[11px] font-medium text-stone-500">
-                      Click inside the bill below to edit any word or number
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={addBlankItem}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#06281E] hover:underline cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add missing item</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {voiceSupported && (
+                      <button
+                        type="button"
+                        onClick={toggleListening}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
+                          isListening
+                            ? 'bg-rose-600 border-rose-700 text-white'
+                            : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-[#06281E]'
+                        }`}
+                      >
+                        {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                        <span>{isListening ? 'Stop' : 'Speak More'}</span>
+                      </button>
+                    )}
+
+                    {reviewMode === 'match' && (
+                      <button
+                        type="button"
+                        onClick={addBlankItem}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 text-xs sm:text-sm font-bold text-[#06281E] hover:underline cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add Line</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {(isListening || voiceError) && (
+                  <div
+                    role={voiceError ? 'alert' : 'status'}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 no-print ${
+                      isListening
+                        ? 'bg-emerald-50 text-[#06281E] border border-emerald-300'
+                        : 'bg-amber-50 text-amber-950 border border-amber-300'
+                    }`}
+                  >
+                    <Mic className="w-4 h-4 shrink-0" />
+                    <span>
+                      {isListening
+                        ? 'Listening... say item and weight (e.g. "1 kg sugar, 500 g kaju")'
+                        : voiceError}
+                    </span>
+                  </div>
+                )}
 
                 {reviewMode === 'bill' ? (
                   <div
                     id="az-scanned-bill-print"
                     className="rounded-2xl border border-stone-300 bg-white shadow-xs overflow-hidden"
                   >
-                    {/* Crisp Digital Bill Header */}
-                    <div className="px-5 py-4 border-b border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-start justify-between gap-3">
+                    <div className="px-5 py-3.5 border-b border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-serif text-xl font-bold text-[#06281E] leading-tight">
+                        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#06281E] leading-tight">
                           {SHOP_INFO.name}
                         </h3>
-                        <p className="text-[11px] text-stone-600 mt-0.5">{SHOP_INFO.address}</p>
-                        <p className="text-[10px] text-stone-500 font-mono mt-1">
-                          GSTIN: {SHOP_INFO.gstin} &nbsp;|&nbsp; FSSAI: {SHOP_INFO.fssai}
-                        </p>
+                        <p className="text-xs text-stone-600 mt-0.5">{SHOP_INFO.address}</p>
                       </div>
-                      <div className="text-left sm:text-right text-[11px] text-stone-600 font-mono">
+                      <div className="text-left sm:text-right text-xs text-stone-600 font-mono">
                         <div className="font-sans font-bold uppercase tracking-wider text-stone-800">
-                          Digital Typed Bill
+                          Typed List
                         </div>
                         <div className="mt-0.5">
-                          Date: {new Date().toLocaleDateString('en-IN')}
+                          {new Date().toLocaleDateString('en-IN')}
                         </div>
                       </div>
                     </div>
 
-                    {/* Editable Typed Bill Text Area */}
                     <div className="p-4 sm:p-5 bg-white">
                       <label htmlFor="typed-digital-bill" className="sr-only">
                         Editable digital bill text
@@ -662,52 +827,50 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                         id="typed-digital-bill"
                         value={typedBillText}
                         onChange={(e) => setTypedBillText(e.target.value)}
-                        rows={14}
-                        placeholder="No text detected yet — type your bill items, quantities, and totals here..."
+                        rows={12}
+                        placeholder="Tap inside to edit or tap Speak More to add items..."
                         spellCheck={false}
-                        className="w-full min-h-[20rem] p-4 rounded-xl border border-stone-200 focus:border-[#06281E] focus:ring-2 focus:ring-[#06281E]/20 focus:outline-none bg-[#FFFEFA] text-stone-900 font-mono text-xs sm:text-sm leading-relaxed resize-y print:hidden"
+                        className="w-full min-h-[18rem] p-4 rounded-xl border border-stone-200 focus:border-[#06281E] focus:ring-2 focus:ring-[#06281E]/20 focus:outline-none bg-[#FFFEFA] text-stone-900 font-mono text-sm leading-relaxed resize-y print:hidden"
                       />
                       <pre className="hidden print:block whitespace-pre-wrap font-mono text-sm leading-relaxed text-stone-900">
-                        {typedBillText || '(Empty bill)'}
+                        {typedBillText || '(Empty list)'}
                       </pre>
                     </div>
 
-                    {/* Bill Footer Note */}
-                    <div className="px-5 py-3 border-t border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500">
-                      <span>Transcribed from uploaded bill photo — editable digital copy.</span>
+                    <div className="px-5 py-2.5 border-t border-dashed border-stone-300 bg-[#FAF9F5] flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                      <span>Editable copy — check every line before sending.</span>
                       <span className="font-mono">
-                        {SHOP_INFO.phones[0]} · {SHOP_INFO.phones[1]}
+                        {SHOP_INFO.phones[0]}
                       </span>
                     </div>
                   </div>
                 ) : (
-                  /* Optional Match to Cart Mode */
                   items.length === 0 ? (
                     <div className="p-8 rounded-xl border border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
-                      <p className="text-sm text-stone-600">
-                        No structured product lines were detected automatically. You can stay on the Digital Bill tab to edit/send the typed text, or add items manually here.
+                      <p className="text-sm text-stone-700">
+                        No items matched yet. Go back to Typed List or add a line here.
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => setReviewMode('bill')}
-                          className="px-4 py-2 rounded-lg bg-[#06281E] text-white text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2.5 rounded-xl bg-[#06281E] text-white text-sm font-bold cursor-pointer"
                         >
-                          Back to Digital Bill
+                          Back to Typed List
                         </button>
                         <button
                           type="button"
                           onClick={addBlankItem}
-                          className="px-4 py-2 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-800 text-sm font-bold cursor-pointer"
                         >
-                          Add Item Manually
+                          Add Item
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      <p className="text-xs text-stone-500">
-                        {checkedCount} item{checkedCount === 1 ? '' : 's'} selected for optional store cart matching.
+                      <p className="text-xs sm:text-sm text-stone-600 font-medium">
+                        {checkedCount} item{checkedCount === 1 ? '' : 's'} checked
                       </p>
                       {items.map((item) => {
                         const matched = matchedMap[item.id];
@@ -725,13 +888,13 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                                 type="button"
                                 onClick={() => updateItem(item.id, { checked: !item.checked })}
                                 aria-label={item.checked ? 'Uncheck item' : 'Check item'}
-                                className={`mt-2 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                                className={`mt-2 w-6 h-6 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                                   item.checked
                                     ? 'bg-[#06281E] border-[#06281E] text-[#EBC986]'
                                     : 'bg-white border-stone-300'
                                 }`}
                               >
-                                {item.checked && <Check className="w-3.5 h-3.5" />}
+                                {item.checked && <Check className="w-4 h-4" />}
                               </button>
 
                               <div className="flex-1 min-w-0 space-y-2">
@@ -743,7 +906,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                                     onChange={(e) =>
                                       updateItem(item.id, { name: e.target.value, uncertain: false })
                                     }
-                                    className="col-span-12 sm:col-span-7 px-3 py-2 text-xs sm:text-sm font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                    className="col-span-12 sm:col-span-7 px-3 py-2 text-sm font-semibold bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
                                   />
                                   <input
                                     type="number"
@@ -756,14 +919,14 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                                         uncertain: false,
                                       })
                                     }
-                                    className="col-span-5 sm:col-span-2 px-2.5 py-2 text-xs sm:text-sm font-mono font-bold text-center bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                    className="col-span-5 sm:col-span-2 px-2.5 py-2 text-sm font-mono font-bold text-center bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
                                   />
                                   <select
                                     value={item.unit}
                                     onChange={(e) =>
                                       updateItem(item.id, { unit: e.target.value, uncertain: false })
                                     }
-                                    className="col-span-7 sm:col-span-3 px-2 py-2 text-xs sm:text-sm font-medium bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
+                                    className="col-span-7 sm:col-span-3 px-2 py-2 text-sm font-medium bg-stone-50 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900"
                                   >
                                     {UNIT_OPTIONS.map((u) => (
                                       <option key={u} value={u}>
@@ -774,11 +937,16 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                                 </div>
 
                                 {matched && (
-                                  <div className="text-[11px] text-[#06281E] font-medium">
-                                    Store match: {matched.shortName || matched.name} ({matched.packageSize}) ·{' '}
+                                  <div className="text-xs text-[#06281E] font-semibold">
+                                    Match: {matched.shortName || matched.name} ({matched.packageSize}) ·{' '}
                                     <span className="font-mono font-bold">
                                       ₹{matched.price.toLocaleString('en-IN')}
                                     </span>
+                                  </div>
+                                )}
+                                {item.uncertain && (
+                                  <div className="text-xs text-amber-800 font-semibold">
+                                    Please double-check this line
                                   </div>
                                 )}
                               </div>
@@ -803,7 +971,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
           )}
         </div>
 
-        {/* Sticky Bottom Action Bar (Review Step) */}
+        {/* Sticky Bottom Action Bar */}
         {step === 'review' && reviewMode === 'bill' && (
           <div className="px-5 py-4 border-t border-stone-200 bg-[#FAF9F5] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0 no-print">
             <div className="flex items-center gap-2.5">
@@ -811,7 +979,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 type="button"
                 onClick={handleCopyTypedBill}
                 disabled={!typedBillText.trim()}
-                className="flex-1 sm:flex-none py-2.5 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none py-3 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 {copiedBill ? (
                   <>
@@ -821,7 +989,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-stone-600" />
-                    <span>Copy Text</span>
+                    <span>Copy</span>
                   </>
                 )}
               </button>
@@ -830,10 +998,10 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                 type="button"
                 onClick={handlePrintTypedBill}
                 disabled={!typedBillText.trim()}
-                className="flex-1 sm:flex-none py-2.5 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none py-3 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4 text-stone-600" />
-                <span>Print Bill</span>
+                <span>Print</span>
               </button>
             </div>
 
@@ -841,10 +1009,10 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
               type="button"
               onClick={handleSendTypedBillToQuote}
               disabled={!typedBillText.trim() && !thumbnailUrl}
-              className="py-3 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+              className="py-3 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
             >
               <FileText className="w-4 h-4 text-[#EBC986]" />
-              <span>Send Digital Bill + Photo to Quote</span>
+              <span>Send List to Shop</span>
             </button>
           </div>
         )}
@@ -855,21 +1023,21 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
               type="button"
               onClick={handleSendListToQuote}
               disabled={checkedCount === 0}
-              className="flex-1 py-3 px-4 rounded-xl bg-[#FBF2E4] hover:bg-[#f2e2c8] disabled:opacity-50 text-[#05231A] border border-[#E0C7A0] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="flex-1 py-3 px-4 rounded-xl bg-[#FBF2E4] hover:bg-[#f2e2c8] disabled:opacity-50 text-[#05231A] border border-[#E0C7A0] font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <FileText className="w-4 h-4 text-[#9A6533]" />
-              <span>Send List + Photo to Quote Form</span>
+              <span>Send to Shop</span>
             </button>
 
             <button
               type="button"
               onClick={handleAddMatched}
               disabled={matchedChecked.length === 0}
-              className="flex-1 py-3 px-4 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+              className="flex-1 py-3 px-4 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
             >
               <ShoppingCart className="w-4 h-4 text-[#EBC986]" />
               <span>
-                Add {matchedChecked.length} Matched Item{matchedChecked.length === 1 ? '' : 's'} to Cart
+                Add {matchedChecked.length} Item{matchedChecked.length === 1 ? '' : 's'} to Cart
               </span>
             </button>
           </div>
@@ -882,7 +1050,7 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
           onClose={() => setIsLightboxOpen(false)}
           imageUrl={previewUrl}
           title="Original Uploaded Bill Photo"
-          subtitle="Review full image alongside your converted digital bill"
+          subtitle="Review full image alongside your typed list"
           digitalBillText={typedBillText}
           downloadName="uploaded-bill.jpg"
         />

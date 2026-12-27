@@ -426,11 +426,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               </div>
 
               {variantOptions.length > 1 && (
-                <div className="pt-3 space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-stone-500 font-mono">
-                    Select Pack Size
+                <div className="pt-3 space-y-2.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                    Choose Pack Size
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2.5">
                     {variantOptions.map((opt) => {
                       const active = opt.product.id === product.id;
                       return (
@@ -438,15 +438,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                           key={opt.product.id}
                           type="button"
                           onClick={() => onSelectProduct(opt.product.id)}
-                          className={`px-3.5 py-2 rounded-xl border-2 text-left transition-colors cursor-pointer ${
+                          className={`px-4 py-2.5 rounded-xl border-2 text-left transition-colors cursor-pointer min-w-[96px] ${
                             active
-                              ? 'border-[#06281E] bg-[#EBF3EE]/70 text-[#06281E]'
-                              : 'border-stone-200 bg-white text-stone-800 hover:border-stone-400'
+                              ? 'border-[#06281E] bg-[#06281E] text-[#F5E1B5] shadow-sm'
+                              : 'border-stone-300 bg-white text-stone-900 hover:border-[#06281E]/60'
                           }`}
                         >
-                          <div className="text-xs font-bold leading-tight">{opt.label}</div>
+                          <div className="text-sm font-bold leading-tight">{opt.label}</div>
                           {!opt.product.pricePending && (
-                            <div className="text-[11px] font-mono text-stone-600 tabular-nums mt-0.5">
+                            <div className={`text-xs font-mono font-semibold tabular-nums mt-0.5 ${active ? 'text-[#EBC986]' : 'text-stone-600'}`}>
                               ₹{opt.product.price.toLocaleString('en-IN')}
                             </div>
                           )}
@@ -459,35 +459,35 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
             </div>
 
             {/* Price Box */}
-            <div className="p-4 rounded-2xl bg-[#FAF9F5] border border-stone-200 space-y-2">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF9F5] border-2 border-stone-200 space-y-2">
               {product.pricePending ? (
                 <div className="space-y-1">
-                  <div className="text-xl sm:text-2xl font-bold text-amber-900">
+                  <div className="text-2xl font-bold text-amber-900">
                     Custom Rate on Request
                   </div>
-                  <p className="text-xs text-stone-600">
+                  <p className="text-sm text-stone-600">
                     Prices for this item are quoted personally by Aziz&amp;co. based on your order quantity and daily stock rate.
                   </p>
                 </div>
               ) : (
                 <>
                   <div className="flex items-baseline gap-3 flex-wrap">
-                    <span className="text-3xl font-bold text-[#D91F26] font-mono tabular-nums">
+                    <span className="text-3xl sm:text-4xl font-bold text-[#D91F26] font-mono tabular-nums">
                       ₹{product.price.toLocaleString('en-IN')}
                     </span>
                     {product.mrp > product.price && (
-                      <span className="text-base text-stone-400 line-through font-mono tabular-nums">
+                      <span className="text-lg text-stone-400 line-through font-mono tabular-nums">
                         ₹{product.mrp.toLocaleString('en-IN')}
                       </span>
                     )}
                     {discountPct > 0 && (
-                      <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-mono tabular-nums">
+                      <span className="text-xs sm:text-sm font-bold text-emerald-900 bg-emerald-100 px-2.5 py-1 rounded-lg font-mono tabular-nums">
                         Save ₹{savings.toLocaleString('en-IN')} ({discountPct}%)
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
-                    <span>Per <strong className="text-stone-800">{product.unit}</strong> ({product.packageSize})</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-600">
+                    <span>Per <strong className="text-stone-900">{product.unit}</strong> ({product.packageSize})</span>
                   </div>
                 </>
               )}
@@ -526,38 +526,38 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                 <>
                   {/* Quantity Selector */}
                   <div className="flex flex-wrap items-center gap-4">
-                    <span className="text-xs font-bold uppercase tracking-wider text-stone-600 font-mono">
+                    <span className="text-sm font-bold text-stone-800">
                       Quantity:
                     </span>
-                    <div className="inline-flex items-center rounded-xl border border-stone-300 bg-stone-50 overflow-hidden">
+                    <div className="inline-flex items-center rounded-xl border-2 border-stone-300 bg-stone-50 overflow-hidden">
                       <button
                         type="button"
                         onClick={() => setSelectedQty((q) => Math.max(1, q - 1))}
                         aria-label="Decrease quantity"
-                        className="w-10 h-10 flex items-center justify-center hover:bg-stone-200 text-stone-800 cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center hover:bg-stone-200 text-stone-900 cursor-pointer"
                       >
                         <Minus className="w-4 h-4" />
                       </button>
-                      <span className="w-12 text-center font-mono font-bold text-sm tabular-nums text-stone-900">
+                      <span className="w-12 text-center font-mono font-bold text-base tabular-nums text-stone-900">
                         {selectedQty}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedQty((q) => Math.min(50, q + 1))}
                         aria-label="Increase quantity"
-                        className="w-10 h-10 flex items-center justify-center hover:bg-stone-200 text-stone-800 cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center hover:bg-stone-200 text-stone-900 cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
                     </div>
 
                     {qtyInCart > 0 && (
-                      <div className="flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                      <div className="flex items-center gap-2 text-sm text-emerald-800 font-bold">
                         <span>{qtyInCart} in cart</span>
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(product.id, 0)}
-                          className="text-stone-500 hover:text-rose-600 underline cursor-pointer"
+                          className="text-stone-500 hover:text-rose-600 underline cursor-pointer font-semibold"
                         >
                           Remove
                         </button>
@@ -570,18 +570,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => onAddToCart(product, selectedQty)}
-                      className="h-12 px-5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                      className="h-14 px-6 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-base font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors active:scale-[0.98]"
                     >
-                      <ShoppingCart className="w-4 h-4 text-[#EBC986]" />
+                      <ShoppingCart className="w-5 h-5 text-[#EBC986]" />
                       <span>Add to Cart</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onBuyNow(product, selectedQty)}
-                      className="h-12 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-sm font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                      className="h-14 px-6 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-base font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors active:scale-[0.98]"
                     >
-                      <Zap className="w-4 h-4" />
+                      <Zap className="w-5 h-5" />
                       <span>Buy Now</span>
                     </button>
                   </div>
@@ -590,10 +590,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => onRequestQuote(`${product.name} (${product.packageSize})`)}
-                      className="w-full h-10 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                      className="w-full h-11 rounded-xl border-2 border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                     >
                       <MessageSquareQuote className="w-4 h-4 text-[#06281E]" />
-                      <span>Need Function Quantity? Ask Custom Quote (No Auto-Pricing)</span>
+                      <span>Need Function Quantity? Ask Custom Quote</span>
                     </button>
                   )}
                 </>
@@ -635,13 +635,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
             {/* All Details: Specifications / Manufacturer info Tabs */}
             <div className="rounded-2xl border border-stone-200 bg-white overflow-hidden">
               <div className="px-4 pt-3.5 pb-3 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-stone-900">All details</h2>
+                <h2 className="text-base font-bold text-stone-900">All details</h2>
                 <button
                   type="button"
                   onClick={() => goToSlide(fssaiSlideIndex)}
-                  className="text-[11px] font-bold text-[#06281E] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-bold text-[#06281E] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <BadgeCheck className="w-3.5 h-3.5" />
+                  <BadgeCheck className="w-4 h-4" />
                   <span>View FSSAI Photo</span>
                 </button>
               </div>
@@ -652,9 +652,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   role="tab"
                   aria-selected={detailsTab === 'specs'}
                   onClick={() => setDetailsTab('specs')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
                     detailsTab === 'specs'
-                      ? 'bg-stone-900 text-white'
+                      ? 'bg-[#06281E] text-[#F5E1B5]'
                       : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                   }`}
                 >
@@ -665,9 +665,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   role="tab"
                   aria-selected={detailsTab === 'manufacturer'}
                   onClick={() => setDetailsTab('manufacturer')}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
                     detailsTab === 'manufacturer'
-                      ? 'bg-stone-900 text-white'
+                      ? 'bg-[#06281E] text-[#F5E1B5]'
                       : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                   }`}
                 >
@@ -676,12 +676,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
               </div>
 
               {detailsTab === 'specs' ? (
-                <div className="p-4 space-y-5 text-xs">
+                <div className="p-4 space-y-5 text-sm">
                   {/* In the Box */}
                   <div className="pb-4 border-b border-stone-100 space-y-1.5">
                     <div className="font-bold text-stone-900">In the Box</div>
                     <div>
-                      <div className="text-[11px] text-stone-500">Pack of</div>
+                      <div className="text-xs text-stone-500">Pack of</div>
                       <div className="text-stone-900 font-medium mt-0.5">{specs.inTheBox.replace(/^Pack of\s+/i, '')}</div>
                     </div>
                   </div>
@@ -689,97 +689,97 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                   {/* General 2-Column Grid */}
                   <div className="space-y-3">
                     <div className="font-bold text-stone-900">General</div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-4">
                       <div>
-                        <div className="text-[11px] text-stone-500">Brand</div>
+                        <div className="text-xs text-stone-500">Brand</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.brand}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Type</div>
+                        <div className="text-xs text-stone-500">Type</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.type}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Quantity</div>
+                        <div className="text-xs text-stone-500">Quantity</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.quantity}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Form</div>
+                        <div className="text-xs text-stone-500">Form</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.form}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">FSSAI Number</div>
+                        <div className="text-xs text-stone-500">FSSAI Number</div>
                         <div className="text-stone-900 font-mono tabular-nums mt-0.5">{specs.fssaiNumber}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Common Name</div>
+                        <div className="text-xs text-stone-500">Common Name</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.commonName}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Organic</div>
+                        <div className="text-xs text-stone-500">Organic</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.organic}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Container Type</div>
+                        <div className="text-xs text-stone-500">Container Type</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.containerType}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Maximum Shelf Life</div>
+                        <div className="text-xs text-stone-500">Maximum Shelf Life</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.maxShelfLife}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Nutrient Content</div>
+                        <div className="text-xs text-stone-500">Nutrient Content</div>
                         <div className="text-stone-900 font-medium mt-0.5 leading-snug">{specs.nutrientContent}</div>
                       </div>
                       <div className="col-span-2 sm:col-span-1">
-                        <div className="text-[11px] text-stone-500">Model Name</div>
+                        <div className="text-xs text-stone-500">Model Name</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.modelName}</div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-stone-500">Net Quantity</div>
+                        <div className="text-xs text-stone-500">Net Quantity</div>
                         <div className="text-stone-900 font-medium mt-0.5">{specs.netQuantity}</div>
                       </div>
                       <div className="col-span-2">
-                        <div className="text-[11px] text-stone-500">Ingredients</div>
+                        <div className="text-xs text-stone-500">Ingredients</div>
                         <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{specs.ingredients}</div>
                       </div>
                       <div className="col-span-2">
-                        <div className="text-[11px] text-stone-500">Storage</div>
+                        <div className="text-xs text-stone-500">Storage</div>
                         <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{specs.storage}</div>
                       </div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="p-4 space-y-3.5 text-xs">
+                <div className="p-4 space-y-3.5 text-sm">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
                     <div>
-                      <div className="text-[11px] text-stone-500">Packed &amp; Sold By</div>
+                      <div className="text-xs text-stone-500">Packed &amp; Sold By</div>
                       <div className="text-stone-900 font-semibold mt-0.5">{SHOP_INFO.name} (Est. 1977)</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-stone-500">Country of Origin</div>
+                      <div className="text-xs text-stone-500">Country of Origin</div>
                       <div className="text-stone-900 font-medium mt-0.5">{specs.countryOfOrigin}</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-stone-500">FSSAI Reg. No.</div>
+                      <div className="text-xs text-stone-500">FSSAI Reg. No.</div>
                       <div className="text-stone-900 font-mono tabular-nums mt-0.5">{SHOP_INFO.fssai}</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-stone-500">GSTIN</div>
+                      <div className="text-xs text-stone-500">GSTIN</div>
                       <div className="text-stone-900 font-mono mt-0.5">{SHOP_INFO.gstin}</div>
                     </div>
                     <div className="sm:col-span-2">
-                      <div className="text-[11px] text-stone-500">Registered Address</div>
+                      <div className="text-xs text-stone-500">Registered Address</div>
                       <div className="text-stone-900 font-medium mt-0.5 leading-relaxed">{SHOP_INFO.registeredAddress}</div>
                     </div>
                     <div className="sm:col-span-2">
-                      <div className="text-[11px] text-stone-500">Customer Care</div>
+                      <div className="text-xs text-stone-500">Customer Care</div>
                       <div className="text-stone-900 font-medium mt-0.5">
                         {SHOP_INFO.phones[0]} / {SHOP_INFO.phones[1]} · {SHOP_INFO.email}
                       </div>
                     </div>
                   </div>
-                  <p className="text-[11px] text-stone-500 pt-2 border-t border-stone-100 leading-relaxed">
+                  <p className="text-xs text-stone-500 pt-2 border-t border-stone-100 leading-relaxed">
                     Batch details, shelf life, and printed manufacturer markings may vary slightly by pack — please check the physical label upon delivery.
                   </p>
                 </div>
@@ -829,18 +829,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                         className="w-full h-full object-contain p-1"
                       />
                     </div>
-                    <div className="text-xs font-bold text-stone-900 line-clamp-2 leading-tight">
+                    <div className="text-sm font-bold text-stone-900 line-clamp-2 leading-tight">
                       {item.shortName || item.name}
                     </div>
-                    <div className="text-[10px] text-stone-500 mt-0.5 truncate">
+                    <div className="text-xs text-stone-500 mt-0.5 truncate">
                       {item.packageSize}
                     </div>
                   </div>
                   <div className="pt-2">
                     {item.pricePending ? (
-                      <span className="text-[11px] font-bold text-amber-800">Rate on request</span>
+                      <span className="text-xs font-bold text-amber-800">Rate on request</span>
                     ) : (
-                      <span className="text-xs font-bold text-[#D91F26] font-mono tabular-nums">
+                      <span className="text-sm font-bold text-[#D91F26] font-mono tabular-nums">
                         ₹{item.price.toLocaleString('en-IN')}
                       </span>
                     )}

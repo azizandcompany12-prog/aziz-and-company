@@ -1348,8 +1348,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         ) : (
           <>
             {/* Navigation Tabs */}
-            <div className="no-print bg-white border-b border-stone-200 px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1">
+            <div className="no-print bg-white border-b-2 border-stone-200 px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1.5">
                 {(
                   [
                     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -1369,13 +1369,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         setActiveTab(tab.id);
                         if (tab.id !== 'orders') setSelectedSlipOrderId(null);
                       }}
-                      className={`px-3 sm:px-3.5 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`px-3.5 sm:px-4 py-3.5 text-sm font-bold border-b-[3px] whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#06281E] text-[#06281E]'
-                          : 'border-transparent text-stone-500 hover:text-stone-900'
+                          ? 'border-[#06281E] text-[#06281E] bg-[#EBF3EE]/60'
+                          : 'border-transparent text-stone-600 hover:text-stone-900 hover:bg-stone-50'
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -1383,8 +1383,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
               </div>
 
               {feedback && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 text-emerald-800 text-xs font-semibold shrink-0">
-                  <Check className="w-3.5 h-3.5" />
+                <div className="hidden sm:inline-flex items-center gap-1.5 text-emerald-800 text-sm font-bold shrink-0">
+                  <Check className="w-4 h-4" />
                   <span>{feedback}</span>
                 </div>
               )}
@@ -1397,54 +1397,54 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 <div className="space-y-5">
                   {renderSetupBanner()}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-600">
                         <span>Delivered Sales</span>
-                        <IndianRupee className="w-4 h-4 text-[#06281E]" />
+                        <IndianRupee className="w-4 h-4 text-[#06281E] shrink-0" />
                       </div>
-                      <div className="text-xl sm:text-2xl font-bold font-mono text-[#06281E] tabular-nums">
+                      <div className="text-2xl sm:text-3xl font-bold font-mono text-[#06281E] tabular-nums">
                         ₹{metrics.totalSales.toLocaleString('en-IN')}
                       </div>
-                      <div className="text-[11px] text-emerald-700 font-medium tabular-nums">
+                      <div className="text-xs text-emerald-800 font-semibold tabular-nums">
                         Today: ₹{metrics.todaySales.toLocaleString('en-IN')} · delivered only
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-600">
                         <span>Total Orders</span>
-                        <ShoppingBag className="w-4 h-4 text-[#9A6533]" />
+                        <ShoppingBag className="w-4 h-4 text-[#9A6533] shrink-0" />
                       </div>
-                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                      <div className="text-2xl sm:text-3xl font-bold font-mono text-stone-900 tabular-nums">
                         {orders.length}
                       </div>
-                      <div className="text-[11px] text-stone-500 tabular-nums">
+                      <div className="text-xs text-stone-600 font-medium tabular-nums">
                         {metrics.deliveredCount} delivered · {metrics.statusCounts.Cancelled} cancelled
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-600">
                         <span>Event Quotes</span>
-                        <Clock className="w-4 h-4 text-amber-700" />
+                        <Clock className="w-4 h-4 text-amber-700 shrink-0" />
                       </div>
-                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                      <div className="text-2xl sm:text-3xl font-bold font-mono text-stone-900 tabular-nums">
                         {quotes.length}
                       </div>
-                      <div className="text-[11px] text-amber-800 font-medium tabular-nums">
+                      <div className="text-xs text-amber-800 font-semibold tabular-nums">
                         {metrics.pendingQuotes} awaiting reply
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 space-y-1">
-                      <div className="flex items-center justify-between text-xs text-stone-500">
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-600">
                         <span>Store Catalog</span>
-                        <Package className="w-4 h-4 text-emerald-800" />
+                        <Package className="w-4 h-4 text-emerald-800 shrink-0" />
                       </div>
-                      <div className="text-xl sm:text-2xl font-bold font-mono text-stone-900 tabular-nums">
+                      <div className="text-2xl sm:text-3xl font-bold font-mono text-stone-900 tabular-nums">
                         {products.length}
                       </div>
-                      <div className="text-[11px] text-stone-500 tabular-nums">
+                      <div className="text-xs text-stone-600 font-medium tabular-nums">
                         {metrics.pendingPriceItems} rate pending · {metrics.outOfStockCount} out
                       </div>
                     </div>
@@ -1452,9 +1452,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
                   {/* Store Status Strip */}
                   {(storeSettings.onlineOrderingPaused || storeSettings.sameDayPaused || storeSettings.noticeBanner) && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950">
+                    <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-amber-950">
                       <div className="space-y-0.5">
-                        <div className="font-semibold">
+                        <div className="font-bold">
                           {[
                             storeSettings.onlineOrderingPaused && 'Online ordering paused',
                             storeSettings.sameDayPaused && 'Same-day delivery paused',
@@ -1467,7 +1467,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setActiveTab('settings')}
-                        className="text-xs font-bold text-[#06281E] hover:underline whitespace-nowrap cursor-pointer self-start sm:self-auto"
+                        className="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer self-start sm:self-auto"
                       >
                         Edit in Settings
                       </button>
@@ -1476,24 +1476,24 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
                   {/* Order Pipeline + Top Sellers */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3">
-                      <h3 className="font-serif text-base font-bold text-stone-900">
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-3.5">
+                      <h3 className="font-serif text-lg font-bold text-stone-900">
                         Order Pipeline
                       </h3>
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
                         {ORDER_STATUSES.map((st) => {
                           const count = metrics.statusCounts[st] || 0;
                           const pct = orders.length ? Math.round((count / orders.length) * 100) : 0;
                           return (
-                            <div key={st} className="space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-medium text-stone-700">{st}</span>
+                            <div key={st} className="space-y-1.5">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="font-semibold text-stone-800">{st}</span>
                                 <span className="font-mono font-bold text-stone-900 tabular-nums">{count}</span>
                               </div>
                               <progress
                                 value={pct}
                                 max={100}
-                                className="w-full h-2 rounded-full overflow-hidden accent-[#06281E]"
+                                className="w-full h-2.5 rounded-full overflow-hidden accent-[#06281E]"
                               />
                             </div>
                           );
@@ -1501,27 +1501,27 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3">
-                      <h3 className="font-serif text-base font-bold text-stone-900 flex items-center gap-1.5">
-                        <TrendingUp className="w-4 h-4 text-[#06281E]" />
+                    <div className="bg-white rounded-2xl border-2 border-stone-200 p-4 sm:p-5 space-y-3.5">
+                      <h3 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5 text-[#06281E]" />
                         <span>Top Selling Items</span>
                       </h3>
                       {metrics.topItems.length === 0 ? (
-                        <p className="text-xs text-stone-500 py-6 text-center">
+                        <p className="text-sm text-stone-500 py-6 text-center">
                           Delivered orders will appear here automatically.
                         </p>
                       ) : (
                         <div className="divide-y divide-stone-100">
                           {metrics.topItems.map((item, idx) => (
-                            <div key={idx} className="py-2 flex items-center justify-between gap-3 text-xs">
+                            <div key={idx} className="py-2.5 flex items-center justify-between gap-3 text-sm">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="text-stone-400 font-mono text-[11px] tabular-nums w-4 shrink-0">
+                                <span className="text-stone-400 font-mono text-xs font-semibold tabular-nums w-5 shrink-0">
                                   {idx + 1}.
                                 </span>
                                 <span className="font-semibold text-stone-800 truncate">{item.name}</span>
                               </div>
                               <div className="text-right shrink-0 font-mono tabular-nums">
-                                <span className="text-stone-500 mr-2">{item.qty} sold</span>
+                                <span className="text-stone-500 text-xs mr-2">{item.qty} sold</span>
                                 <span className="font-bold text-[#06281E]">₹{item.revenue.toLocaleString('en-IN')}</span>
                               </div>
                             </div>
@@ -1532,12 +1532,12 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                   </div>
 
                   {/* Quick Owner Actions */}
-                  <div className="bg-[#EBF3EE] rounded-xl border border-emerald-900/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="bg-[#EBF3EE] rounded-2xl border-2 border-[#06281E]/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <div className="text-sm font-bold text-[#06281E]">
+                      <div className="text-base font-bold text-[#06281E]">
                         Daily Market Rate Updates
                       </div>
-                      <p className="text-xs text-stone-700 mt-0.5">
+                      <p className="text-sm text-stone-700 mt-1">
                         {metrics.pendingPriceItems > 0
                           ? `${metrics.pendingPriceItems} items are marked "Rate on request". Open the Quick Rate Sheet to update multiple rates at once.`
                           : 'Switch to the Quick Rate Sheet to adjust oil, rice, dry fruits, and spice prices together.'}
@@ -1550,9 +1550,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         setCatalogView('sheet');
                         if (metrics.pendingPriceItems > 0) setCatalogCategory('pending');
                       }}
-                      className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                      className="px-5 py-3 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold whitespace-nowrap cursor-pointer shrink-0 shadow-sm"
                     >
-                      Open Rate Sheet
+                      Open Rate Sheet →
                     </button>
                   </div>
                 </div>

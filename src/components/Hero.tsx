@@ -137,40 +137,29 @@ const HeroBannerCarousel: React.FC<{
             {currentSlide.subtitle}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
             <button
               type="button"
               onClick={handleSlideAction}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-xs sm:text-sm font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm sm:text-[15px] font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <span>{currentSlide.cta}</span>
-              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onOpenScanner}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#EBC986]/50 bg-[#042118]/75 hover:bg-[#073628] text-[#F6DDA0] text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-full border border-[#EBC986]/60 bg-[#042118]/80 hover:bg-[#073628] text-[#F6DDA0] text-sm sm:text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>Scan List</span>
+              <Camera className="w-4 h-4" />
+              <span>Photo / Voice List</span>
             </button>
           </div>
 
-          {/* 3 Mini Trust Badges inside Hero Banner */}
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/12 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-amber-50">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
-              <span>Trusted Since 1977</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/12 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-amber-50">
-              <Truck className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
-              <span>Free Delivery ≤5 km</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/12 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-amber-50">
-              <Clock className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
-              <span>Same-Day Delivery</span>
-            </span>
-          </div>
+          {/* Clean single-line trust summary (keeps all 3 facts, less visual noise) */}
+          <p className="pt-1.5 text-xs sm:text-sm font-semibold text-amber-100/95 tracking-wide">
+            Trusted Since 1977 · Free Delivery ≤5 km · Same-Day Delivery
+          </p>
         </div>
 
         <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5">
@@ -257,27 +246,27 @@ const HeroBestSellerCard: React.FC<{
           onClick={() => onOpenProduct?.(product.id)}
           className="w-full text-left cursor-pointer focus:outline-none group"
         >
-          <h3 className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-snug line-clamp-1">
+          <h3 className="text-sm sm:text-[15px] font-bold text-stone-900 group-hover:text-[#06281E] leading-snug line-clamp-1">
             {product.shortName || product.name}
           </h3>
         </button>
         {product.subtitle && (
-          <p className="text-[10px] sm:text-[11px] text-stone-500 line-clamp-1 mt-0.5">
+          <p className="text-xs text-stone-600 line-clamp-1 mt-0.5">
             {product.subtitle}
           </p>
         )}
-        <p className="text-[10px] sm:text-xs font-medium text-stone-600 mt-0.5">
+        <p className="text-xs sm:text-sm font-medium text-stone-600 mt-0.5">
           {product.packageSize}
         </p>
       </div>
 
       <div className="pt-2.5 space-y-2">
         <div className="flex items-baseline gap-1.5 flex-wrap">
-          <span className="text-sm sm:text-base font-bold text-[#D91F26] font-mono tabular-nums">
+          <span className="text-base sm:text-lg font-bold text-[#D91F26] font-mono tabular-nums">
             ₹{product.price.toLocaleString('en-IN')}
           </span>
           {product.mrp > product.price && (
-            <span className="text-[10px] sm:text-xs text-stone-500 line-through font-mono tabular-nums">
+            <span className="text-xs text-stone-500 line-through font-mono tabular-nums">
               ₹{product.mrp.toLocaleString('en-IN')}
             </span>
           )}
@@ -292,32 +281,32 @@ const HeroBestSellerCard: React.FC<{
             Out of Stock
           </button>
         ) : qtyInCart > 0 ? (
-          <div className="w-full h-9 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1 shadow-xs">
+          <div className="w-full h-10 rounded-full bg-[#06281E] text-white flex items-center justify-between px-1 shadow-xs">
             <button
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart - 1)}
               aria-label={`Remove one ${product.name}`}
-              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
-              <Minus className="w-3.5 h-3.5 text-[#EBC986]" />
+              <Minus className="w-4 h-4 text-[#EBC986]" />
             </button>
-            <span className="text-xs font-bold font-mono tabular-nums">{qtyInCart}</span>
+            <span className="text-sm font-bold font-mono tabular-nums">{qtyInCart}</span>
             <button
               type="button"
               onClick={() => onUpdateQuantity(product.id, qtyInCart + 1)}
               aria-label={`Add one more ${product.name}`}
-              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+              className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
             >
-              <Plus className="w-3.5 h-3.5 text-[#EBC986]" />
+              <Plus className="w-4 h-4 text-[#EBC986]" />
             </button>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => onQuickAdd(product)}
-            className="w-full h-8 sm:h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
+            className="w-full h-10 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-sm font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>Add</span>
           </button>
         )}
@@ -367,21 +356,21 @@ export const Hero: React.FC<HeroProps> = React.memo(({
               <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
                 <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-[#EBC986] stroke-[1.8]" />
               </div>
-              <span className="hidden sm:inline-block px-2.5 py-1 rounded-md bg-white/10 text-[10px] font-bold tracking-wider uppercase text-[#F6DDA0]">
+              <span className="hidden sm:inline-block px-3 py-1 rounded-md bg-white/10 text-xs font-bold tracking-wider uppercase text-[#F6DDA0]">
                 Daily Needs
               </span>
             </div>
             <div className="mt-3 sm:mt-4 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-serif text-[15px] sm:text-xl font-bold text-white leading-tight">
+                <h2 className="font-serif text-base sm:text-2xl font-bold text-white leading-tight">
                   Retail Shopping
                 </h2>
-                <p className="text-[11px] sm:text-sm text-emerald-100/85 mt-1 leading-snug line-clamp-2">
+                <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 leading-snug line-clamp-2">
                   Daily groceries, dals, oils &amp; dry fruits.
                 </p>
               </div>
-              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#EBC986] text-[#05231A] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EBC986] text-[#05231A] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <ArrowRight className="w-4 h-4" />
               </span>
             </div>
           </button>
@@ -405,21 +394,21 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                   </defs>
                 </svg>
               </div>
-              <span className="hidden sm:inline-block px-2.5 py-1 rounded-md bg-white/10 text-[10px] font-bold tracking-wider uppercase text-[#F6DDA0]">
+              <span className="hidden sm:inline-block px-3 py-1 rounded-md bg-white/10 text-xs font-bold tracking-wider uppercase text-[#F6DDA0]">
                 Bulk &amp; Events
               </span>
             </div>
             <div className="mt-3 sm:mt-4 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-serif text-[15px] sm:text-xl font-bold text-white leading-tight">
+                <h2 className="font-serif text-base sm:text-2xl font-bold text-white leading-tight">
                   Functions &amp; Events
                 </h2>
-                <p className="text-[11px] sm:text-sm text-rose-100/85 mt-1 leading-snug line-clamp-2">
+                <p className="text-xs sm:text-sm text-rose-100/90 mt-1 leading-snug line-clamp-2">
                   Weddings, dawat &amp; bulk packs.
                 </p>
               </div>
-              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#EBC986] text-[#490811] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EBC986] text-[#490811] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <ArrowRight className="w-4 h-4" />
               </span>
             </div>
           </button>
@@ -433,10 +422,10 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 <RotateCcw className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-stone-900 truncate">
+                <div className="text-sm font-bold text-stone-900 truncate">
                   Reorder last basket ({lastOrder.items.length} items) · ₹{lastOrder.grandTotal.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-stone-500 truncate">
+                <div className="text-xs text-stone-600 truncate">
                   Order #{lastOrder.id} · Delivered to {deliveryLocation || 'your address'}
                 </div>
               </div>
@@ -444,7 +433,7 @@ export const Hero: React.FC<HeroProps> = React.memo(({
             <button
               type="button"
               onClick={() => onRepeatOrder(lastOrder)}
-              className="px-3.5 py-1.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold whitespace-nowrap cursor-pointer active:scale-95 transition-colors shrink-0"
+              className="px-4 py-2 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer active:scale-95 transition-colors shrink-0"
             >
               Repeat
             </button>
@@ -456,10 +445,10 @@ export const Hero: React.FC<HeroProps> = React.memo(({
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="flex items-end justify-between gap-3 mb-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7A5415]">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7A5415]">
               Customer Favourites
             </p>
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 mt-0.5">
               Best Sellers
             </h2>
           </div>
@@ -507,8 +496,8 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 <Truck className="w-5 h-5 text-[#06281E] stroke-[1.8]" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-stone-900 leading-tight">Free Delivery</div>
-                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">≤5 km · Same-day delivery</div>
+                <div className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">Free Delivery</div>
+                <div className="text-xs text-stone-600 leading-tight mt-0.5">≤5 km · Same-day delivery</div>
               </div>
             </div>
 
@@ -517,8 +506,8 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 <CreditCard className="w-5 h-5 text-[#06281E] stroke-[1.8]" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-stone-900 leading-tight">Easy Payment</div>
-                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">COD &amp; Online Payment</div>
+                <div className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">Easy Payment</div>
+                <div className="text-xs text-stone-600 leading-tight mt-0.5">COD &amp; Online Payment</div>
               </div>
             </div>
 
@@ -527,8 +516,8 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 <Boxes className="w-5 h-5 text-[#06281E] stroke-[1.8]" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-stone-900 leading-tight">Event &amp; Family Packs</div>
-                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">Best Direct Rates</div>
+                <div className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">Event &amp; Family Packs</div>
+                <div className="text-xs text-stone-600 leading-tight mt-0.5">Best Direct Rates</div>
               </div>
             </div>
 
@@ -537,8 +526,8 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 <CheckCircle2 className="w-5 h-5 text-[#06281E] stroke-[1.8]" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-stone-900 leading-tight">Quality</div>
-                <div className="text-[11px] text-stone-600 leading-tight mt-0.5">Assured</div>
+                <div className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">Quality</div>
+                <div className="text-xs text-stone-600 leading-tight mt-0.5">Assured</div>
               </div>
             </div>
           </div>

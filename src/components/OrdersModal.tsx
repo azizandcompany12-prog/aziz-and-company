@@ -95,9 +95,9 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
           <div className="flex items-center gap-4">
             <button
               onClick={() => setActiveTab('orders')}
-              className={`py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              className={`py-3.5 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
                 activeTab === 'orders'
-                  ? 'border-emerald-900 text-emerald-950'
+                  ? 'border-[#06281E] text-[#06281E]'
                   : 'border-transparent text-stone-500 hover:text-stone-800'
               }`}
             >
@@ -107,9 +107,9 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
 
             <button
               onClick={() => setActiveTab('quotes')}
-              className={`py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+              className={`py-3.5 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
                 activeTab === 'quotes'
-                  ? 'border-emerald-900 text-emerald-950'
+                  ? 'border-[#06281E] text-[#06281E]'
                   : 'border-transparent text-stone-500 hover:text-stone-800'
               }`}
             >
@@ -171,24 +171,24 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-xs text-stone-900">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-sm text-stone-900">
                               {o.id}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold font-mono ${getOrderPillClass(o.status)}`}>
+                            <span className={`text-xs px-2 py-0.5 rounded font-bold ${getOrderPillClass(o.status)}`}>
                               {o.status}
                             </span>
                           </div>
-                          <div className="text-[11px] text-stone-500 mt-1 flex items-center gap-1.5">
+                          <div className="text-xs text-stone-600 mt-1 flex items-center gap-1.5">
                             <span>{new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                             <span>·</span>
                             <span>{o.items.length} items</span>
                           </div>
-                          <div className="text-xs font-bold font-mono text-emerald-950 mt-1">
+                          <div className="text-base font-bold font-mono text-[#06281E] mt-1 tabular-nums">
                             ₹{o.grandTotal.toLocaleString('en-IN')}
                           </div>
                         </div>
-                        <ChevronRight className={`w-4 h-4 shrink-0 ${isSelected ? 'text-emerald-900' : 'text-stone-400'}`} />
+                        <ChevronRight className={`w-5 h-5 shrink-0 ${isSelected ? 'text-[#06281E]' : 'text-stone-400'}`} />
                       </button>
                     );
                   })}
@@ -212,16 +212,16 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
 
                       <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2">
                         <div className="text-left sm:text-right">
-                          <span className="text-[11px] text-stone-500 block">Total Amount</span>
-                          <span className="text-xl font-bold font-mono text-emerald-950 tabular-nums">
+                          <span className="text-xs text-stone-500 block">Total Amount</span>
+                          <span className="text-2xl font-bold font-mono text-[#06281E] tabular-nums">
                             ₹{currentOrder.grandTotal.toLocaleString('en-IN')}
                           </span>
-                          <span className="text-[10px] text-emerald-700 block font-semibold">
+                          <span className="text-xs text-emerald-700 block font-bold">
                             {formatPaymentLabel(currentOrder.paymentMethod)}
                             {currentOrder.paymentStatus === 'paid' && ' · Paid'}
                           </span>
                           {currentOrder.razorpayPaymentId && (
-                            <span className="text-[10px] font-mono text-stone-500 block">
+                            <span className="text-xs font-mono text-stone-500 block">
                               Ref: {currentOrder.razorpayPaymentId}
                             </span>
                           )}
@@ -233,9 +233,9 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                               onRepeatOrder(currentOrder);
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer active:scale-95 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold cursor-pointer active:scale-95 transition-colors shadow-xs"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
+                            <RotateCcw className="w-4 h-4" />
                             <span>Order Again</span>
                           </button>
                         )}
@@ -244,16 +244,16 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
 
                     {/* Live Order Timeline Progress */}
                     <div className="space-y-3 bg-white p-4 rounded-xl border border-stone-200">
-                      <div className="flex items-center justify-between text-xs font-semibold text-stone-800">
+                      <div className="flex items-center justify-between text-sm font-bold text-stone-900">
                         <span className="flex items-center gap-1.5">
                           {currentOrder.status === 'Cancelled' ? (
                             <XCircle className="w-4 h-4 text-rose-600" />
                           ) : (
                             <Truck className="w-4 h-4 text-emerald-700" />
                           )}
-                          <span>Fulfillment Status</span>
+                          <span>Order Status</span>
                         </span>
-                        <span className={`font-mono px-2 py-0.5 rounded text-[11px] ${getOrderPillClass(currentOrder.status)}`}>
+                        <span className={`px-2.5 py-0.5 rounded-lg text-xs font-bold ${getOrderPillClass(currentOrder.status)}`}>
                           {currentOrder.status}
                         </span>
                       </div>
@@ -261,11 +261,11 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                       {currentOrder.status !== 'Cancelled' && (
                         <>
                           {/* 4-step progress bar */}
-                          <div className="grid grid-cols-4 gap-2 pt-2 text-center text-[10px] font-medium text-stone-600">
+                          <div className="grid grid-cols-4 gap-2 pt-2 text-center text-xs font-medium text-stone-600">
                             {[
                               { title: '1. Confirmed', desc: 'Order logged' },
-                              { title: '2. Godown Packing', desc: 'Sacks sealed' },
-                              { title: currentOrder.deliveryMode === 'pickup' ? '3. Ready Pickup' : '3. Out for Dispatch', desc: currentOrder.deliveryMode === 'pickup' ? 'Visit store' : 'Van en-route' },
+                              { title: '2. Packing', desc: 'Being packed' },
+                              { title: currentOrder.deliveryMode === 'pickup' ? '3. Ready' : '3. On the Way', desc: currentOrder.deliveryMode === 'pickup' ? 'Visit store' : 'Van en-route' },
                               { title: currentOrder.deliveryMode === 'pickup' ? '4. Picked Up' : '4. Delivered', desc: 'Completed' },
                             ].map((step, idx) => {
                               const currentStepNum = getStatusStep(currentOrder.status);
@@ -275,14 +275,14 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                               return (
                                 <div key={idx} className="space-y-1">
                                   <div
-                                    className={`h-1.5 rounded-full transition-colors ${
-                                      isDone ? 'bg-emerald-700' : 'bg-stone-200'
+                                    className={`h-2 rounded-full transition-colors ${
+                                      isDone ? 'bg-[#06281E]' : 'bg-stone-200'
                                     }`}
                                   />
-                                  <span className={`block font-semibold ${isCurrent ? 'text-emerald-950 font-bold' : isDone ? 'text-stone-800' : 'text-stone-400'}`}>
+                                  <span className={`block leading-tight ${isCurrent ? 'text-[#06281E] font-bold' : isDone ? 'text-stone-800 font-semibold' : 'text-stone-400'}`}>
                                     {step.title}
                                   </span>
-                                  <span className="block text-[9px] text-stone-400 hidden sm:block">
+                                  <span className="block text-[11px] text-stone-500 hidden sm:block">
                                     {step.desc}
                                   </span>
                                 </div>
@@ -290,9 +290,9 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                             })}
                           </div>
 
-                          <div className="pt-2 border-t border-stone-100 text-xs text-stone-600 flex items-center justify-between">
-                            <span>Expected Delivery Window:</span>
-                            <span className="font-semibold text-stone-900">{currentOrder.estimatedDelivery}</span>
+                          <div className="pt-2 border-t border-stone-100 text-xs sm:text-sm text-stone-600 flex items-center justify-between">
+                            <span>Expected Delivery:</span>
+                            <span className="font-bold text-stone-900">{currentOrder.estimatedDelivery}</span>
                           </div>
                         </>
                       )}
@@ -461,10 +461,10 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                       className="p-5 rounded-2xl border border-stone-200 bg-stone-50 space-y-3 hover:border-emerald-800 transition-colors"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-emerald-950">
+                        <span className="font-mono text-sm font-bold text-[#06281E]">
                           {q.id}
                         </span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">
+                        <span className="text-xs px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold">
                           {q.status}
                         </span>
                       </div>

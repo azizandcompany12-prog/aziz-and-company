@@ -1755,7 +1755,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className={`fixed bottom-[72px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-colors lg:min-w-[300px] ${
+          className={`fixed bottom-[78px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-colors lg:min-w-[300px] ${
             cartSubtotal >= 2000
               ? 'bg-[#06281E] hover:bg-[#0b3e2f] text-white border-[#EBC986]/40'
               : 'bg-stone-900 hover:bg-stone-950 text-white border-amber-400/40'
@@ -1766,10 +1766,10 @@ export default function App() {
               {totalCartCount}
             </div>
             <div className="min-w-0 leading-tight">
-              <div className="text-xs sm:text-sm font-bold font-mono tabular-nums">
+              <div className="text-sm font-bold font-mono tabular-nums">
                 ₹{cartSubtotal.toLocaleString('en-IN')}
               </div>
-              <div className="text-[10px] sm:text-[11px] text-emerald-100/85 truncate">
+              <div className="text-xs text-emerald-100/90 truncate">
                 {cartSubtotal >= 2000
                   ? 'Free delivery ≤5 km unlocked'
                   : `Add ₹${(2000 - cartSubtotal).toLocaleString('en-IN')} for online order`}

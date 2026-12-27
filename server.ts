@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import createOrderHandler from './api/razorpay/create-order.ts';
 import verifyPaymentHandler from './api/razorpay/verify.ts';
+import scanListHandler from './api/scan-list.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +32,11 @@ async function startServer() {
     );
     next();
   });
+
+  app.post('/api/scan-list', express.json({ limit: '4mb' }), (req, res) => {
+    void scanListHandler(req, res);
+  });
+
   app.use(express.json({ limit: '32kb' }));
   app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400) {

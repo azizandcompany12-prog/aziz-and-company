@@ -73,43 +73,43 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
             Function Essentials
           </h2>
 
-          <p className="text-emerald-100/80 text-xs sm:text-base leading-relaxed">
+          <p className="text-emerald-100/85 text-sm sm:text-base leading-relaxed">
             Dedicated function &amp; catering essentials at direct store rates—tap any filter below to jump straight to what you need.
           </p>
 
-          <div className="pt-1 flex flex-wrap justify-center gap-3 text-[11px] sm:text-xs text-amber-200/90 font-medium">
+          <div className="pt-1 flex flex-wrap justify-center gap-3 text-xs sm:text-sm text-amber-200/95 font-medium">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-3.5 h-3.5 text-amber-400" /> Free Delivery ≤5 km · Same-Day Delivery (Min ₹2,000)
+              <Truck className="w-4 h-4 text-amber-400" /> Free Delivery ≤5 km · Same-Day (Min ₹2,000)
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5">
-              <Package className="w-3.5 h-3.5 text-amber-400" /> Fresh Graded Spices &amp; Sealed Tins
+              <Package className="w-4 h-4 text-amber-400" /> Fresh Graded Spices &amp; Sealed Tins
             </span>
             <span className="hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400" /> Store Pickup Available
+              <ShieldAlert className="w-4 h-4 text-amber-400" /> Store Pickup Available
             </span>
           </div>
         </div>
 
         {/* Feature Banner: Custom Event Quote CTA */}
-        <div className="mb-6 sm:mb-8 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-emerald-900/90 to-emerald-950/80 border border-amber-500/40 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="space-y-0.5 text-center sm:text-left">
-            <div className="text-amber-400 font-serif font-bold text-base sm:text-lg">
+        <div className="mb-6 sm:mb-8 p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-emerald-900/95 to-emerald-950/90 border-2 border-amber-400/50 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="space-y-1 text-center sm:text-left">
+            <div className="text-amber-300 font-serif font-bold text-lg sm:text-xl">
               Need Bulk Rates for a Wedding or Dawat?
             </div>
-            <p className="text-xs text-stone-300 max-w-xl">
-              Send your event grocery list directly to Aziz&amp;co. — prices are quoted personally (no auto-pricing).
+            <p className="text-sm text-emerald-100/85 max-w-xl">
+              Send your event grocery list directly to Aziz&amp;co. — prices are quoted personally.
             </p>
           </div>
 
           <button
             type="button"
             onClick={onOpenQuote}
-            className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs sm:text-sm font-bold shadow-md transition-colors active:scale-95 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-sm sm:text-base font-bold shadow-md transition-colors active:scale-95 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
           >
             <span>Request Quote</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-5 h-5" />
           </button>
         </div>
 
@@ -124,24 +124,20 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveFilter(tab.id)}
-                className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                className={`px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 border-2 ${
                   active
                     ? 'bg-amber-400 text-stone-950 border-amber-300 shadow-sm'
-                    : 'bg-emerald-950/70 text-emerald-100 border-emerald-800 hover:border-amber-400/50'
+                    : 'bg-emerald-950/70 text-emerald-100 border-emerald-700 hover:border-amber-400/60'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`font-mono text-[10px] ${active ? 'text-stone-800' : 'text-amber-300/80'}`}>
+                <span className={`font-mono text-xs ${active ? 'text-stone-800' : 'text-amber-300/90'}`}>
                   {count}
                 </span>
               </button>
             );
           })}
         </div>
-
-        <p className="text-[11px] sm:text-xs text-emerald-100/70 mb-4">
-          {SHOP_INFO.imageDisclaimer}
-        </p>
 
         {/* Function Products Grid (2-col mobile, 3-col desktop) */}
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5 lg:gap-6">
@@ -186,44 +182,44 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                     }}
                   />
 
-                  <span className="absolute top-2 left-2 bg-stone-950/90 text-amber-300 text-[9px] sm:text-xs font-semibold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded border border-amber-500/30 font-mono leading-tight">
+                  <span className="absolute top-2 left-2 bg-stone-950/90 text-amber-300 text-xs font-bold px-2 py-0.5 sm:py-1 rounded border border-amber-500/30 font-mono leading-tight">
                     {product.packBadge || product.packageSize}
                   </span>
                 </button>
 
                 {/* Content */}
-                <div className="p-2.5 sm:p-5 flex-1 flex flex-col justify-between space-y-2.5 sm:space-y-4">
+                <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
                   <div>
                     <button
                       type="button"
                       onClick={() => onOpenProduct?.(product.id)}
                       className="w-full text-left cursor-pointer focus:outline-none"
                     >
-                      <h3 className="font-serif text-xs sm:text-lg font-bold text-amber-50 group-hover:text-amber-300 leading-snug line-clamp-2">
+                      <h3 className="font-serif text-sm sm:text-lg font-bold text-amber-50 group-hover:text-amber-300 leading-snug line-clamp-2">
                         {product.name}
                       </h3>
                     </button>
 
                     {product.regionalName && (
-                      <p className="text-[10px] sm:text-xs text-amber-400/85 font-medium mt-0.5 truncate">
+                      <p className="text-xs text-amber-400/90 font-medium mt-0.5 truncate">
                         {product.regionalName}
                       </p>
                     )}
 
-                    <p className="hidden sm:block text-xs text-emerald-100/70 mt-2 leading-relaxed line-clamp-2">
+                    <p className="hidden sm:block text-sm text-emerald-100/75 mt-2 leading-relaxed line-clamp-2">
                       {product.description}
                     </p>
                   </div>
 
                   {/* Pricing & Instant One-Tap Controls */}
-                  <div className="pt-2 border-t border-emerald-900/80 space-y-2">
+                  <div className="pt-2 border-t border-emerald-900/80 space-y-2.5">
                     {product.pricePending ? (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="text-xs sm:text-sm font-bold text-amber-300">Rate on request</div>
+                        <div className="text-sm font-bold text-amber-300">Rate on request</div>
                         <button
                           type="button"
                           onClick={() => onSelectForQuote(product.name)}
-                          className="h-8 sm:h-9 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer"
+                          className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                         >
                           Ask Rate
                         </button>
@@ -232,56 +228,56 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                       <>
                         <div className="flex items-baseline justify-between gap-1">
                           <div className="flex items-baseline gap-1.5 flex-wrap">
-                            <span className="text-sm sm:text-xl font-bold text-amber-400 font-mono tabular-nums">
+                            <span className="text-base sm:text-xl font-bold text-amber-300 font-mono tabular-nums">
                               ₹{product.price.toLocaleString('en-IN')}
                             </span>
                             {product.mrp > product.price && (
-                              <span className="text-[10px] sm:text-xs text-emerald-400/60 line-through font-mono tabular-nums">
+                              <span className="text-xs text-emerald-400/70 line-through font-mono tabular-nums">
                                 ₹{product.mrp.toLocaleString('en-IN')}
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] text-emerald-300/80 font-mono whitespace-nowrap">
+                          <span className="text-xs text-emerald-300/85 font-mono whitespace-nowrap">
                             /{product.unit}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           {!product.inStock ? (
                             <button
                               type="button"
                               disabled
-                              className="flex-1 h-8 sm:h-9 rounded-lg bg-stone-700 text-stone-300 text-[11px] sm:text-xs font-bold cursor-not-allowed"
+                              className="flex-1 h-10 rounded-xl bg-stone-700 text-stone-300 text-xs sm:text-sm font-bold cursor-not-allowed"
                             >
                               Out of Stock
                             </button>
                           ) : qtyInCart > 0 && onUpdateQuantity ? (
-                            <div className="flex-1 h-8 sm:h-9 rounded-lg bg-amber-500 text-stone-950 flex items-center justify-between px-1 shadow-xs font-bold">
+                            <div className="flex-1 h-10 rounded-xl bg-amber-400 text-stone-950 flex items-center justify-between px-1 shadow-xs font-bold">
                               <button
                                 type="button"
                                 onClick={() => onUpdateQuantity(product.id, qtyInCart - 1)}
                                 aria-label={`Remove one ${product.name}`}
-                                className="w-7 h-7 rounded-md hover:bg-black/10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                                className="w-8 h-8 rounded-lg hover:bg-black/10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
                               >
-                                <Minus className="w-3.5 h-3.5" />
+                                <Minus className="w-4 h-4" />
                               </button>
-                              <span className="text-xs sm:text-sm font-mono tabular-nums">{qtyInCart}</span>
+                              <span className="text-sm font-mono tabular-nums">{qtyInCart}</span>
                               <button
                                 type="button"
                                 onClick={() => onUpdateQuantity(product.id, qtyInCart + 1)}
                                 aria-label={`Add one more ${product.name}`}
-                                className="w-7 h-7 rounded-md hover:bg-black/10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                                className="w-8 h-8 rounded-lg hover:bg-black/10 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
                               >
-                                <Plus className="w-3.5 h-3.5" />
+                                <Plus className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
                             <button
                               type="button"
                               onClick={() => onAddToCart(product, 1)}
-                              className="flex-1 h-8 sm:h-9 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-colors cursor-pointer"
+                              className="flex-1 h-10 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-colors cursor-pointer"
                             >
-                              <ShoppingBag className="w-3.5 h-3.5" />
+                              <ShoppingBag className="w-4 h-4" />
                               <span>Add</span>
                             </button>
                           )}
@@ -290,7 +286,7 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
                             type="button"
                             onClick={() => onSelectForQuote(product.name)}
                             title="Add to custom quote list"
-                            className="hidden sm:inline-flex items-center h-9 px-2.5 rounded-lg border border-emerald-700 bg-emerald-900/60 hover:bg-emerald-800 text-amber-300 text-xs font-medium transition-colors cursor-pointer"
+                            className="hidden sm:inline-flex items-center h-10 px-3 rounded-xl border border-emerald-700 bg-emerald-900/60 hover:bg-emerald-800 text-amber-300 text-xs font-bold transition-colors cursor-pointer"
                           >
                             + Quote
                           </button>
@@ -303,6 +299,10 @@ export const WeddingBulkSection: React.FC<WeddingBulkSectionProps> = React.memo(
             );
           })}
         </div>
+
+        <p className="text-xs text-emerald-100/60 text-center mt-6">
+          {SHOP_INFO.imageDisclaimer}
+        </p>
 
       </div>
     </section>

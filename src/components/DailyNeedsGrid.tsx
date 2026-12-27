@@ -138,7 +138,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           </button>
 
           {product.packBadge && (
-            <span className="absolute top-1 left-1 bg-[#06281E]/90 text-[#F5DEAB] text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded shadow-2xs tracking-tight leading-none pointer-events-none">
+            <span className="absolute top-1.5 left-1.5 bg-[#06281E]/95 text-[#F5DEAB] text-[11px] font-bold px-2 py-0.5 rounded shadow-2xs tracking-tight leading-none pointer-events-none">
               {product.packBadge}
             </span>
           )}
@@ -165,12 +165,12 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           onClick={() => onOpenProduct?.(product.id)}
           className="w-full text-left cursor-pointer focus:outline-none group"
         >
-          <h3 className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-tight line-clamp-2 min-h-[2rem] sm:min-h-[2.4rem]">
+          <h3 className="text-sm font-bold text-stone-900 group-hover:text-[#06281E] leading-snug line-clamp-2 min-h-[2.4rem]">
             {hasMultipleSizes ? displayTitle : (product.shortName || product.name)}
           </h3>
         </button>
         {(product.subtitle || product.regionalName) && (
-          <p className="text-[10px] sm:text-xs text-stone-600 leading-tight truncate mt-0.5">
+          <p className="text-xs text-stone-600 leading-tight truncate mt-0.5">
             {product.subtitle || product.regionalName}
           </p>
         )}
@@ -183,7 +183,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
                   key={v.product.id}
                   type="button"
                   onClick={() => onSelectVariant(v.product.id)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[#06281E] text-[#F5E1B5] border-[#06281E]'
                       : 'bg-stone-50 text-stone-700 border-stone-300 hover:border-[#06281E]'
@@ -195,7 +195,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
             })}
           </div>
         ) : (
-          <p className="text-[10px] sm:text-xs text-stone-500 mt-0.5 truncate">
+          <p className="text-xs text-stone-600 mt-0.5 truncate">
             {product.packageSize}
           </p>
         )}
@@ -204,17 +204,17 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
       {/* Price + Rounded Emerald + Add Button */}
       <div className="pt-2 space-y-1.5">
         {product.pricePending ? (
-          <p className="text-[11px] sm:text-xs font-bold text-amber-800">
+          <p className="text-xs font-bold text-amber-800">
             Rate on request
           </p>
         ) : (
           <div className="flex items-baseline justify-between gap-1 flex-wrap">
             <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-xs sm:text-sm font-bold text-[#D91F26] font-mono tabular-nums">
+              <span className="text-sm sm:text-base font-bold text-[#D91F26] font-mono tabular-nums">
                 ₹{product.price.toLocaleString('en-IN')}
               </span>
               {product.mrp > product.price && (
-                <span className="text-[10px] sm:text-xs text-stone-400 line-through font-mono tabular-nums">
+                <span className="text-xs text-stone-400 line-through font-mono tabular-nums">
                   ₹{product.mrp.toLocaleString('en-IN')}
                 </span>
               )}
@@ -226,7 +226,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           <button
             type="button"
             disabled
-            className="w-full h-8 sm:h-9 rounded-full bg-stone-100 text-stone-400 border border-stone-200 text-[11px] sm:text-xs font-bold flex items-center justify-center cursor-not-allowed"
+            className="w-full h-10 rounded-full bg-stone-100 text-stone-500 border border-stone-200 text-xs sm:text-sm font-bold flex items-center justify-center cursor-not-allowed"
           >
             Out of Stock
           </button>
@@ -234,9 +234,9 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           <button
             type="button"
             onClick={() => onSelectForQuote?.(`${product.name} (${product.packageSize})`)}
-            className="w-full h-8 sm:h-9 rounded-full bg-[#FBF2E4] hover:bg-[#f2e2c8] text-[#05231A] border border-[#E0C7A0] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
+            className="w-full h-10 rounded-full bg-[#FBF2E4] hover:bg-[#f2e2c8] text-[#05231A] border border-[#E0C7A0] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors active:scale-95 cursor-pointer"
           >
-            <MessageSquareQuote className="w-3.5 h-3.5 text-[#9A6533]" />
+            <MessageSquareQuote className="w-4 h-4 text-[#9A6533]" />
             <span>Ask Rate</span>
           </button>
         ) : qtyInCart > 0 && onUpdateQuantity ? (
@@ -263,7 +263,7 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           <button
             type="button"
             onClick={() => onQuickAdd(product)}
-            className="w-full h-9 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
+            className="w-full h-10 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-white text-sm font-bold flex items-center justify-center gap-1 transition-colors active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add</span>
@@ -475,8 +475,8 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
         )}
 
         {/* One-Tap Quick Search Chips */}
-        <div className="pt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <span className="text-[11px] font-semibold text-stone-400 shrink-0 mr-1">Quick:</span>
+        <div className="pt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span className="text-xs font-semibold text-stone-500 shrink-0 mr-0.5">Quick:</span>
           {POPULAR_CHIPS.map((chip) => {
             const active = searchQuery.toLowerCase() === chip.toLowerCase();
             return (
@@ -487,10 +487,10 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   setSelectedCategory('all');
                   setSearchQuery(active ? '' : chip);
                 }}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-full whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-full whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                   active
                     ? 'bg-emerald-900 text-[#F5E1B5] border-emerald-900'
-                    : 'bg-white text-stone-600 border-stone-200 hover:border-emerald-700 hover:text-emerald-900'
+                    : 'bg-white text-stone-700 border-stone-300 hover:border-emerald-700 hover:text-emerald-900'
                 }`}
               >
                 {chip}
@@ -506,16 +506,16 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
               key={opt.value}
               type="button"
               onClick={() => setSelectedCategory(opt.value)}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 py-2.5 text-xs sm:text-sm font-bold rounded-full whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                 selectedCategory === opt.value
                   ? 'bg-[#06281E] text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  : 'bg-stone-100 text-stone-800 hover:bg-stone-200'
               }`}
             >
               <span>{opt.label}</span>
               <span
-                className={`text-[11px] font-mono ${
-                  selectedCategory === opt.value ? 'text-[#EBC986]' : 'text-stone-400'
+                className={`text-xs font-mono ${
+                  selectedCategory === opt.value ? 'text-[#EBC986]' : 'text-stone-500'
                 }`}
               >
                 {categoryCounts[opt.value] || 0}
@@ -523,10 +523,6 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
             </button>
           ))}
         </div>
-
-        <p className="text-[11px] sm:text-xs text-stone-500 mb-5">
-          {SHOP_INFO.imageDisclaimer}
-        </p>
 
         {/* Products */}
         {filteredProducts.length === 0 ? (
@@ -648,6 +644,10 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
             })}
           </div>
         )}
+
+        <p className="text-xs text-stone-400 text-center mt-8">
+          {SHOP_INFO.imageDisclaimer}
+        </p>
       </div>
     </section>
   );

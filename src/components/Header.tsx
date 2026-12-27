@@ -154,7 +154,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {/* Center: Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
+          <nav className="hidden lg:flex items-center gap-6 text-[15px] font-semibold">
             <button
               type="button"
               onClick={() => handleNavClick('home')}
@@ -204,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenOrders}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
             >
               <PackageCheck className="w-4 h-4 text-[#EBC986]" />
               <span>Orders{ordersCount > 0 ? ` (${ordersCount})` : ''}</span>
@@ -213,12 +213,12 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAccount}
-              className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold text-emerald-50 hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
               aria-label={accountLabel ? `Account signed in as ${accountLabel}` : 'Sign in or view account'}
             >
               <User className={`w-4 h-4 ${accountLabel ? 'text-[#EBC986]' : 'text-emerald-100/90'}`} />
               {accountLabel ? (
-                <span className="max-w-[90px] truncate text-[#F5E1B5]">{accountLabel}</span>
+                <span className="max-w-[100px] truncate text-[#F5E1B5]">{accountLabel}</span>
               ) : (
                 <span>Sign In</span>
               )}
@@ -248,20 +248,20 @@ export const Header: React.FC<HeaderProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal, sugar...'}
-              className={`w-full h-10 pl-10 rounded-full bg-white text-stone-900 placeholder:text-stone-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner ${
-                voiceSupported ? 'pr-28 sm:pr-40' : 'pr-20 sm:pr-32'
+              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal...'}
+              className={`w-full h-11 pl-10 rounded-full bg-white text-stone-900 placeholder:text-stone-500 text-sm sm:text-[15px] focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner ${
+                voiceSupported ? 'pr-[148px] sm:pr-[205px]' : 'pr-[92px] sm:pr-[124px]'
               }`}
             />
-            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Clear search"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-100 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
               {voiceSupported && (
@@ -270,13 +270,14 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={toggleListening}
                   title={isListening ? 'Stop listening' : 'Speak item name to search'}
                   aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
-                  className={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1 text-xs font-bold transition-colors cursor-pointer ${
                     isListening
                       ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-[#06281E]'
+                      : 'bg-emerald-100 hover:bg-emerald-200 text-[#06281E]'
                   }`}
                 >
-                  {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                  {isListening ? <MicOff className="w-4 h-4 shrink-0" /> : <Mic className="w-4 h-4 shrink-0" />}
+                  <span className="hidden sm:inline">{isListening ? 'Stop' : 'Speak'}</span>
                 </button>
               )}
               <button
@@ -284,10 +285,10 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenScanner}
                 title="Scan handwritten grocery list photo"
                 aria-label="Scan handwritten grocery list photo"
-                className="h-7 px-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#EBC986] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#EBC986] text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Scan List</span>
+                <Camera className="w-4 h-4 shrink-0" />
+                <span>Scan</span>
               </button>
             </div>
           </form>
@@ -295,11 +296,11 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenLocation}
-            className="flex items-center justify-center lg:justify-end gap-1.5 text-xs text-emerald-50/90 hover:text-[#EBC986] transition-colors cursor-pointer shrink-0 whitespace-nowrap py-0.5"
+            className="flex items-center justify-center lg:justify-end gap-1.5 text-xs sm:text-sm text-emerald-50/95 hover:text-[#EBC986] transition-colors cursor-pointer shrink-0 whitespace-nowrap py-0.5"
           >
-            <MapPin className="w-3.5 h-3.5 text-[#EBC986] shrink-0" />
+            <MapPin className="w-4 h-4 text-[#EBC986] shrink-0" />
             <span>Deliver to <strong className="font-semibold text-white">{deliveryLocation}</strong></span>
-            <ChevronDown className="w-3.5 h-3.5 text-emerald-200" />
+            <ChevronDown className="w-4 h-4 text-emerald-200" />
           </button>
         </div>
 

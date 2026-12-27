@@ -31,7 +31,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
               </span>
             </div>
 
-            <p className="text-xs text-stone-400 leading-relaxed">
+            <p className="text-sm text-stone-300 leading-relaxed">
               Local kirana, dry fruits, and function supply store serving families and event kitchens around Alinagar, Jahanuma Road, Hyderabad. Daily staples, 1121 Basmati, cooking oils, dry fruits, and spices under one roof.
             </p>
 
@@ -40,7 +40,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <button
                   type="button"
                   onClick={onOpenOrders}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-sm font-bold transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Track In-App Orders &amp; Receipts</span>
                 </button>
@@ -50,34 +50,34 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
           {/* Store Location & Hours */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
               Physical Store &amp; Mandi Godown
             </h3>
 
-            <div className="space-y-3 text-xs text-stone-400">
+            <div className="space-y-3 text-sm text-stone-300">
               <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-emerald-500 shrink-0 mt-1" />
                 <div>
-                  <strong className="text-stone-200 block">Retail Counter &amp; Store:</strong>
+                  <strong className="text-white block">Retail Counter &amp; Store:</strong>
                   <span>19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad</span>
-                  <span className="block text-emerald-400 text-[11px] mt-0.5">Free same-day delivery within 5 km</span>
+                  <span className="block text-emerald-400 text-xs font-semibold mt-0.5">Free same-day delivery within 5 km</span>
                   <a
                     href={SHOP_INFO.googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-700/60 text-amber-300 text-[11px] font-bold transition-colors"
+                    className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-2 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-amber-300 text-xs font-bold transition-colors"
                   >
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <MapPin className="w-4 h-4 shrink-0" />
                     <span>Open in Google Maps</span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   </a>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-emerald-500 shrink-0 mt-1" />
                 <div>
-                  <strong className="text-stone-200 block">Operating Hours:</strong>
+                  <strong className="text-white block">Operating Hours:</strong>
                   <span>Monday – Sunday: 7:00 AM – 10:00 PM</span>
                 </div>
               </div>
@@ -86,19 +86,19 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
           {/* Emergency Catering Hotline & Contacts */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
               Helpline &amp; Wedding Desk
             </h3>
 
-            <div className="space-y-3 text-xs text-stone-400">
+            <div className="space-y-3 text-sm text-stone-300">
               <div className="flex items-start gap-2.5">
-                <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-1" />
                 <div className="space-y-0.5">
-                  <strong className="text-stone-200 block">Daily Order &amp; Event Lines:</strong>
-                  <a href="tel:+917416188179" className="block hover:text-amber-400 transition-colors font-mono">
+                  <strong className="text-white block">Daily Order &amp; Event Lines:</strong>
+                  <a href="tel:+917416188179" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
                     +91 74161 88179
                   </a>
-                  <a href="tel:+919704379729" className="block hover:text-amber-400 transition-colors font-mono">
+                  <a href="tel:+919704379729" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
                     +91 97043 79729
                   </a>
                 </div>
@@ -159,7 +159,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 height={48}
                 className="w-12 h-12 rounded bg-[#FFFDF7] object-contain shrink-0"
               />
-              <div className="text-[11px] leading-snug">
+              <div className="text-xs leading-snug">
                 <div className="font-bold text-stone-100">FSSAI Registered</div>
                 <div className="font-mono text-amber-300 tabular-nums">{SHOP_INFO.fssai}</div>
               </div>
@@ -170,7 +170,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
 
         {/* Bottom Bar: Copyright & Back to top */}
         <div className="pt-8 space-y-3 text-xs text-stone-400">
-          <p className="text-[11px] text-stone-400">
+          <p className="text-xs text-stone-400">
             {SHOP_INFO.imageDisclaimer}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
