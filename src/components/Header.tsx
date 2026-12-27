@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ShoppingCart,
   Menu,
@@ -17,11 +17,13 @@ import {
   MicOff,
   Phone,
   Home,
-  LayoutGrid
+  LayoutGrid,
+  ArrowRight
 } from 'lucide-react';
-import { CartItem } from '../types';
+import { CartItem, Product } from '../types';
 import { CatalogFilter } from '../lib/productSorting';
 import { useVoiceSearch } from '../lib/useVoiceSearch';
+import { rankSearchResults } from '../utils/matchProduct';
 
 export type HeaderPage = 'home' | 'daily' | 'functions' | 'budget' | 'quote' | 'product' | 'contact';
 
@@ -42,6 +44,8 @@ interface HeaderProps {
   onOpenNotifications?: () => void;
   hasUnreadNotifications?: boolean;
   accountLabel?: string | null;
+  products?: Product[];
+  onOpenProduct?: (productId: string) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -60,9 +64,31 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenScanner,
   onOpenNotifications,
   hasUnreadNotifications = false,
-  accountLabel
+  accountLabel,
+  products = [],
+  onOpenProduct
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchBoxRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const liveMatches = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed || products.length === 0) return [];
+    return rankSearchResults(products, trimmed);
+  }, [products, searchQuery]);
+
+  const showDropdown = searchFocused && searchQuery.trim().length > 0 && activePage !== 'daily';
 
   const {
     supported: voiceSupported,
@@ -70,7 +96,9 @@ export const Header: React.FC<HeaderProps> = ({
     errorMessage: voiceError,
     toggleListening
   } = useVoiceSearch((spoken) => {
+    onSelectCategory('all');
     onSearchChange(spoken);
+    setSearchFocused(false);
     onNavigate('daily');
   });
 
@@ -90,6 +118,8 @@ export const Header: React.FC<HeaderProps> = ({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
+      onSelectCategory('all');
+      setSearchFocused(false);
       onNavigate('daily');
     }
   };
@@ -241,19 +271,23 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Search Bar + Location Selector Row */}
-        <div className="pb-2.5 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
-          <form onSubmit={handleSearchSubmit} className="relative flex-1">
-            <Search className="w-4 h-4 text-stone-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="pb-3 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+          <form ref={searchBoxRef} onSubmit={handleSearchSubmit} className="relative flex-1">
+            <Search className="w-5 h-5 text-[#06281E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal...'}
-              className={`w-full h-11 pl-10 rounded-full bg-white text-stone-900 placeholder:text-stone-500 text-sm sm:text-[15px] focus:outline-none focus:ring-2 focus:ring-[#EBC986] shadow-inner ${
-                voiceSupported ? 'pr-[148px] sm:pr-[205px]' : 'pr-[92px] sm:pr-[124px]'
+              onFocus={() => setSearchFocused(true)}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
+                setSearchFocused(true);
+              }}
+              placeholder={isListening ? 'Listening... say item name' : 'Search badam, rice, oil, dal, sugar...'}
+              className={`w-full h-12 sm:h-[52px] pl-11 rounded-full bg-white text-stone-900 placeholder:text-stone-500 font-medium text-sm sm:text-base border-2 border-[#EBC986] focus:outline-none focus:ring-2 focus:ring-[#F5E1B5] shadow-md ${
+                voiceSupported ? 'pr-[152px] sm:pr-[218px]' : 'pr-[98px] sm:pr-[128px]'
               }`}
             />
-            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 z-10">
               {searchQuery && (
                 <button
                   type="button"
@@ -270,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={toggleListening}
                   title={isListening ? 'Stop listening' : 'Speak item name to search'}
                   aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
-                  className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-9 px-3 rounded-full inline-flex items-center gap-1 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                     isListening
                       ? 'bg-rose-600 text-white animate-pulse'
                       : 'bg-emerald-100 hover:bg-emerald-200 text-[#06281E]'
@@ -285,12 +319,86 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenScanner}
                 title="Scan handwritten grocery list photo"
                 aria-label="Scan handwritten grocery list photo"
-                className="h-8 px-3 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#EBC986] text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-9 px-3.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#EBC986] text-xs sm:text-sm font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Camera className="w-4 h-4 shrink-0" />
                 <span>Scan</span>
               </button>
             </div>
+
+            {showDropdown && (
+              <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-white text-stone-900 rounded-2xl border-2 border-[#06281E]/20 shadow-2xl overflow-hidden">
+                {liveMatches.length === 0 ? (
+                  <div className="p-4 text-center space-y-1">
+                    <p className="text-sm font-bold text-stone-800">
+                      No exact match for &ldquo;{searchQuery.trim()}&rdquo;
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      Try simpler words like badam, kaju, rice, dal, oil, or sugar.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-stone-100 max-h-[340px] overflow-y-auto">
+                      {liveMatches.slice(0, 6).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSearchFocused(false);
+                            if (onOpenProduct) {
+                              onOpenProduct(item.id);
+                            } else {
+                              onSelectCategory('all');
+                              onNavigate('daily');
+                            }
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-[#EBF3EE] transition-colors cursor-pointer"
+                        >
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            width={44}
+                            height={44}
+                            className="w-11 h-11 rounded-lg object-contain bg-stone-50 border border-stone-200 p-0.5 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold text-stone-900 truncate">
+                              {item.shortName || item.name}
+                            </p>
+                            <p className="text-xs text-stone-500 truncate">
+                              {item.packageSize}
+                              {item.isBulk ? ' · Bulk Pack' : ''}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            {item.pricePending ? (
+                              <span className="text-xs font-bold text-[#8B5A2B]">Ask Rate</span>
+                            ) : (
+                              <span className="text-sm font-bold font-mono text-[#06281E] tabular-nums">
+                                ₹{item.price.toLocaleString('en-IN')}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectCategory('all');
+                        setSearchFocused(false);
+                        onNavigate('daily');
+                      }}
+                      className="w-full px-4 py-3 bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>See all {liveMatches.length} results for &ldquo;{searchQuery.trim()}&rdquo;</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </form>
 
           <button

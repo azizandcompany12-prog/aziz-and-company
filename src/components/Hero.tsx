@@ -346,31 +346,31 @@ export const Hero: React.FC<HeroProps> = React.memo(({
 
       {/* 2. TALL RETAIL & FUNCTIONS MODE CARDS */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-6">
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5">
           <button
             type="button"
             onClick={onShopDaily}
-            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#08523c] via-[#063829] to-[#031c14] text-white p-3.5 sm:p-6 flex flex-col justify-between min-h-[138px] sm:min-h-[172px] shadow-sm hover:shadow-md transition-shadow active:scale-[0.99] cursor-pointer text-left border border-emerald-700/40"
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#08523c] via-[#063829] to-[#031c14] text-white p-4 sm:p-7 flex flex-col justify-between min-h-[172px] sm:min-h-[218px] shadow-sm hover:shadow-md transition-shadow active:scale-[0.99] cursor-pointer text-left border border-emerald-700/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-[#EBC986] stroke-[1.8]" />
+              <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <ShoppingCart className="w-5 h-5 sm:w-7 sm:h-7 text-[#EBC986] stroke-[1.8]" />
               </div>
               <span className="hidden sm:inline-block px-3 py-1 rounded-md bg-white/10 text-xs font-bold tracking-wider uppercase text-[#F6DDA0]">
                 Daily Needs
               </span>
             </div>
-            <div className="mt-3 sm:mt-4 flex items-end justify-between gap-2">
+            <div className="mt-5 sm:mt-8 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-serif text-base sm:text-2xl font-bold text-white leading-tight">
+                <h2 className="font-serif text-lg sm:text-[28px] font-bold text-white leading-tight">
                   Retail Shopping
                 </h2>
-                <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 leading-snug line-clamp-2">
+                <p className="text-xs sm:text-[15px] text-emerald-100/90 mt-1.5 leading-snug line-clamp-2">
                   Daily groceries, dals, oils &amp; dry fruits.
                 </p>
               </div>
-              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EBC986] text-[#05231A] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="w-4 h-4" />
+              <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#EBC986] text-[#05231A] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
               </span>
             </div>
           </button>
@@ -378,11 +378,11 @@ export const Hero: React.FC<HeroProps> = React.memo(({
           <button
             type="button"
             onClick={onShopFunctions}
-            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#881624] via-[#66101B] to-[#3d060d] text-white p-3.5 sm:p-6 flex flex-col justify-between min-h-[138px] sm:min-h-[172px] shadow-sm hover:shadow-md transition-shadow active:scale-[0.99] cursor-pointer text-left border border-rose-700/40"
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#881624] via-[#66101B] to-[#3d060d] text-white p-4 sm:p-7 flex flex-col justify-between min-h-[172px] sm:min-h-[218px] shadow-sm hover:shadow-md transition-shadow active:scale-[0.99] cursor-pointer text-left border border-rose-700/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                <svg viewBox="0 0 40 32" className="w-5 h-4 sm:w-7 sm:h-6" fill="none" aria-hidden="true">
+              <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 40 32" className="w-6 h-5 sm:w-8 sm:h-7" fill="none" aria-hidden="true">
                   <circle cx="20" cy="6" r="2.6" fill="#F2CF84" />
                   <path d="M6 23C6 15.268 12.268 9 20 9C27.732 9 34 15.268 34 23H6Z" fill="url(#clocheGold)" />
                   <rect x="3" y="24.5" width="34" height="3" rx="1.5" fill="#F2CF84" />
@@ -398,17 +398,17 @@ export const Hero: React.FC<HeroProps> = React.memo(({
                 Bulk &amp; Events
               </span>
             </div>
-            <div className="mt-3 sm:mt-4 flex items-end justify-between gap-2">
+            <div className="mt-5 sm:mt-8 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="font-serif text-base sm:text-2xl font-bold text-white leading-tight">
+                <h2 className="font-serif text-lg sm:text-[28px] font-bold text-white leading-tight">
                   Functions &amp; Events
                 </h2>
-                <p className="text-xs sm:text-sm text-rose-100/90 mt-1 leading-snug line-clamp-2">
+                <p className="text-xs sm:text-[15px] text-rose-100/90 mt-1.5 leading-snug line-clamp-2">
                   Weddings, dawat &amp; bulk packs.
                 </p>
               </div>
-              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#EBC986] text-[#490811] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="w-4 h-4" />
+              <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#EBC986] text-[#490811] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
               </span>
             </div>
           </button>

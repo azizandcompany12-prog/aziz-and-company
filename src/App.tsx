@@ -1203,10 +1203,10 @@ export default function App() {
 
   const handleHeaderSearchChange = useCallback((val: string) => {
     setSearchQuery(val);
-    if (val.trim().length > 0 && activePage !== 'daily') {
-      navigateToPage('daily');
+    if (val.trim().length > 0) {
+      setSelectedCategory('all');
     }
-  }, [activePage, navigateToPage]);
+  }, []);
 
   const handleShopDaily = useCallback(() => navigateToPage('daily'), [navigateToPage]);
   const handleSelectCategoryFromHome = useCallback((cat: CatalogFilter) => {
@@ -1450,6 +1450,8 @@ export default function App() {
         onOpenNotifications={handleOpenNotifications}
         hasUnreadNotifications={hasUnreadNotifications}
         accountLabel={accountLabel}
+        products={allProducts}
+        onOpenProduct={handleOpenProduct}
       />
 
       {/* Direct Page Views (no scrolling between sections) */}

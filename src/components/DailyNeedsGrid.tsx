@@ -14,6 +14,7 @@ import {
   VariantOption,
   groupProductsByVariant
 } from '../lib/productVariants';
+import { rankSearchResults } from '../utils/matchProduct';
 
 interface DailyNeedsGridProps {
   products: Product[];
@@ -333,31 +334,37 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
   const deferredSearch = useDeferredValue(searchQuery);
 
   const filteredProducts = useMemo(() => {
-    const q = deferredSearch.trim().toLowerCase();
-    const matched = dailyProducts.filter(p => {
-      const matchesCategory =
+    const q = deferredSearch.trim();
+    if (q) {
+      // Search across the entire catalog (retail + bulk packs) so "25kg basmati" or "15L oil" are found,
+      // and keep exact relevance ranking instead of overwriting order with category defaults.
+      const basePool =
         selectedCategory === 'all'
-          ? true
-          : selectedCategory === 'rice'
-          ? isRetailRiceItem(p)
-          : selectedCategory === 'flour-grains'
-          ? p.category === 'flour-grains' && !isRetailRiceItem(p)
-          : p.category === selectedCategory;
-      if (!q) return matchesCategory;
-      const matchesSearch =
-        p.name.toLowerCase().includes(q) ||
-        (p.shortName && p.shortName.toLowerCase().includes(q)) ||
-        (p.regionalName && p.regionalName.toLowerCase().includes(q)) ||
-        (p.subtitle && p.subtitle.toLowerCase().includes(q)) ||
-        (p.origin && p.origin.toLowerCase().includes(q)) ||
-        p.packageSize.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q);
-      return matchesCategory && matchesSearch;
+          ? products
+          : products.filter(p =>
+              selectedCategory === 'rice'
+                ? isRetailRiceItem(p)
+                : selectedCategory === 'flour-grains'
+                ? p.category === 'flour-grains' && !isRetailRiceItem(p)
+                : p.category === selectedCategory
+            );
+      const rankedInCategory = rankSearchResults(basePool, q);
+      // If a category tab had zero matches for the typed query, automatically fall back to the full store
+      return rankedInCategory.length > 0 ? rankedInCategory : rankSearchResults(products, q);
+    }
+
+    const matched = dailyProducts.filter(p => {
+      if (selectedCategory === 'all') return true;
+      if (selectedCategory === 'rice') return isRetailRiceItem(p);
+      if (selectedCategory === 'flour-grains') {
+        return p.category === 'flour-grains' && !isRetailRiceItem(p);
+      }
+      return p.category === selectedCategory;
     });
     if (selectedCategory === 'pantry-snacks') return sortPantryWithTeaFirst(matched);
     if (selectedCategory === 'pulses-staples') return sortPulsesWithDalFirst(matched);
     return matched;
-  }, [dailyProducts, selectedCategory, deferredSearch]);
+  }, [products, dailyProducts, selectedCategory, deferredSearch]);
 
   const handleQuickAdd = useCallback((product: Product) => {
     onAddToCart(product, 1);
@@ -417,14 +424,17 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
             </h2>
           </div>
 
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative w-full md:w-96">
+            <Search className="w-5 h-5 text-[#06281E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder={isListening ? 'Listening... say item name' : 'Type or say kaju, rice, dal...'}
+              placeholder={isListening ? 'Listening... say item name' : 'Search badam, rice, oil, dal...'}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-20 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#06281E] focus:bg-white text-stone-900 placeholder:text-stone-400"
+              onChange={(e) => {
+                setSelectedCategory('all');
+                setSearchQuery(e.target.value);
+              }}
+              className="w-full h-12 pl-11 pr-24 text-sm sm:text-[15px] font-medium bg-white border-2 border-[#06281E]/35 focus:border-[#06281E] rounded-full focus:outline-none focus:ring-2 focus:ring-[#EBC986] text-stone-900 placeholder:text-stone-500 shadow-xs"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
@@ -432,7 +442,7 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/70 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -443,18 +453,38 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
                   onClick={toggleListening}
                   aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
                   title={isListening ? 'Stop listening' : 'Speak item name'}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     isListening
                       ? 'bg-rose-600 text-white animate-pulse'
                       : 'bg-emerald-100 hover:bg-emerald-200 text-[#06281E]'
                   }`}
                 >
-                  {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                  {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
               )}
             </div>
           </div>
         </div>
+
+        {searchQuery.trim().length > 0 && (
+          <div className="mt-3 px-4 py-2.5 rounded-xl bg-[#EBF3EE] border border-emerald-900/15 flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-[#06281E]">
+              {groupedFiltered.length > 0
+                ? `Showing ${groupedFiltered.length} matching ${groupedFiltered.length === 1 ? 'item' : 'items'} for "${searchQuery.trim()}"`
+                : `No exact match found for "${searchQuery.trim()}"`}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+              }}
+              className="text-xs sm:text-sm font-bold text-[#06281E] hover:underline whitespace-nowrap cursor-pointer"
+            >
+              Clear Search
+            </button>
+          </div>
+        )}
 
         {(isListening || voiceError) && (
           <div
@@ -526,17 +556,22 @@ export const DailyNeedsGrid: React.FC<DailyNeedsGridProps> = React.memo(({
 
         {/* Products */}
         {filteredProducts.length === 0 ? (
-          <div className="text-center py-14 bg-stone-50 rounded-2xl border border-dashed border-stone-300">
-            <p className="text-stone-600 text-sm">No grocery items found matching "{searchQuery}".</p>
+          <div className="text-center py-14 px-4 bg-stone-50 rounded-2xl border-2 border-dashed border-stone-300 space-y-3">
+            <p className="text-stone-800 text-base font-bold">
+              No items found for &ldquo;{searchQuery}&rdquo;
+            </p>
+            <p className="text-stone-600 text-sm">
+              Try a simpler word like <span className="font-semibold">badam, kaju, rice, dal, oil, sugar</span> or use the mic to speak it.
+            </p>
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setSelectedCategory('all');
               }}
-              className="mt-3 text-xs font-bold text-[#06281E] hover:underline cursor-pointer"
+              className="mt-2 px-5 py-2.5 rounded-full bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-sm font-bold cursor-pointer"
             >
-              Show all items
+              Show All Items
             </button>
           </div>
         ) : isGroupedMode ? (

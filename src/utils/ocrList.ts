@@ -92,6 +92,32 @@ const IGNORE_HEADERS = new Set([
   'aziz&co.',
 ]);
 
+const SPOKEN_QUANTITIES: [RegExp, string][] = [
+  [/\b(?:dedh|dhed)\s+(?=kg|kilo|kilos|l|lt|ltr|litre|liters|litres)\b/gi, '1.5 '],
+  [/\b(?:dhai|dhaai)\s+(?=kg|kilo|kilos|l|lt|ltr|litre|liters|litres)\b/gi, '2.5 '],
+  [/\b(?:aadha|adha|aadh|half|half a)\s+(?=kg|kilo|kilos|l|lt|ltr|litre|liters|litres)\b/gi, '0.5 '],
+  [/\b(?:paav|pav|pao|quarter)\s+(?:kg|kilo)\b/gi, '250 g'],
+  [/\b(?:paav|pav|pao|quarter)\s+(?:l|lt|ltr|litre|liter)\b/gi, '250 ml'],
+  [/\b(?:ek|one|a)\s+(?=\d|kg|kilo|g|gm|gram|l|lt|ltr|litre|liter|ml|pack|packet|pkt|bag|tin|box|jar|pcs|piece|bottle)\b/gi, '1 '],
+  [/\b(?:do|two)\s+(?=\d|kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|tin|tins|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '2 '],
+  [/\b(?:teen|tin|three)\s+(?=kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '3 '],
+  [/\b(?:char|chaar|four)\s+(?=kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|tin|tins|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '4 '],
+  [/\b(?:paanch|panch|five)\s+(?=kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|tin|tins|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '5 '],
+  [/\b(?:chhe|che|six)\s+(?=kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|tin|tins|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '6 '],
+  [/\b(?:das|ten)\s+(?=kg|kilo|kilos|g|gm|gram|l|lt|ltr|litre|liters|litres|ml|pack|packs|packet|packets|pkt|bag|bags|tin|tins|box|boxes|jar|jars|pcs|piece|pieces|bottle|bottles)\b/gi, '10 '],
+];
+
+function normalizeSpokenPhrases(input: string): string {
+  let out = input;
+  for (const [pattern, replacement] of SPOKEN_QUANTITIES) {
+    out = out.replace(pattern, replacement);
+  }
+  return out
+    .replace(/\b(?:please|chahiye|dena|de do|laao|lao|bhi)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normalizeUnit(raw: string): string {
   const clean = raw.toLowerCase().replace(/[^a-z]/g, '');
   return UNIT_ALIASES[clean] || 'pcs';
@@ -386,8 +412,8 @@ export async function scanListInBrowser(
 
 export function parseSpokenOrTypedList(rawText: string): ScannedListItem[] {
   const chunks = rawText
-    .split(/\r?\n|,|;|\band\b|\baur\b/i)
-    .map((s) => s.trim())
+    .split(/\r?\n|,|;|\band\b|\baur\b|\bphir\b|\bthen\b/i)
+    .map((s) => normalizeSpokenPhrases(s.trim()))
     .filter((s) => s.length >= 2);
   const results: ScannedListItem[] = [];
   let idx = 0;
