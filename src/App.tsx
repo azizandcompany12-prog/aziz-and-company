@@ -12,6 +12,7 @@ import { WeddingBulkSection } from './components/WeddingBulkSection';
 import { WeddingQuoteForm } from './components/WeddingQuoteForm';
 import { ProductDetailPage } from './components/ProductDetailPage';
 import { ContactPage } from './components/ContactPage';
+import { LegalPage } from './components/LegalPage';
 import { CartDrawer } from './components/CartDrawer';
 import { OfferPopupModal } from './components/OfferPopupModal';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
@@ -79,6 +80,8 @@ function normalizeRouteSlug(rawSlug: string): { page: PageView; productId: strin
   if (slug === 'budget-list' || slug === 'budget' || slug === 'budget-planner') return { page: 'budget', productId: null };
   if (slug === 'quote' || slug === 'event-quote') return { page: 'quote', productId: null };
   if (slug === 'contact' || slug === 'store-info') return { page: 'contact', productId: null };
+  if (slug === 'terms' || slug === 'terms-and-conditions' || slug === 'tos') return { page: 'terms', productId: null };
+  if (slug === 'privacy' || slug === 'privacy-policy') return { page: 'privacy', productId: null };
 
   return { page: 'home', productId: null };
 }
@@ -100,6 +103,8 @@ function pageToPath(page: PageView, productId?: string | null): string {
   if (page === 'budget') return '/budget-list';
   if (page === 'quote') return '/quote';
   if (page === 'contact') return '/contact';
+  if (page === 'terms') return '/terms';
+  if (page === 'privacy') return '/privacy';
   return '/';
 }
 
@@ -110,6 +115,8 @@ function getPageTitle(page: PageView, productName?: string): string {
   if (page === 'budget') return 'Family Budget List – Aziz&co.';
   if (page === 'quote') return 'Request Quote – Aziz&co.';
   if (page === 'contact') return 'Contact & Store Hours – Aziz&co.';
+  if (page === 'terms') return 'Terms & Conditions – Aziz&co.';
+  if (page === 'privacy') return 'Privacy Policy – Aziz&co.';
   return 'Aziz&co. – Your Daily Essentials & Grand Celebration Grocery Partner';
 }
 
@@ -1319,6 +1326,9 @@ export default function App() {
   const handleOpenBudget = useCallback(() => navigateToPage('budget'), [navigateToPage]);
   const handleScrollToQuote = useCallback(() => navigateToPage('quote'), [navigateToPage]);
   const handleOpenContact = useCallback(() => navigateToPage('contact'), [navigateToPage]);
+  const handleOpenTerms = useCallback(() => navigateToPage('terms'), [navigateToPage]);
+  const handleOpenPrivacy = useCallback(() => navigateToPage('privacy'), [navigateToPage]);
+  const handleOpenHome = useCallback(() => navigateToPage('home'), [navigateToPage]);
   const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
   const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
 
@@ -1657,6 +1667,14 @@ export default function App() {
           />
         )}
 
+        {(activePage === 'terms' || activePage === 'privacy') && (
+          <LegalPage
+            section={activePage}
+            onSwitchSection={(nextSection) => navigateToPage(nextSection)}
+            onBackHome={handleOpenHome}
+          />
+        )}
+
         {activePage === 'product' && selectedProduct && (
           <ProductDetailPage
             product={selectedProduct}
@@ -1699,6 +1717,8 @@ export default function App() {
         onOpenOrders={handleOpenOrders}
         onShopDaily={handleShopDaily}
         onOpenOwner={handleOpenOwner}
+        onOpenTerms={handleOpenTerms}
+        onOpenPrivacy={handleOpenPrivacy}
       />
 
       {/* Fixed Deep Emerald Bottom Navigation Bar (Mobile / Tablet) */}

@@ -25,7 +25,7 @@ import { CatalogFilter } from '../lib/productSorting';
 import { useVoiceSearch } from '../lib/useVoiceSearch';
 import { rankSearchResults } from '../utils/matchProduct';
 
-export type HeaderPage = 'home' | 'daily' | 'functions' | 'budget' | 'quote' | 'product' | 'contact';
+export type HeaderPage = 'home' | 'daily' | 'functions' | 'budget' | 'quote' | 'product' | 'contact' | 'terms' | 'privacy';
 
 interface HeaderProps {
   cart: CartItem[];

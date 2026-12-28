@@ -6,9 +6,11 @@ interface FooterProps {
   onOpenOrders?: () => void;
   onShopDaily?: () => void;
   onOpenOwner?: () => void;
+  onOpenTerms?: () => void;
+  onOpenPrivacy?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopDaily, onOpenOwner }) => {
+export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopDaily, onOpenOwner, onOpenTerms, onOpenPrivacy }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -164,7 +166,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
               </div>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>Pay on delivery via Cash, UPI QR, or Store Account</span>
+                <span>Pay via Cash on Delivery (COD) or Online Payment</span>
               </div>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -205,7 +207,25 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
               <span className="font-mono">FSSAI: {SHOP_INFO.fssai}</span>
             </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-2">
+            {onOpenTerms && (
+              <button
+                type="button"
+                onClick={onOpenTerms}
+                className="text-stone-400 hover:text-amber-300 transition-colors cursor-pointer underline-offset-4 hover:underline"
+              >
+                Terms &amp; Conditions
+              </button>
+            )}
+            {onOpenPrivacy && (
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="text-stone-400 hover:text-amber-300 transition-colors cursor-pointer underline-offset-4 hover:underline"
+              >
+                Privacy Policy
+              </button>
+            )}
             {onOpenOwner && (
               <button
                 type="button"
