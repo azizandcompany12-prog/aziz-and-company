@@ -43,6 +43,7 @@ import {
   fetchStoreReviews,
   submitStoreReview,
   deleteStoreReviewInCloud,
+  updateStoreReviewInCloud,
   orderToRow,
   rowToOrder,
   quoteToRow,
@@ -668,6 +669,66 @@ export default function App() {
       }
     },
     []
+  );
+
+  const handleSaveReviewEdit = useCallback(
+    async (
+      originalId: string,
+      updated: Omit<StoreReview, 'isStarter'>
+    ): Promise<{ ok: boolean; errorMessage?: string }> => {
+      const replacingStarter = originalId.startsWith('starter-');
+      const finalId = replacingStarter
+        ? `rev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        : originalId;
+      const entry: StoreReview = {
+        ...updated,
+        id: finalId,
+        authorName: updated.authorName.trim().slice(0, 60),
+        area: updated.area?.trim().slice(0, 60) || undefined,
+        rating: Math.max(1, Math.min(5, Math.round(updated.rating))),
+        comment: updated.comment.trim().slice(0, 600),
+        isStarter: false,
+      };
+
+      if (replacingStarter) {
+        setHiddenStarterReviewIds((prev) => {
+          const next = Array.from(new Set([...prev, originalId]));
+          try {
+            localStorage.setItem('az_hidden_starter_reviews_v1', JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+
+      setLocalReviews((prev) => {
+        const filtered = prev.filter((r) => r.id !== finalId && r.id !== originalId);
+        const next = [entry, ...filtered].slice(0, 50);
+        try {
+          localStorage.setItem('az_store_reviews_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+
+      setCloudReviews((prev) => {
+        const exists = prev.some((r) => r.id === finalId);
+        return exists ? prev.map((r) => (r.id === finalId ? entry : r)) : [entry, ...prev];
+      });
+
+      if (supabase) {
+        const res = await updateStoreReviewInCloud(entry);
+        if (!res.ok) {
+          showToast('Saved on this device — run SQL update to sync edits');
+          return { ok: true };
+        }
+      }
+      showToast('Review updated');
+      return { ok: true };
+    },
+    [showToast]
   );
 
   useEffect(() => {
@@ -1370,7 +1431,8 @@ export default function App() {
         patch.minOnlineOrder !== undefined ||
         patch.deliveryRadiusKm !== undefined ||
         patch.shopLat !== undefined ||
-        patch.shopLng !== undefined;
+        patch.shopLng !== undefined ||
+        patch.reviewsDisplayCount !== undefined;
 
       if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
         clearPublicCatalogCache();
@@ -1394,17 +1456,23 @@ export default function App() {
           reel_videos: cleanedReels,
           updated_at: nowIso
         };
+        const baseWithDeliveryRules = {
+          ...baseWithReels,
+          min_online_order: rules.minOnlineOrder,
+          delivery_radius_km: rules.deliveryRadiusKm,
+          shop_lat: rules.shopLat,
+          shop_lng: rules.shopLng,
+        };
         supabase
           .from('store_settings')
           .upsert({
-            ...baseWithReels,
-            min_online_order: rules.minOnlineOrder,
-            delivery_radius_km: rules.deliveryRadiusKm,
-            shop_lat: rules.shopLat,
-            shop_lng: rules.shopLng,
+            ...baseWithDeliveryRules,
+            reviews_display_count: rules.reviewsDisplayCount,
           })
           .then(async ({ error }) => {
             if (!error) return;
+            const retryWithoutReviewCount = await supabase!.from('store_settings').upsert(baseWithDeliveryRules);
+            if (!retryWithoutReviewCount.error) return;
             const retryWithoutRules = await supabase!.from('store_settings').upsert(baseWithReels);
             if (!retryWithoutRules.error) return;
             const retryWithoutReels = await supabase!.from('store_settings').upsert({
@@ -1870,6 +1938,7 @@ export default function App() {
             />
             <CustomerReviewsSection
               reviews={allReviews}
+              displayCount={storeRules.reviewsDisplayCount}
               onSubmitReview={handleSubmitReview}
               defaultName={customerProfile?.fullName || ''}
               defaultArea={deliveryLocation}
@@ -2138,6 +2207,8 @@ export default function App() {
             onResetCatalog={handleResetCatalog}
             reviews={allReviews}
             onDeleteReview={handleDeleteReview}
+            onSaveReview={handleSaveReviewEdit}
+            onAddReview={handleSubmitReview}
           />
         )}
       </Suspense>

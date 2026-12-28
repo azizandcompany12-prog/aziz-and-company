@@ -161,6 +161,7 @@ export interface StoreSettings {
   deliveryRadiusKm?: number;
   shopLat?: number;
   shopLng?: number;
+  reviewsDisplayCount?: number;
   updatedAt?: string;
 }
 

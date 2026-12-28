@@ -75,6 +75,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   deliveryRadiusKm: 5,
   shopLat: DEFAULT_SHOP_COORDS.lat,
   shopLng: DEFAULT_SHOP_COORDS.lng,
+  reviewsDisplayCount: 3,
 };
 
 export function getEffectiveStoreRules(settings?: Partial<StoreSettings>) {
@@ -105,7 +106,18 @@ export function getEffectiveStoreRules(settings?: Partial<StoreSettings>) {
     typeof settings?.shopLng === 'number' && Number.isFinite(settings.shopLng)
       ? settings.shopLng
       : DEFAULT_SHOP_COORDS.lng;
-  return { minOnlineOrder, deliveryRadiusKm, shopLat, shopLng };
+  const reviewsDisplayCount = Math.max(
+    1,
+    Math.min(
+      50,
+      Math.round(
+        typeof settings?.reviewsDisplayCount === 'number' && Number.isFinite(settings.reviewsDisplayCount)
+          ? settings.reviewsDisplayCount
+          : 3
+      )
+    )
+  );
+  return { minOnlineOrder, deliveryRadiusKm, shopLat, shopLng, reviewsDisplayCount };
 }
 
 export function calculateDistanceKm(

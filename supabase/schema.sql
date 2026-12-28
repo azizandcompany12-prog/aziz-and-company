@@ -666,6 +666,11 @@ alter table public.store_settings add column if not exists min_online_order inte
 alter table public.store_settings add column if not exists delivery_radius_km numeric not null default 5;
 alter table public.store_settings add column if not exists shop_lat double precision;
 alter table public.store_settings add column if not exists shop_lng double precision;
+alter table public.store_settings add column if not exists reviews_display_count integer not null default 3;
+
+alter table public.store_settings drop constraint if exists store_settings_reviews_display_count_check;
+alter table public.store_settings add constraint store_settings_reviews_display_count_check
+  check (reviews_display_count >= 1 and reviews_display_count <= 50);
 
 alter table public.store_settings drop constraint if exists store_settings_min_online_order_check;
 alter table public.store_settings add constraint store_settings_min_online_order_check

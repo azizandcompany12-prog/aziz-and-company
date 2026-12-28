@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
 import { DeliveryMapPicker } from './DeliveryMapPicker';
+import { ORDER_REVIEW_TYPES } from '../data/starterReviews';
 import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
   getBrowserNotificationState,
@@ -101,6 +102,13 @@ interface OwnerDashboardModalProps {
   onResetCatalog: () => void;
   reviews?: StoreReview[];
   onDeleteReview?: (reviewId: string) => void;
+  onSaveReview?: (
+    originalId: string,
+    review: Omit<StoreReview, 'isStarter'>
+  ) => Promise<{ ok: boolean; errorMessage?: string }>;
+  onAddReview?: (
+    review: Omit<StoreReview, 'isStarter'>
+  ) => Promise<{ ok: boolean; errorMessage?: string }>;
 }
 
 type DashboardTab = 'overview' | 'orders' | 'quotes' | 'catalog' | 'reviews' | 'settings';
@@ -198,7 +206,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   onDeleteCustomProduct,
   onResetCatalog,
   reviews = [],
-  onDeleteReview
+  onDeleteReview,
+  onSaveReview,
+  onAddReview
 }) => {
   const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -311,6 +321,26 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [radiusKmDraft, setRadiusKmDraft] = useState(String(initialRules.deliveryRadiusKm));
   const [shopLatDraft, setShopLatDraft] = useState(initialRules.shopLat);
   const [shopLngDraft, setShopLngDraft] = useState(initialRules.shopLng);
+  const [reviewsCountDraft, setReviewsCountDraft] = useState(String(initialRules.reviewsDisplayCount));
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
+  const [addingReview, setAddingReview] = useState(false);
+  const [reviewFormBusy, setReviewFormBusy] = useState(false);
+  const [reviewFormError, setReviewFormError] = useState('');
+  const [reviewDraft, setReviewDraft] = useState<{
+    authorName: string;
+    area: string;
+    rating: number;
+    orderType: StoreReview['orderType'];
+    comment: string;
+    createdAt: string;
+  }>({
+    authorName: '',
+    area: '',
+    rating: 5,
+    orderType: 'Daily Kirana',
+    comment: '',
+    createdAt: new Date().toISOString(),
+  });
   const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [newPinDraft, setNewPinDraft] = useState('');
   const [confirmPinDraft, setConfirmPinDraft] = useState('');
@@ -534,6 +564,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setRadiusKmDraft(String(rules.deliveryRadiusKm));
       setShopLatDraft(rules.shopLat);
       setShopLngDraft(rules.shopLng);
+      setReviewsCountDraft(String(rules.reviewsDisplayCount));
       setPinError('');
       setPinInput('');
     } else {
@@ -591,6 +622,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         setRadiusKmDraft(String(rules.deliveryRadiusKm));
         setShopLatDraft(rules.shopLat);
         setShopLngDraft(rules.shopLng);
+        setReviewsCountDraft(String(rules.reviewsDisplayCount));
         setAuthPassword('');
         setAuthError('');
       }
@@ -3285,14 +3317,225 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
               {/* REVIEWS TAB */}
               {activeTab === 'reviews' && (
                 <div className="max-w-3xl space-y-4">
-                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-1">
-                    <h3 className="font-serif text-lg font-bold text-stone-900">
-                      Customer Reviews ({reviews.length})
-                    </h3>
-                    <p className="text-xs text-stone-500">
-                      Real customer reviews submitted on the homepage appear automatically here. Remove any starter sample review once real reviews come in.
-                    </p>
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-serif text-lg font-bold text-stone-900">
+                          Customer Reviews ({reviews.length})
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Choose how many reviews appear on the homepage (default 3). Edit any review text, add your own, or remove samples anytime.
+                        </p>
+                      </div>
+                      {onAddReview && !addingReview && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingReviewId(null);
+                            setReviewFormError('');
+                            setReviewDraft({
+                              authorName: '',
+                              area: '',
+                              rating: 5,
+                              orderType: 'Daily Kirana',
+                              comment: '',
+                              createdAt: new Date().toISOString(),
+                            });
+                            setAddingReview(true);
+                          }}
+                          className="px-3.5 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Review</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Homepage Display Count Control */}
+                    <div className="pt-3 border-t border-stone-100 flex flex-wrap items-end justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <span className="text-xs font-bold text-stone-800 block">
+                          Reviews Shown on Homepage
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[3, 6, 9, 12].map((preset) => {
+                            const active = Number(reviewsCountDraft) === preset;
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setReviewsCountDraft(String(preset))}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                                    : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                                }`}
+                              >
+                                {preset}
+                              </button>
+                            );
+                          })}
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            step={1}
+                            aria-label="Number of reviews shown on homepage"
+                            value={reviewsCountDraft}
+                            onChange={(e) => setReviewsCountDraft(e.target.value)}
+                            className="w-20 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-stone-50 text-xs font-mono font-bold text-stone-900 focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clamped = Math.max(1, Math.min(50, Math.round(Number(reviewsCountDraft) || 3)));
+                          setReviewsCountDraft(String(clamped));
+                          onUpdateStoreSettings({
+                            reviewsDisplayCount: clamped,
+                            updatedAt: new Date().toISOString(),
+                          });
+                          flashFeedback(`Homepage now shows ${clamped} review${clamped === 1 ? '' : 's'}`);
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Save Count</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Inline Add New Review Form */}
+                  {addingReview && onAddReview && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const cleanName = reviewDraft.authorName.trim();
+                        const cleanComment = reviewDraft.comment.trim();
+                        if (cleanName.length < 2) {
+                          setReviewFormError('Enter a name (at least 2 letters).');
+                          return;
+                        }
+                        if (cleanComment.length < 8) {
+                          setReviewFormError('Write a review message (at least 8 characters).');
+                          return;
+                        }
+                        setReviewFormBusy(true);
+                        setReviewFormError('');
+                        const res = await onAddReview({
+                          id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                          authorName: cleanName.slice(0, 60),
+                          area: reviewDraft.area.trim().slice(0, 60) || undefined,
+                          rating: Math.max(1, Math.min(5, reviewDraft.rating)),
+                          orderType: reviewDraft.orderType,
+                          comment: cleanComment.slice(0, 600),
+                          createdAt: new Date().toISOString(),
+                        });
+                        setReviewFormBusy(false);
+                        if (!res.ok) {
+                          setReviewFormError(res.errorMessage || 'Could not save review right now.');
+                          return;
+                        }
+                        setAddingReview(false);
+                        flashFeedback('Review added to homepage');
+                      }}
+                      className="bg-white rounded-xl border-2 border-[#06281E]/25 p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-serif text-base font-bold text-stone-900">Add New Review</h4>
+                        <button
+                          type="button"
+                          onClick={() => setAddingReview(false)}
+                          className="p-1 rounded text-stone-400 hover:text-stone-700 cursor-pointer"
+                          aria-label="Cancel adding review"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <label className="space-y-1">
+                          <span className="font-bold text-stone-700">Customer Name *</span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={reviewDraft.authorName}
+                            onChange={(e) => setReviewDraft((d) => ({ ...d, authorName: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-bold text-stone-700">Area</span>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={reviewDraft.area}
+                            onChange={(e) => setReviewDraft((d) => ({ ...d, area: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-bold text-stone-700">Order Type</span>
+                          <select
+                            value={reviewDraft.orderType}
+                            onChange={(e) =>
+                              setReviewDraft((d) => ({ ...d, orderType: e.target.value as StoreReview['orderType'] }))
+                            }
+                            className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                          >
+                            {ORDER_REVIEW_TYPES.map((type) => (
+                              <option key={type} value={type}>{type}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs font-bold text-stone-700 mr-2">Stars:</span>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setReviewDraft((d) => ({ ...d, rating: n }))}
+                            className="p-0.5 cursor-pointer"
+                            aria-label={`Set ${n} stars`}
+                          >
+                            <Star
+                              className={`w-5 h-5 ${
+                                n <= reviewDraft.rating ? 'text-[#C59B27] fill-[#C59B27]' : 'text-stone-300'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      <label className="space-y-1 text-xs block">
+                        <span className="font-bold text-stone-700">Review Text *</span>
+                        <textarea
+                          rows={3}
+                          maxLength={600}
+                          value={reviewDraft.comment}
+                          onChange={(e) => setReviewDraft((d) => ({ ...d, comment: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                        />
+                      </label>
+                      {reviewFormError && <p className="text-xs text-rose-700 font-medium">{reviewFormError}</p>}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={reviewFormBusy}
+                          className="px-4 py-2 rounded-lg bg-[#06281E] text-[#F5E1B5] text-xs font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {reviewFormBusy ? 'Saving...' : 'Save Review'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAddingReview(false)}
+                          className="px-3.5 py-2 rounded-lg border border-stone-300 text-xs font-semibold text-stone-700 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {reviews.length === 0 ? (
                     <div className="bg-white rounded-xl border border-stone-200 p-8 text-center text-xs text-stone-500">
@@ -3300,53 +3543,205 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {reviews.map((rev) => (
-                        <div
-                          key={rev.id}
-                          className="bg-white rounded-xl border border-stone-200 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-                        >
-                          <div className="space-y-1.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <span className="font-bold text-stone-900">{rev.authorName}</span>
-                              {rev.area && <span className="text-stone-500">· {rev.area}</span>}
-                              <span className="text-stone-400">· {rev.orderType}</span>
-                              {rev.isStarter && (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                                  Starter sample
+                      {reviews.map((rev) => {
+                        const isEditing = editingReviewId === rev.id;
+                        if (isEditing && onSaveReview) {
+                          return (
+                            <form
+                              key={rev.id}
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                const cleanName = reviewDraft.authorName.trim();
+                                const cleanComment = reviewDraft.comment.trim();
+                                if (cleanName.length < 2) {
+                                  setReviewFormError('Enter a name (at least 2 letters).');
+                                  return;
+                                }
+                                if (cleanComment.length < 8) {
+                                  setReviewFormError('Write a review message (at least 8 characters).');
+                                  return;
+                                }
+                                setReviewFormBusy(true);
+                                setReviewFormError('');
+                                const res = await onSaveReview(rev.id, {
+                                  id: rev.id,
+                                  authorName: cleanName.slice(0, 60),
+                                  area: reviewDraft.area.trim().slice(0, 60) || undefined,
+                                  rating: Math.max(1, Math.min(5, reviewDraft.rating)),
+                                  orderType: reviewDraft.orderType,
+                                  comment: cleanComment.slice(0, 600),
+                                  createdAt: reviewDraft.createdAt || rev.createdAt,
+                                });
+                                setReviewFormBusy(false);
+                                if (!res.ok) {
+                                  setReviewFormError(res.errorMessage || 'Could not update review right now.');
+                                  return;
+                                }
+                                setEditingReviewId(null);
+                                flashFeedback('Review saved');
+                              }}
+                              className="bg-white rounded-xl border-2 border-[#06281E]/30 p-4 space-y-3"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                <label className="space-y-1">
+                                  <span className="font-bold text-stone-700">Customer Name *</span>
+                                  <input
+                                    type="text"
+                                    maxLength={60}
+                                    value={reviewDraft.authorName}
+                                    onChange={(e) => setReviewDraft((d) => ({ ...d, authorName: e.target.value }))}
+                                    className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                                  />
+                                </label>
+                                <label className="space-y-1">
+                                  <span className="font-bold text-stone-700">Area</span>
+                                  <input
+                                    type="text"
+                                    maxLength={60}
+                                    value={reviewDraft.area}
+                                    onChange={(e) => setReviewDraft((d) => ({ ...d, area: e.target.value }))}
+                                    className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                                  />
+                                </label>
+                                <label className="space-y-1">
+                                  <span className="font-bold text-stone-700">Order Type</span>
+                                  <select
+                                    value={reviewDraft.orderType}
+                                    onChange={(e) =>
+                                      setReviewDraft((d) => ({
+                                        ...d,
+                                        orderType: e.target.value as StoreReview['orderType'],
+                                      }))
+                                    }
+                                    className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                                  >
+                                    {ORDER_REVIEW_TYPES.map((type) => (
+                                      <option key={type} value={type}>{type}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs font-bold text-stone-700 mr-2">Stars:</span>
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <button
+                                    key={n}
+                                    type="button"
+                                    onClick={() => setReviewDraft((d) => ({ ...d, rating: n }))}
+                                    className="p-0.5 cursor-pointer"
+                                    aria-label={`Set ${n} stars`}
+                                  >
+                                    <Star
+                                      className={`w-5 h-5 ${
+                                        n <= reviewDraft.rating ? 'text-[#C59B27] fill-[#C59B27]' : 'text-stone-300'
+                                      }`}
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                              <label className="space-y-1 text-xs block">
+                                <span className="font-bold text-stone-700">Review Text *</span>
+                                <textarea
+                                  rows={3}
+                                  maxLength={600}
+                                  value={reviewDraft.comment}
+                                  onChange={(e) => setReviewDraft((d) => ({ ...d, comment: e.target.value }))}
+                                  className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-stone-50"
+                                />
+                              </label>
+                              {reviewFormError && <p className="text-xs text-rose-700 font-medium">{reviewFormError}</p>}
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="submit"
+                                  disabled={reviewFormBusy}
+                                  className="px-4 py-1.5 rounded-lg bg-[#06281E] text-[#F5E1B5] text-xs font-bold cursor-pointer disabled:opacity-60"
+                                >
+                                  {reviewFormBusy ? 'Saving...' : 'Save Changes'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingReviewId(null)}
+                                  className="px-3 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold text-stone-700 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </form>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={rev.id}
+                            className="bg-white rounded-xl border border-stone-200 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                          >
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="font-bold text-stone-900">{rev.authorName}</span>
+                                {rev.area && <span className="text-stone-500">· {rev.area}</span>}
+                                <span className="text-stone-400">· {rev.orderType}</span>
+                                {rev.isStarter && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                    Starter sample
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <Star
+                                    key={n}
+                                    className={`w-3.5 h-3.5 ${
+                                      n <= rev.rating ? 'text-[#C59B27] fill-[#C59B27]' : 'text-stone-200'
+                                    }`}
+                                  />
+                                ))}
+                                <span className="ml-2 text-[11px] text-stone-400">
+                                  {new Date(rev.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
                                 </span>
+                              </div>
+                              <p className="text-xs text-stone-700 leading-relaxed">“{rev.comment}”</p>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0 self-start">
+                              {onSaveReview && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAddingReview(false);
+                                    setReviewFormError('');
+                                    setReviewDraft({
+                                      authorName: rev.authorName,
+                                      area: rev.area || '',
+                                      rating: rev.rating,
+                                      orderType: rev.orderType,
+                                      comment: rev.comment,
+                                      createdAt: rev.createdAt,
+                                    });
+                                    setEditingReviewId(rev.id);
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                              {onDeleteReview && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteReview(rev.id);
+                                    flashFeedback('Review removed');
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Remove</span>
+                                </button>
                               )}
                             </div>
-                            <div className="flex items-center gap-0.5">
-                              {[1, 2, 3, 4, 5].map((n) => (
-                                <Star
-                                  key={n}
-                                  className={`w-3.5 h-3.5 ${
-                                    n <= rev.rating ? 'text-[#C59B27] fill-[#C59B27]' : 'text-stone-200'
-                                  }`}
-                                />
-                              ))}
-                              <span className="ml-2 text-[11px] text-stone-400">
-                                {new Date(rev.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                              </span>
-                            </div>
-                            <p className="text-xs text-stone-700 leading-relaxed">“{rev.comment}”</p>
                           </div>
-
-                          {onDeleteReview && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onDeleteReview(rev.id);
-                                flashFeedback('Review removed');
-                              }}
-                              className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer self-start"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Remove</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

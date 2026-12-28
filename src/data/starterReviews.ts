@@ -34,39 +34,6 @@ export const STARTER_REVIEWS: StoreReview[] = [
     createdAt: '2026-12-21T16:40:00.000Z',
     isStarter: true,
   },
-  {
-    id: 'starter-rev-4',
-    authorName: 'Lakshmi Narayan',
-    area: 'Santosh Nagar',
-    rating: 4,
-    orderType: 'Wholesale Order',
-    comment:
-      'Good rates on cooking oil tins, toor dal, and sugar bags. Delivery took slightly longer during evening rush, otherwise service and quality are top class.',
-    createdAt: '2026-12-23T14:20:00.000Z',
-    isStarter: true,
-  },
-  {
-    id: 'starter-rev-5',
-    authorName: 'Zainab Fatima',
-    area: 'Falaknuma',
-    rating: 5,
-    orderType: 'Daily Kirana',
-    comment:
-      'I just uploaded a photo of my handwritten ration list and their scanner added almost everything cleanly. Saved me 20 minutes of typing!',
-    createdAt: '2026-12-25T10:05:00.000Z',
-    isStarter: true,
-  },
-  {
-    id: 'starter-rev-6',
-    authorName: 'Ramesh Agarwal',
-    area: 'Attapur',
-    rating: 5,
-    orderType: 'Function & Event Supply',
-    comment:
-      'Reliable Hyderabad supplier for catering and big family functions. Polite staff on call and accurate GST invoice on every order.',
-    createdAt: '2026-12-26T18:10:00.000Z',
-    isStarter: true,
-  },
 ];
 
 export const CANCELLATION_REASONS = [

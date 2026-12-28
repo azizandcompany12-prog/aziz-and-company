@@ -279,6 +279,7 @@ export interface PublicStoreSettingsRow {
   delivery_radius_km?: number | null;
   shop_lat?: number | null;
   shop_lng?: number | null;
+  reviews_display_count?: number | null;
   updated_at: string;
 }
 
@@ -397,6 +398,9 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
   }
   if (typeof row.shop_lng === 'number' && Number.isFinite(row.shop_lng)) {
     patch.shopLng = row.shop_lng;
+  }
+  if (typeof row.reviews_display_count === 'number' && Number.isFinite(row.reviews_display_count)) {
+    patch.reviewsDisplayCount = Math.max(1, Math.min(50, Math.round(row.reviews_display_count)));
   }
   return patch;
 }
@@ -738,6 +742,25 @@ export async function deleteStoreReviewInCloud(
 ): Promise<{ ok: boolean; errorMessage?: string }> {
   if (!supabase) return { ok: true };
   const { error } = await supabase.from('store_reviews').delete().eq('id', reviewId);
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+  return { ok: true };
+}
+
+export async function updateStoreReviewInCloud(
+  review: Omit<StoreReview, 'isStarter'>
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!supabase) return { ok: true };
+  const { error } = await supabase.from('store_reviews').upsert({
+    id: review.id,
+    author_name: review.authorName.trim().slice(0, 60),
+    area: review.area?.trim().slice(0, 60) || null,
+    rating: Math.max(1, Math.min(5, Math.round(review.rating))),
+    order_type: review.orderType,
+    comment: review.comment.trim().slice(0, 600),
+    created_at: review.createdAt,
+  });
   if (error) {
     return { ok: false, errorMessage: error.message };
   }

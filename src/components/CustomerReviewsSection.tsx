@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
-import { Star, PenLine, CheckCircle2, X, MapPin, Loader2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Star, PenLine, CheckCircle2, X, MapPin, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { StoreReview } from '../types';
 import { ORDER_REVIEW_TYPES } from '../data/starterReviews';
 
 interface CustomerReviewsSectionProps {
   reviews: StoreReview[];
+  displayCount?: number;
   onSubmitReview: (
     review: Omit<StoreReview, 'isStarter'>
   ) => Promise<{ ok: boolean; errorMessage?: string }>;
@@ -14,12 +15,18 @@ interface CustomerReviewsSectionProps {
 
 export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
   reviews,
+  displayCount = 3,
   onSubmitReview,
   defaultName = '',
   defaultArea = '',
 }) => {
+  const safeDisplayCount = Math.max(1, Math.min(50, Math.round(displayCount || 3)));
   const [formOpen, setFormOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(safeDisplayCount);
+
+  useEffect(() => {
+    setVisibleCount(safeDisplayCount);
+  }, [safeDisplayCount]);
   const [authorName, setAuthorName] = useState(defaultName);
   const [area, setArea] = useState(defaultArea);
   const [rating, setRating] = useState(5);
@@ -49,7 +56,9 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     };
   }, [reviews]);
 
-  const visibleReviews = showAll ? reviews : reviews.slice(0, 6);
+  const visibleReviews = reviews.slice(0, visibleCount);
+  const remainingCount = Math.max(0, reviews.length - visibleReviews.length);
+  const isExpanded = visibleCount > safeDisplayCount;
 
   const handleOpenForm = () => {
     if (!authorName && defaultName) setAuthorName(defaultName);
@@ -394,15 +403,35 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
           </div>
         )}
 
-        {reviews.length > 6 && (
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => setShowAll((prev) => !prev)}
-              className="px-5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-[#06281E] transition-colors cursor-pointer"
-            >
-              {showAll ? 'Show Fewer Reviews' : `View All ${reviews.length} Reviews`}
-            </button>
+        {reviews.length > safeDisplayCount && (
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            {remainingCount > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleCount((prev) => Math.min(reviews.length, prev + safeDisplayCount))
+                }
+                className="px-5 py-2.5 rounded-xl border border-[#06281E]/25 bg-white hover:bg-[#06281E] hover:text-[#F5E1B5] hover:border-[#06281E] text-sm font-semibold text-[#06281E] inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
+              >
+                <span>
+                  See More Reviews
+                  <span className="ml-1.5 text-xs opacity-75 font-mono">
+                    ({remainingCount} more)
+                  </span>
+                </span>
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            )}
+            {isExpanded && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount(safeDisplayCount)}
+                className="px-5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>Show Less</span>
+                <ChevronUp className="w-4 h-4" />
+              </button>
+            )}
           </div>
         )}
       </div>
