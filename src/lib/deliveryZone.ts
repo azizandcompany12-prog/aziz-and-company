@@ -49,6 +49,13 @@ export const VERIFIED_FIVE_KM_ZONES: VerifiedZone[] = [
 
 export const VERIFIED_PINCODES = new Set(VERIFIED_FIVE_KM_ZONES.map((z) => z.pincode));
 
+// Approximate center for Jahanuma / Alinagar, Old City Hyderabad.
+// Owner should tap "Use Current Location as Shop Pin" once inside Alerts & Settings to lock exact shop GPS coordinates.
+export const DEFAULT_SHOP_COORDS = {
+  lat: 17.3438,
+  lng: 78.4648,
+};
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ownerPin: '1984',
   noticeBanner: '',
@@ -64,7 +71,64 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   offerPopupLinkPage: 'daily',
   offerPopupUpdatedAt: '',
   reelVideos: [],
+  minOnlineOrder: 2000,
+  deliveryRadiusKm: 5,
+  shopLat: DEFAULT_SHOP_COORDS.lat,
+  shopLng: DEFAULT_SHOP_COORDS.lng,
 };
+
+export function getEffectiveStoreRules(settings?: Partial<StoreSettings>) {
+  const minOnlineOrder = Math.max(
+    0,
+    Math.round(
+      typeof settings?.minOnlineOrder === 'number' && Number.isFinite(settings.minOnlineOrder)
+        ? settings.minOnlineOrder
+        : SHOP_INFO.minOnlineOrder
+    )
+  );
+  const deliveryRadiusKm = Math.max(
+    0.5,
+    Math.min(
+      50,
+      Math.round(
+        (typeof settings?.deliveryRadiusKm === 'number' && Number.isFinite(settings.deliveryRadiusKm)
+          ? settings.deliveryRadiusKm
+          : 5) * 10
+      ) / 10
+    )
+  );
+  const shopLat =
+    typeof settings?.shopLat === 'number' && Number.isFinite(settings.shopLat)
+      ? settings.shopLat
+      : DEFAULT_SHOP_COORDS.lat;
+  const shopLng =
+    typeof settings?.shopLng === 'number' && Number.isFinite(settings.shopLng)
+      ? settings.shopLng
+      : DEFAULT_SHOP_COORDS.lng;
+  return { minOnlineOrder, deliveryRadiusKm, shopLat, shopLng };
+}
+
+export function calculateDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 100) / 100;
+}
+
+export function buildGoogleMapsPinUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}
 
 const ZERO_GST_PULSE_IDS = new Set([
   'masoor-dal-1kg',
@@ -253,6 +317,13 @@ export function formatOrderPlainTextSlip(order: Order): string {
     lines.push(`Address: ${order.customerAddress}`);
   } else if (order.areaLabel) {
     lines.push(`Area: ${order.areaLabel}${order.pincode ? ` – ${order.pincode}` : ''}`);
+  }
+  if (order.deliveryMapUrl && /^https:\/\/www\.google\.com\/maps/i.test(order.deliveryMapUrl)) {
+    lines.push(
+      `Map Pin: ${order.deliveryMapUrl}${
+        typeof order.deliveryDistanceKm === 'number' ? ` (${order.deliveryDistanceKm.toFixed(1)} km from shop)` : ''
+      }`
+    );
   }
   if (order.orderNotes) {
     lines.push(`Notes: ${order.orderNotes}`);

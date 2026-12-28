@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw, XCircle, ZoomIn } from 'lucide-react';
+import { X, PackageCheck, Clock, MapPin, Phone, Receipt, Printer, CheckCircle, Truck, FileText, ChevronRight, RotateCcw, XCircle, ZoomIn, ExternalLink } from 'lucide-react';
 import { Order, WeddingQuoteRecord } from '../types';
 import { formatPaymentLabel, SHOP_INFO, getBaseProductGstRate } from '../lib/deliveryZone';
 import { OrderCancelControl } from './OrderCancelControl';
@@ -418,9 +418,27 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                           <span>
                             {currentOrder.deliveryMode === 'pickup' 
                               ? 'Self Store Pickup at 19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad' 
-                              : (currentOrder.customerAddress || 'Local Address Provided')}
+                              : (currentOrder.customerAddress || 'Pinned Map Location')}
                           </span>
                         </div>
+                        {currentOrder.deliveryMode === 'delivery' &&
+                          currentOrder.deliveryMapUrl &&
+                          /^https:\/\/www\.google\.com\/maps/i.test(currentOrder.deliveryMapUrl) && (
+                            <a
+                              href={currentOrder.deliveryMapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#06281E] hover:underline pt-0.5"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>
+                                Open Delivery Pin
+                                {typeof currentOrder.deliveryDistanceKm === 'number'
+                                  ? ` (${currentOrder.deliveryDistanceKm.toFixed(1)} km)`
+                                  : ''}
+                              </span>
+                            </a>
+                          )}
                         <div className="text-stone-500 flex items-center gap-1 font-mono text-[11px]">
                           <Clock className="w-3 h-3" />
                           <span>Slot: {currentOrder.deliverySlot}</span>

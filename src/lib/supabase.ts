@@ -73,13 +73,26 @@ interface OrderRow {
   cancelled_at?: string | null;
   cancelled_by?: 'customer' | 'owner' | null;
   cancellation_reason?: string | null;
+  delivery_lat?: number | null;
+  delivery_lng?: number | null;
+  delivery_distance_km?: number | null;
+  delivery_map_url?: string | null;
+}
+
+const SAFE_MAPS_PIN_URL_RE = /^https:\/\/www\.google\.com\/maps(?:\?q=|\/)/i;
+
+function sanitizeMapsPinUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const trimmed = url.trim();
+  return SAFE_MAPS_PIN_URL_RE.test(trimmed) ? trimmed : undefined;
 }
 
 export function orderToRow(
   order: Order,
   includeBillingColumns = true,
   includeUserId = true,
-  includePaymentColumns = true
+  includePaymentColumns = true,
+  includeLocationColumns = true
 ): OrderRow {
   const base: OrderRow = {
     id: order.id,
@@ -116,6 +129,15 @@ export function orderToRow(
     base.payment_status = order.paymentStatus ?? (order.paymentMethod === 'cod' ? 'cod' : 'pending');
     base.razorpay_order_id = order.razorpayOrderId ?? null;
     base.razorpay_payment_id = order.razorpayPaymentId ?? null;
+  }
+  if (includeLocationColumns) {
+    base.delivery_lat = typeof order.deliveryLat === 'number' && Number.isFinite(order.deliveryLat) ? order.deliveryLat : null;
+    base.delivery_lng = typeof order.deliveryLng === 'number' && Number.isFinite(order.deliveryLng) ? order.deliveryLng : null;
+    base.delivery_distance_km =
+      typeof order.deliveryDistanceKm === 'number' && Number.isFinite(order.deliveryDistanceKm)
+        ? Number(order.deliveryDistanceKm.toFixed(2))
+        : null;
+    base.delivery_map_url = sanitizeMapsPinUrl(order.deliveryMapUrl) ?? null;
   }
   return base;
 }
@@ -167,6 +189,13 @@ export function rowToOrder(row: OrderRow): Order {
     cancelledAt: row.cancelled_at || undefined,
     cancelledBy: row.cancelled_by || undefined,
     cancellationReason: row.cancellation_reason || undefined,
+    deliveryLat: typeof row.delivery_lat === 'number' && Number.isFinite(row.delivery_lat) ? row.delivery_lat : undefined,
+    deliveryLng: typeof row.delivery_lng === 'number' && Number.isFinite(row.delivery_lng) ? row.delivery_lng : undefined,
+    deliveryDistanceKm:
+      typeof row.delivery_distance_km === 'number' && Number.isFinite(row.delivery_distance_km)
+        ? row.delivery_distance_km
+        : undefined,
+    deliveryMapUrl: sanitizeMapsPinUrl(row.delivery_map_url),
   };
 }
 
@@ -246,6 +275,10 @@ export interface PublicStoreSettingsRow {
   offer_popup_link_page?: 'none' | 'daily' | 'functions' | 'budget' | 'quote' | null;
   offer_popup_updated_at?: string | null;
   reel_videos?: unknown;
+  min_online_order?: number | null;
+  delivery_radius_km?: number | null;
+  shop_lat?: number | null;
+  shop_lng?: number | null;
   updated_at: string;
 }
 
@@ -352,6 +385,18 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
   }
   if (Array.isArray(row.reel_videos)) {
     patch.reelVideos = sanitizeReelVideos(row.reel_videos);
+  }
+  if (typeof row.min_online_order === 'number' && Number.isFinite(row.min_online_order)) {
+    patch.minOnlineOrder = Math.max(0, Math.round(row.min_online_order));
+  }
+  if (typeof row.delivery_radius_km === 'number' && Number.isFinite(row.delivery_radius_km)) {
+    patch.deliveryRadiusKm = Math.max(0.5, Math.min(50, Number(row.delivery_radius_km)));
+  }
+  if (typeof row.shop_lat === 'number' && Number.isFinite(row.shop_lat)) {
+    patch.shopLat = row.shop_lat;
+  }
+  if (typeof row.shop_lng === 'number' && Number.isFinite(row.shop_lng)) {
+    patch.shopLng = row.shop_lng;
   }
   return patch;
 }

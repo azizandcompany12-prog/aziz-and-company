@@ -4,14 +4,18 @@ import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
+  buildGoogleMapsPinUrl,
   calculateCartBill,
+  calculateDistanceKm,
   formatPaymentLabel,
+  getEffectiveStoreRules,
   parseLocationLabel,
   isPincodeWithinFiveKm
 } from '../lib/deliveryZone';
 import { startRazorpayPayment } from '../lib/razorpay';
 
 import { OrderCancelControl } from './OrderCancelControl';
+import { DeliveryMapPicker, SelectedDeliveryPin } from './DeliveryMapPicker';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -72,11 +76,42 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi'>('cod');
   const [onlinePreference, setOnlinePreference] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
   const [orderNotes, setOrderNotes] = useState('');
-  const [withinFiveKm, setWithinFiveKm] = useState<boolean>(Boolean(savedCustomer?.withinFiveKm));
+  const rules = getEffectiveStoreRules(storeSettings);
+  const MIN_ONLINE_ORDER = rules.minOnlineOrder;
+  const DELIVERY_RADIUS_KM = rules.deliveryRadiusKm;
+
+  const [deliveryPin, setDeliveryPin] = useState<SelectedDeliveryPin | null>(() => {
+    const savedPin = savedCustomer?.deliveryPin;
+    if (
+      savedPin &&
+      typeof savedPin.lat === 'number' &&
+      Number.isFinite(savedPin.lat) &&
+      typeof savedPin.lng === 'number' &&
+      Number.isFinite(savedPin.lng)
+    ) {
+      return {
+        lat: savedPin.lat,
+        lng: savedPin.lng,
+        distanceKm: calculateDistanceKm(rules.shopLat, rules.shopLng, savedPin.lat, savedPin.lng),
+        mapUrl: buildGoogleMapsPinUrl(savedPin.lat, savedPin.lng),
+      };
+    }
+    return null;
+  });
   const [validationError, setValidationError] = useState<string | null>(null);
   const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
   const [paymentStage, setPaymentStage] = useState<'idle' | 'creating' | 'opening' | 'verifying'>('idle');
   const submitLockRef = useRef(false);
+
+  // Recompute distance if owner moves the shop pin
+  useEffect(() => {
+    setDeliveryPin((prev) => {
+      if (!prev) return null;
+      const updatedDistance = calculateDistanceKm(rules.shopLat, rules.shopLng, prev.lat, prev.lng);
+      if (Math.abs(updatedDistance - prev.distanceKm) < 0.01) return prev;
+      return { ...prev, distanceKm: updatedDistance, mapUrl: buildGoogleMapsPinUrl(prev.lat, prev.lng) };
+    });
+  }, [rules.shopLat, rules.shopLng]);
 
   const { areaLabel, pincode } = parseLocationLabel(deliveryLocation);
   const pincodeChecked = Boolean(pincode);
@@ -108,16 +143,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const MIN_ONLINE_ORDER = SHOP_INFO.minOnlineOrder;
   const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
   const bill = calculateCartBill(cart, storeSettings);
   const subtotal = bill.subtotal;
   const containsBulk = cart.some(item => item.product.isBulk);
   const meetsMinimum = subtotal >= MIN_ONLINE_ORDER;
   const remainingForMin = Math.max(0, MIN_ONLINE_ORDER - subtotal);
-  const minProgressPct = Math.min(100, Math.round((subtotal / MIN_ONLINE_ORDER) * 100));
+  const minProgressPct = MIN_ONLINE_ORDER > 0 ? Math.min(100, Math.round((subtotal / MIN_ONLINE_ORDER) * 100)) : 100;
 
-  // Delivery is strictly within 5 km of the shop and always FREE (no delivery outside 5 km even paid)
+  // Delivery is free within owner-configured radius for normal orders; Weddings & Events bulk delivers across Hyderabad
   const deliveryFee = 0;
   const grandTotal = bill.grandTotal;
 
@@ -152,15 +186,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setValidationError('Please type your phone number.');
       return;
     }
-    if (deliveryMode === 'delivery' && !customerAddress.trim()) {
-      setValidationError('Please type your home address.');
+    if (deliveryMode === 'delivery' && !deliveryPin) {
+      setValidationError("Please tap 'Send My Exact Current Location (GPS)' or tap your spot on the map.");
       return;
     }
-    if (deliveryMode === 'delivery' && !withinFiveKm) {
+    const effectivePinDistance = deliveryPin
+      ? calculateDistanceKm(rules.shopLat, rules.shopLng, deliveryPin.lat, deliveryPin.lng)
+      : 0;
+    if (deliveryMode === 'delivery' && deliveryPin && !containsBulk && effectivePinDistance > DELIVERY_RADIUS_KM) {
       setValidationError(
-        cart.some((it) => it.product.isBulk)
-          ? 'Please tick the Hyderabad delivery box above, or tap "I Will Pick Up".'
-          : 'Please tick the 5 km box above, or tap "I Will Pick Up".'
+        `Your pinned location is ${effectivePinDistance.toFixed(1)} km away — outside our ${DELIVERY_RADIUS_KM} km delivery limit for normal orders. Please switch to "I Will Pick Up".`
       );
       return;
     }
@@ -212,6 +247,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       .filter(Boolean)
       .join(' · ');
 
+    const resolvedAddress =
+      deliveryMode === 'delivery'
+        ? customerAddress.trim() ||
+          (deliveryPin
+            ? `Map Pin (${deliveryPin.lat.toFixed(5)}, ${deliveryPin.lng.toFixed(5)})`
+            : areaLabel || undefined)
+        : undefined;
+
     const newOrder: Order = {
       id: orderId,
       createdAt: new Date().toISOString(),
@@ -233,7 +276,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       deliveryMode,
       customerName,
       customerPhone,
-      customerAddress: deliveryMode === 'delivery' ? customerAddress : undefined,
+      customerAddress: resolvedAddress,
+      deliveryLat: deliveryMode === 'delivery' && deliveryPin ? deliveryPin.lat : undefined,
+      deliveryLng: deliveryMode === 'delivery' && deliveryPin ? deliveryPin.lng : undefined,
+      deliveryDistanceKm: deliveryMode === 'delivery' && deliveryPin ? effectivePinDistance : undefined,
+      deliveryMapUrl: deliveryMode === 'delivery' && deliveryPin ? deliveryPin.mapUrl : undefined,
       areaLabel,
       pincode: pincode || undefined,
       deliverySlot,
@@ -245,15 +292,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
         ? `Ready in 30 mins at ${SHOP_INFO.address}`
-        : cart.some((it) => it.product.isBulk)
+        : containsBulk
         ? `Functions & Events delivery across Hyderabad · ${deliverySlot}`
-        : `Same-day delivery · ${deliverySlot} · Free within 5 km`
+        : `Same-day delivery · ${deliverySlot} · Free within ${DELIVERY_RADIUS_KM} km`
     };
 
     try {
       localStorage.setItem(
         'az_last_customer',
-        JSON.stringify({ name: customerName, phone: customerPhone, address: customerAddress, withinFiveKm })
+        JSON.stringify({ name: customerName, phone: customerPhone, address: customerAddress, deliveryPin })
       );
     } catch {
       // ignore storage errors
@@ -716,26 +763,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 )}
 
                 {/* Out-of-zone Pincode Warning */}
-                {pincodeChecked && !pincodeInZone && (
+                {pincodeChecked && !pincodeInZone && !containsBulk && (
                   <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 leading-snug flex items-start gap-2">
                     <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
                     <span>
-                      Selected pincode <strong>{pincode}</strong> appears outside our 5 km delivery zone. We recommend <strong>Store Pickup</strong> (no delivery beyond 5 km, even paid).
+                      Selected pincode <strong>{pincode}</strong> may be outside our {DELIVERY_RADIUS_KM} km delivery zone. Drop your exact pin below to check distance.
                     </span>
                   </div>
                 )}
 
-                {/* 5 km Radius / Store Address Notice */}
+                {/* Radius / Store Address Notice */}
                 <div className="p-2.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-950 leading-relaxed flex items-start gap-2">
                   <MapPin className="w-3.5 h-3.5 text-emerald-800 shrink-0 mt-0.5" />
                   <div>
                     {deliveryMode === 'delivery' ? (
-                      <>
-                        <strong>Same-day delivery.</strong> Free delivery only within 5 km of {SHOP_INFO.address} (strictly no delivery beyond 5 km, even paid). Outside 5 km? Choose Store Pickup.
-                      </>
+                      containsBulk ? (
+                        <>
+                          <strong>Functions &amp; Events delivery.</strong> Pin your venue anywhere in Hyderabad below — bulk orders are not restricted by the {DELIVERY_RADIUS_KM} km retail limit.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Same-day delivery.</strong> Free delivery only within <strong>{DELIVERY_RADIUS_KM} km</strong> of {SHOP_INFO.address}. Outside {DELIVERY_RADIUS_KM} km? Choose Store Pickup.
+                        </>
+                      )
                     ) : (
                       <>
-                        <strong>Pickup counter:</strong> {SHOP_INFO.address} ({SHOP_INFO.hours}). Min online order ₹2,000.
+                        <strong>Pickup counter:</strong> {SHOP_INFO.address} ({SHOP_INFO.hours}). Min online order ₹{MIN_ONLINE_ORDER.toLocaleString('en-IN')}.
                       </>
                     )}
                   </div>
@@ -775,41 +828,37 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
 
                   {deliveryMode === 'delivery' && (
-                    <div className="space-y-2.5">
-                      <div className="space-y-1">
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
                         <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-stone-500" />
-                          <span>Home Address *</span>
+                          <MapPin className="w-3.5 h-3.5 text-[#06281E]" />
+                          <span>Exact Delivery Pin (Required) *</span>
+                        </label>
+                        <DeliveryMapPicker
+                          shopLat={rules.shopLat}
+                          shopLng={rules.shopLng}
+                          radiusKm={DELIVERY_RADIUS_KM}
+                          isBulkOrder={containsBulk}
+                          value={deliveryPin}
+                          onChange={(pin) => {
+                            setDeliveryPin(pin);
+                            setValidationError(null);
+                          }}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                          <span>House / Flat / Landmark (Optional)</span>
                         </label>
                         <textarea
-                          required
                           rows={2}
-                          placeholder="House No., Street, Landmark"
+                          placeholder="Optional: House/Flat No., Floor, Gate color, Landmark"
                           value={customerAddress}
                           onChange={(e) => setCustomerAddress(e.target.value)}
                           className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none leading-relaxed"
                         />
                       </div>
-
-                      <label className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer select-none transition-colors ${
-                        withinFiveKm
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                          : 'bg-amber-50/70 border-amber-300 text-stone-800'
-                      }`}>
-                        <input
-                          type="checkbox"
-                          checked={withinFiveKm}
-                          onChange={(e) => setWithinFiveKm(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 accent-emerald-800 shrink-0"
-                        />
-                        <span>
-                          {cart.some((it) => it.product.isBulk) ? (
-                            <>My function/event venue is in <strong>Hyderabad</strong>. (Delivery available anywhere in Hyderabad for Functions &amp; Events orders.)</>
-                          ) : (
-                            <>My home is within <strong>5 km</strong> of Alinagar, Jahanuma Road. (Free delivery ≤5 km only; no delivery beyond 5 km for retail orders.)</>
-                          )}
-                        </span>
-                      </label>
                     </div>
                   )}
 
@@ -863,7 +912,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                   )}
                   <div className="flex justify-between gap-2">
-                    <span>{deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)'}</span>
+                    <span>
+                      {deliveryMode === 'pickup'
+                        ? 'Store Pickup'
+                        : containsBulk
+                          ? 'Delivery (Hyderabad Bulk)'
+                          : `Delivery (within ${DELIVERY_RADIUS_KM} km)`}
+                    </span>
                     <span className="font-mono font-semibold text-emerald-800">FREE</span>
                   </div>
                   <div className="flex justify-between gap-2 text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
@@ -1013,7 +1068,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 )}
 
-                {/* Minimum ₹2,000 Online Order Progress Bar (scrolls with items, never covers screen) */}
+                {/* Minimum Online Order Progress Bar (scrolls with items, never covers screen) */}
                 <div
                   className={`p-3.5 rounded-2xl border-2 text-xs space-y-2 ${
                     meetsMinimum
@@ -1024,7 +1079,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="flex items-center justify-between gap-2 font-bold">
                     <span className="min-w-0">
                       {meetsMinimum
-                        ? 'Free delivery (≤5 km) unlocked!'
+                        ? containsBulk
+                          ? 'Hyderabad bulk delivery unlocked!'
+                          : `Free delivery (≤${DELIVERY_RADIUS_KM} km) unlocked!`
                         : `Add ₹${remainingForMin.toLocaleString('en-IN')} more to order online`}
                     </span>
                     <span className="font-mono text-xs shrink-0 tabular-nums">
@@ -1043,8 +1100,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   />
                   <p className="text-xs opacity-90 leading-snug">
                     {meetsMinimum
-                      ? 'Same-day delivery · Free strictly within 5 km only.'
-                      : 'Min online order is ₹2,000. Smaller orders welcome in-store (7 AM – 10 PM).'}
+                      ? containsBulk
+                        ? 'Functions & Events orders deliver anywhere in Hyderabad.'
+                        : `Same-day delivery · Free strictly within ${DELIVERY_RADIUS_KM} km only.`
+                      : `Min online order is ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}. Smaller orders welcome in-store (7 AM – 10 PM).`}
                   </p>
                 </div>
 
@@ -1057,9 +1116,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                   )}
                   <div className="flex justify-between gap-2">
-                    <span>{meetsMinimum ? (deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery (within 5 km)') : 'Online Order & Delivery'}</span>
+                    <span>
+                      {meetsMinimum
+                        ? deliveryMode === 'pickup'
+                          ? 'Store Pickup'
+                          : containsBulk
+                            ? 'Delivery (Hyderabad Bulk)'
+                            : `Delivery (within ${DELIVERY_RADIUS_KM} km)`
+                        : 'Online Order & Delivery'}
+                    </span>
                     <span className={`font-mono font-semibold ${meetsMinimum ? 'text-emerald-800' : 'text-amber-700'}`}>
-                      {meetsMinimum ? 'FREE' : 'Min ₹2,000'}
+                      {meetsMinimum ? 'FREE' : `Min ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}`}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2 text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
@@ -1108,7 +1175,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     ₹{grandTotal.toLocaleString('en-IN')}
                   </div>
                   <div className={`text-xs font-bold leading-none mt-0.5 ${meetsMinimum ? 'text-emerald-700' : 'text-amber-700'}`}>
-                    {meetsMinimum ? 'Free ≤5 km' : `Min ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}`}
+                    {meetsMinimum
+                      ? containsBulk
+                        ? 'Bulk Free'
+                        : `Free ≤${DELIVERY_RADIUS_KM} km`
+                      : `Min ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')}`}
                   </div>
                 </div>
 

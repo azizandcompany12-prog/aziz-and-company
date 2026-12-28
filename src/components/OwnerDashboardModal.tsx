@@ -38,9 +38,12 @@ import {
   Bell,
   Volume2,
   VolumeX,
-  Star
+  Star,
+  MapPin,
+  ExternalLink
 } from 'lucide-react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
+import { DeliveryMapPicker } from './DeliveryMapPicker';
 import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
   getBrowserNotificationState,
@@ -54,11 +57,13 @@ import {
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
+  buildGoogleMapsPinUrl,
   calculateCartBill,
   formatCustomerStatusMessage,
   formatOrderPlainTextSlip,
   formatPaymentLabel,
-  getBaseProductGstRate
+  getBaseProductGstRate,
+  getEffectiveStoreRules
 } from '../lib/deliveryZone';
 import {
   OWNER_EMAIL,
@@ -301,6 +306,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [storeDiscountValueDraft, setStoreDiscountValueDraft] = useState(
     storeSettings.discountValue ? String(storeSettings.discountValue) : ''
   );
+  const initialRules = getEffectiveStoreRules(storeSettings);
+  const [minOrderDraft, setMinOrderDraft] = useState(String(initialRules.minOnlineOrder));
+  const [radiusKmDraft, setRadiusKmDraft] = useState(String(initialRules.deliveryRadiusKm));
+  const [shopLatDraft, setShopLatDraft] = useState(initialRules.shopLat);
+  const [shopLngDraft, setShopLngDraft] = useState(initialRules.shopLng);
   const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [newPinDraft, setNewPinDraft] = useState('');
   const [confirmPinDraft, setConfirmPinDraft] = useState('');
@@ -519,6 +529,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
       setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
       setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
+      const rules = getEffectiveStoreRules(storeSettings);
+      setMinOrderDraft(String(rules.minOnlineOrder));
+      setRadiusKmDraft(String(rules.deliveryRadiusKm));
+      setShopLatDraft(rules.shopLat);
+      setShopLngDraft(rules.shopLng);
       setPinError('');
       setPinInput('');
     } else {
@@ -571,6 +586,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         setDefaultGstDraft(String(storeSettings.defaultGstRate ?? 5));
         setStoreDiscountTypeDraft(storeSettings.discountType || 'none');
         setStoreDiscountValueDraft(storeSettings.discountValue ? String(storeSettings.discountValue) : '');
+        const rules = getEffectiveStoreRules(storeSettings);
+        setMinOrderDraft(String(rules.minOnlineOrder));
+        setRadiusKmDraft(String(rules.deliveryRadiusKm));
+        setShopLatDraft(rules.shopLat);
+        setShopLngDraft(rules.shopLng);
         setAuthPassword('');
         setAuthError('');
       }
@@ -1798,12 +1818,34 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             {selectedSlipOrder.pincode ? ` – ${selectedSlipOrder.pincode}` : ''}
                           </div>
                         )}
+                        {selectedSlipOrder.deliveryMode === 'delivery' &&
+                          selectedSlipOrder.deliveryMapUrl &&
+                          /^https:\/\/www\.google\.com\/maps/i.test(selectedSlipOrder.deliveryMapUrl) && (
+                            <a
+                              href={selectedSlipOrder.deliveryMapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-[#06281E] hover:underline pt-1"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>
+                                Open Delivery Pin in Google Maps
+                                {typeof selectedSlipOrder.deliveryDistanceKm === 'number'
+                                  ? ` (${selectedSlipOrder.deliveryDistanceKm.toFixed(1)} km)`
+                                  : ''}
+                              </span>
+                            </a>
+                          )}
                       </div>
 
                       <div className="space-y-1 sm:text-right">
                         <div className="font-semibold text-stone-500">Fulfillment &amp; Payment</div>
                         <div className="font-bold text-stone-900">
-                          {selectedSlipOrder.deliveryMode === 'pickup' ? 'Store Pickup (Free)' : 'Free Delivery (≤5 km)'}
+                          {selectedSlipOrder.deliveryMode === 'pickup'
+                            ? 'Store Pickup (Free)'
+                            : selectedSlipOrder.items.some((it) => it.product.isBulk)
+                              ? 'Hyderabad Bulk Delivery (Free)'
+                              : `Free Delivery (≤${getEffectiveStoreRules(storeSettings).deliveryRadiusKm} km)`}
                         </div>
                         <div className="text-stone-700">{selectedSlipOrder.deliverySlot}</div>
                         <div className="text-stone-800 font-semibold">
@@ -2093,6 +2135,24 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   {order.customerPhone}
                                 </a>
                                 {order.customerAddress && <div className="text-stone-600">{order.customerAddress}</div>}
+                                {order.deliveryMode === 'delivery' &&
+                                  order.deliveryMapUrl &&
+                                  /^https:\/\/www\.google\.com\/maps/i.test(order.deliveryMapUrl) && (
+                                    <a
+                                      href={order.deliveryMapUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-1 mt-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-[#06281E] hover:bg-emerald-100"
+                                    >
+                                      <ExternalLink className="w-3 h-3" />
+                                      <span>
+                                        Open Delivery Pin
+                                        {typeof order.deliveryDistanceKm === 'number'
+                                          ? ` (${order.deliveryDistanceKm.toFixed(1)} km)`
+                                          : ''}
+                                      </span>
+                                    </a>
+                                  )}
                                 <div className="text-[11px] text-stone-500">{order.deliverySlot}</div>
                               </div>
 
@@ -3436,6 +3496,112 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         )}
                       </div>
                     )}
+                  </div>
+
+                  {/* Delivery Rules & Shop Map Pin Card */}
+                  <div className="bg-white rounded-xl border-2 border-emerald-900/20 p-5 space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-[#06281E] flex items-center justify-center shrink-0">
+                        <MapPin className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900">
+                          Delivery Rules &amp; Shop Map Pin
+                        </h3>
+                        <p className="text-xs text-stone-600 mt-0.5">
+                          Control the minimum online order bill and delivery radius for normal orders. <strong>Weddings &amp; Events</strong> bulk orders always deliver anywhere in Hyderabad.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="space-y-1 text-xs">
+                        <span className="font-bold text-stone-800 block">Minimum Online Order (₹)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1000000}
+                          step={50}
+                          value={minOrderDraft}
+                          onChange={(e) => setMinOrderDraft(e.target.value)}
+                          className="w-full px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                        />
+                        <span className="text-[11px] text-stone-500 block">
+                          Blocks checkout below this amount.
+                        </span>
+                      </label>
+
+                      <label className="space-y-1 text-xs">
+                        <span className="font-bold text-stone-800 block">Normal Delivery Radius (km)</span>
+                        <input
+                          type="number"
+                          min={0.5}
+                          max={50}
+                          step={0.5}
+                          value={radiusKmDraft}
+                          onChange={(e) => setRadiusKmDraft(e.target.value)}
+                          className="w-full px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                        />
+                        <span className="text-[11px] text-stone-500 block">
+                          Applies to retail orders only (not events).
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-xs font-bold text-stone-800">
+                        Exact Shop Location Pin
+                      </div>
+                      <DeliveryMapPicker
+                        mode="shop"
+                        heightClass="h-[220px]"
+                        shopLat={shopLatDraft}
+                        shopLng={shopLngDraft}
+                        radiusKm={Math.max(0.5, Math.min(50, Number(radiusKmDraft) || 5))}
+                        value={{
+                          lat: shopLatDraft,
+                          lng: shopLngDraft,
+                          distanceKm: 0,
+                          mapUrl: buildGoogleMapsPinUrl(shopLatDraft, shopLngDraft),
+                        }}
+                        onChange={(pin) => {
+                          setShopLatDraft(pin.lat);
+                          setShopLngDraft(pin.lng);
+                        }}
+                      />
+                      <p className="text-[11px] text-stone-500 font-mono">
+                        Pin: {shopLatDraft.toFixed(6)}, {shopLngDraft.toFixed(6)}
+                      </p>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const parsedMin = Math.max(0, Math.min(1000000, Math.round(Number(minOrderDraft) || 0)));
+                          const parsedRadius = Math.max(
+                            0.5,
+                            Math.min(50, Math.round((Number(radiusKmDraft) || 5) * 10) / 10)
+                          );
+                          setMinOrderDraft(String(parsedMin));
+                          setRadiusKmDraft(String(parsedRadius));
+                          onUpdateStoreSettings({
+                            minOnlineOrder: parsedMin,
+                            deliveryRadiusKm: parsedRadius,
+                            shopLat: Number(shopLatDraft.toFixed(6)),
+                            shopLng: Number(shopLngDraft.toFixed(6)),
+                            updatedAt: new Date().toISOString(),
+                          });
+                          flashFeedback(
+                            `Saved: min ₹${parsedMin.toLocaleString('en-IN')}, radius ${parsedRadius} km & shop pin`
+                          );
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Save Delivery Rules</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* GST & Discount Billing Controls */}

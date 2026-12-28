@@ -114,6 +114,15 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
     const paymentLabel = body.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment';
     const modeLabel = body.deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery';
     const area = cleanText(body.areaLabel, 140);
+    const rawMapUrl = typeof body.deliveryMapUrl === 'string' ? body.deliveryMapUrl.trim() : '';
+    const mapUrl = /^https:\/\/www\.google\.com\/maps\?q=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(rawMapUrl)
+      ? rawMapUrl
+      : '';
+    const rawDistance = Number(body.deliveryDistanceKm);
+    const distanceLabel =
+      Number.isFinite(rawDistance) && rawDistance >= 0 && rawDistance <= 200
+        ? `${rawDistance.toFixed(1)} km from shop`
+        : '';
     if (!id || !customerName) return null;
     return [
       `NEW ORDER - Aziz&co.`,
@@ -121,8 +130,12 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
       `Total: Rs ${grandTotal.toLocaleString('en-IN')} (${itemCount} items)`,
       `Payment: ${paymentLabel}`,
       `Mode: ${modeLabel}${area ? ` - ${area}` : ''}`,
+      distanceLabel ? `Distance: ${distanceLabel}` : '',
+      mapUrl ? `Map: ${mapUrl}` : '',
       `Customer: ${customerName} (${customerPhone})`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   if (event === 'order_cancelled') {

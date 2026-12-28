@@ -115,6 +115,10 @@ export interface Order {
   cancelledAt?: string;
   cancelledBy?: 'customer' | 'owner';
   cancellationReason?: string;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  deliveryDistanceKm?: number;
+  deliveryMapUrl?: string;
 }
 
 export interface StoreReview {
@@ -153,6 +157,10 @@ export interface StoreSettings {
   offerPopupLinkPage?: OfferPopupLinkPage;
   offerPopupUpdatedAt?: string;
   reelVideos?: ReelVideoItem[];
+  minOnlineOrder?: number;
+  deliveryRadiusKm?: number;
+  shopLat?: number;
+  shopLng?: number;
   updatedAt?: string;
 }
 

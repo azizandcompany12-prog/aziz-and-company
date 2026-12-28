@@ -656,5 +656,75 @@ begin
   end if;
 end $$;
 
--- 16. Refresh PostgREST schema cache immediately
+-- 16. Delivery Map Pin & Owner-Editable Delivery Rules (safe to re-run)
+alter table public.orders add column if not exists delivery_lat double precision;
+alter table public.orders add column if not exists delivery_lng double precision;
+alter table public.orders add column if not exists delivery_distance_km numeric;
+alter table public.orders add column if not exists delivery_map_url text;
+
+alter table public.store_settings add column if not exists min_online_order integer not null default 2000;
+alter table public.store_settings add column if not exists delivery_radius_km numeric not null default 5;
+alter table public.store_settings add column if not exists shop_lat double precision;
+alter table public.store_settings add column if not exists shop_lng double precision;
+
+alter table public.store_settings drop constraint if exists store_settings_min_online_order_check;
+alter table public.store_settings add constraint store_settings_min_online_order_check
+  check (min_online_order >= 0 and min_online_order <= 1000000);
+
+alter table public.store_settings drop constraint if exists store_settings_delivery_radius_check;
+alter table public.store_settings add constraint store_settings_delivery_radius_check
+  check (delivery_radius_km >= 0.5 and delivery_radius_km <= 50);
+
+-- Helper so RLS reads the owner-configured minimum order cleanly
+create or replace function public.get_min_online_order()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select min_online_order from public.store_settings where id = 1), 2000);
+$$;
+
+revoke all on function public.get_min_online_order() from public;
+grant execute on function public.get_min_online_order() to anon, authenticated;
+
+-- Allow subtotal check constraint to follow owner-editable min_online_order via RLS
+alter table public.orders drop constraint if exists orders_subtotal_check;
+alter table public.orders add constraint orders_subtotal_check check (subtotal >= 0);
+
+drop policy if exists "Public can place orders" on public.orders;
+create policy "Public can place orders"
+  on public.orders for insert
+  to anon, authenticated
+  with check (
+    status = 'Confirmed'
+    and subtotal >= public.get_min_online_order()
+    and grand_total >= 0
+    and delivery_fee = 0
+    and octet_length(coalesce(items::text, '')) <= 50000
+    and length(trim(coalesce(customer_name, ''))) between 1 and 120
+    and length(trim(coalesce(customer_phone, ''))) between 6 and 30
+    and length(coalesce(customer_address, '')) <= 500
+    and length(coalesce(area_label, '')) <= 120
+    and length(coalesce(pincode, '')) <= 12
+    and length(coalesce(order_notes, '')) <= 1000
+    and (
+      delivery_map_url is null
+      or delivery_map_url = ''
+      or delivery_map_url ~* '^https://www\.google\.com/maps(\?q=|/)'
+    )
+    and (user_id is null or user_id = auth.uid())
+    and (
+      payment_status is null
+      or payment_status in ('cod', 'pending')
+      or (
+        payment_status = 'paid'
+        and razorpay_payment_id ~ '^pay_[A-Za-z0-9]+$'
+        and razorpay_order_id ~ '^order_[A-Za-z0-9]+$'
+      )
+    )
+  );
+
+-- 17. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

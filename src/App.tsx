@@ -24,7 +24,7 @@ import { STARTER_REVIEWS } from './data/starterReviews';
 import { Product, CartItem, CustomerProfile, Order, OrderStatus, StoreReview, StoreSettings, WeddingQuoteRecord } from './types';
 import { CatalogFilter } from './lib/productSorting';
 import { getVariantOptionsForProduct } from './lib/productVariants';
-import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs } from './lib/deliveryZone';
+import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs, getEffectiveStoreRules } from './lib/deliveryZone';
 import {
   playOrderAlertChime,
   readOwnerAlertPrefs,
@@ -268,7 +268,14 @@ export default function App() {
     body: string;
     kind: 'order' | 'quote' | 'cancel';
   } | null>(null);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const seenOwnerAlertIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const onGmpQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onGmpQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onGmpQuotaExceeded);
+  }, []);
 
   // Customer Reviews (starter reviews + real Supabase/local submissions)
   const [cloudReviews, setCloudReviews] = useState<StoreReview[]>([]);
@@ -986,31 +993,40 @@ export default function App() {
       paymentMethod: orderWithUser.paymentMethod,
       deliveryMode: orderWithUser.deliveryMode,
       areaLabel: orderWithUser.areaLabel || orderWithUser.customerAddress || '',
+      deliveryMapUrl: orderWithUser.deliveryMapUrl || '',
+      deliveryDistanceKm: orderWithUser.deliveryDistanceKm,
     });
     if (supabase) {
       const insertPromise = (async () => {
         try {
-          const first = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, true));
+          const first = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, true, true));
           if (!first.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return true;
           }
+          // Fallback if optional delivery pin columns haven't been added via schema.sql yet
+          const retryNoLocCols = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, true, false));
+          if (!retryNoLocCols.error) {
+            setCloudReady(true);
+            showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
+            return true;
+          }
           // Fallback if optional Razorpay payment columns haven't been added via schema.sql yet
-          const retryNoPayCols = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, false));
+          const retryNoPayCols = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, true, false, false));
           if (!retryNoPayCols.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return true;
           }
           // Fallback if user_id or GST/discount SQL migration columns haven't been run yet
-          const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false, false));
+          const retryNoUser = await supabase!.from('orders').insert(orderToRow(orderWithUser, true, false, false, false));
           if (!retryNoUser.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
             return true;
           }
-          const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false, false));
+          const retryLegacy = await supabase!.from('orders').insert(orderToRow(orderWithUser, false, false, false, false));
           if (!retryLegacy.error) {
             setCloudReady(true);
             showToast(`Order ${orderWithUser.id} sent to Aziz&co.!`);
@@ -1350,33 +1366,47 @@ export default function App() {
         patch.offerPopupTitle !== undefined ||
         patch.offerPopupLinkPage !== undefined ||
         patch.offerPopupUpdatedAt !== undefined ||
-        patch.reelVideos !== undefined;
+        patch.reelVideos !== undefined ||
+        patch.minOnlineOrder !== undefined ||
+        patch.deliveryRadiusKm !== undefined ||
+        patch.shopLat !== undefined ||
+        patch.shopLng !== undefined;
 
       if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
         clearPublicCatalogCache();
         const nowIso = new Date().toISOString();
         const cleanedReels = (next.reelVideos || []).filter((r) => r && r.url && r.url.trim()).slice(0, 3);
+        const rules = getEffectiveStoreRules(next);
+        const baseWithReels = {
+          id: 1,
+          notice_banner: next.noticeBanner,
+          same_day_paused: next.sameDayPaused,
+          online_ordering_paused: next.onlineOrderingPaused,
+          gst_enabled: next.gstEnabled,
+          default_gst_rate: next.defaultGstRate,
+          discount_type: next.discountType,
+          discount_value: next.discountValue,
+          offer_popup_enabled: Boolean(next.offerPopupEnabled),
+          offer_popup_image: next.offerPopupImage || '',
+          offer_popup_title: next.offerPopupTitle || '',
+          offer_popup_link_page: next.offerPopupLinkPage || 'daily',
+          offer_popup_updated_at: next.offerPopupUpdatedAt || '',
+          reel_videos: cleanedReels,
+          updated_at: nowIso
+        };
         supabase
           .from('store_settings')
           .upsert({
-            id: 1,
-            notice_banner: next.noticeBanner,
-            same_day_paused: next.sameDayPaused,
-            online_ordering_paused: next.onlineOrderingPaused,
-            gst_enabled: next.gstEnabled,
-            default_gst_rate: next.defaultGstRate,
-            discount_type: next.discountType,
-            discount_value: next.discountValue,
-            offer_popup_enabled: Boolean(next.offerPopupEnabled),
-            offer_popup_image: next.offerPopupImage || '',
-            offer_popup_title: next.offerPopupTitle || '',
-            offer_popup_link_page: next.offerPopupLinkPage || 'daily',
-            offer_popup_updated_at: next.offerPopupUpdatedAt || '',
-            reel_videos: cleanedReels,
-            updated_at: nowIso
+            ...baseWithReels,
+            min_online_order: rules.minOnlineOrder,
+            delivery_radius_km: rules.deliveryRadiusKm,
+            shop_lat: rules.shopLat,
+            shop_lng: rules.shopLng,
           })
           .then(async ({ error }) => {
             if (!error) return;
+            const retryWithoutRules = await supabase!.from('store_settings').upsert(baseWithReels);
+            if (!retryWithoutRules.error) return;
             const retryWithoutReels = await supabase!.from('store_settings').upsert({
               id: 1,
               notice_banner: next.noticeBanner,
@@ -1645,6 +1675,8 @@ export default function App() {
   );
 
   const totalCartCount = cart.reduce((acc, it) => acc + it.quantity, 0);
+  const cartHasBulk = useMemo(() => cart.some((it) => it.product.isBulk), [cart]);
+  const storeRules = useMemo(() => getEffectiveStoreRules(storeSettings), [storeSettings]);
 
   const handleRepeatOrder = useCallback((order: Order) => {
     if (!order.items.length) return;
@@ -1744,6 +1776,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-stone-900 selection:bg-[#06281E] selection:text-[#F5E1B5]">
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       {/* Optional Owner Shop Notice Strip (shown only when set in Owner Settings) */}
       {(storeSettings.noticeBanner.trim() || storeSettings.onlineOrderingPaused) && !noticeDismissed && (
         <div className="no-print bg-amber-100 border-b border-amber-200 text-amber-950 px-3 sm:px-6 h-9 flex items-center justify-between gap-3 text-xs font-medium">
@@ -2148,7 +2196,7 @@ export default function App() {
           type="button"
           onClick={() => setIsCartOpen(true)}
           className={`fixed bottom-[78px] lg:bottom-6 left-3 right-3 lg:left-auto lg:right-6 z-40 rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 cursor-pointer active:scale-[0.98] transition-colors lg:min-w-[300px] ${
-            cartSubtotal >= 2000
+            cartSubtotal >= storeRules.minOnlineOrder
               ? 'bg-[#06281E] hover:bg-[#0b3e2f] text-white border-[#EBC986]/40'
               : 'bg-stone-900 hover:bg-stone-950 text-white border-amber-400/40'
           }`}
@@ -2162,15 +2210,17 @@ export default function App() {
                 ₹{cartSubtotal.toLocaleString('en-IN')}
               </div>
               <div className="text-xs text-emerald-100/90 truncate">
-                {cartSubtotal >= 2000
-                  ? 'Free delivery ≤5 km unlocked'
-                  : `Add ₹${(2000 - cartSubtotal).toLocaleString('en-IN')} for online order`}
+                {cartSubtotal >= storeRules.minOnlineOrder
+                  ? cartHasBulk
+                    ? 'Hyderabad bulk delivery unlocked'
+                    : `Free delivery ≤${storeRules.deliveryRadiusKm} km unlocked`
+                  : `Add ₹${(storeRules.minOnlineOrder - cartSubtotal).toLocaleString('en-IN')} for online order`}
               </div>
             </div>
           </div>
           <span className="text-xs font-bold text-[#EBC986] whitespace-nowrap shrink-0 flex items-center gap-1">
             <ShoppingBag className="w-4 h-4" />
-            <span>{cartSubtotal >= 2000 ? 'Checkout' : 'View Cart'}</span>
+            <span>{cartSubtotal >= storeRules.minOnlineOrder ? 'Checkout' : 'View Cart'}</span>
           </span>
         </button>
       )}
