@@ -208,7 +208,53 @@ async function sendViaCallMeBot(
       `&text=${encodeURIComponent(text)}` +
       `&apikey=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, { method: 'GET', signal: controller.signal });
-    return res.ok;
+    const textBody = (await res.text().catch(() => '')).slice(0, 200);
+    if (!res.ok || /error|invalid|not activated|blocked/i.test(textBody)) {
+      console.warn('notify-owner CallMeBot rejected:', res.status, textBody);
+      return false;
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendViaTelegram(
+  botToken: string,
+  chatId: string,
+  text: string
+): Promise<boolean> {
+  if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
+    console.warn('notify-owner Telegram skipped: invalid token format');
+    return false;
+  }
+  if (!/^-?\d+$|^@[a-zA-Z0-9_]{5,}$/.test(chatId)) {
+    console.warn('notify-owner Telegram skipped: invalid chat ID format');
+    return false;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          disable_web_page_preview: true,
+        }),
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) {
+      const errBody = (await res.text().catch(() => '')).slice(0, 200);
+      console.warn('notify-owner Telegram rejected:', res.status, errBody);
+      return false;
+    }
+    return true;
   } finally {
     clearTimeout(timer);
   }
@@ -247,25 +293,49 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  const telegramToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const telegramChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
   const ownerPhone = (process.env.OWNER_WHATSAPP_NUMBER || '').replace(/\D/g, '');
   const metaToken = (process.env.WHATSAPP_CLOUD_TOKEN || '').trim();
   const metaPhoneId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
   const callMeBotKey = (process.env.CALLMEBOT_API_KEY || '').trim();
 
-  if (!ownerPhone || (!(metaToken && metaPhoneId) && !callMeBotKey)) {
+  const hasTelegram = Boolean(telegramToken && telegramChatId);
+  const hasMetaWhatsApp = Boolean(ownerPhone && metaToken && metaPhoneId);
+  const hasCallMeBot = Boolean(ownerPhone && callMeBotKey);
+
+  if (!hasTelegram && !hasMetaWhatsApp && !hasCallMeBot) {
     sendJson(res, 200, { ok: true, sent: false, reason: 'not_configured' });
     return;
   }
 
-  try {
-    const sent =
-      metaToken && metaPhoneId
-        ? await sendViaMetaCloudApi(ownerPhone, metaToken, metaPhoneId, message)
-        : await sendViaCallMeBot(ownerPhone, callMeBotKey, message);
-
-    sendJson(res, 200, { ok: true, sent });
-  } catch (err) {
-    console.error('notify-owner WhatsApp error:', err);
-    sendJson(res, 200, { ok: true, sent: false, reason: 'upstream_error' });
+  const tasks: Promise<boolean>[] = [];
+  if (hasTelegram) {
+    tasks.push(sendViaTelegram(telegramToken, telegramChatId, message));
   }
+  if (hasMetaWhatsApp) {
+    tasks.push(sendViaMetaCloudApi(ownerPhone, metaToken, metaPhoneId, message));
+  } else if (hasCallMeBot) {
+    tasks.push(sendViaCallMeBot(ownerPhone, callMeBotKey, message));
+  }
+
+  const results = await Promise.allSettled(tasks);
+  let sentCount = 0;
+  let failed = false;
+  for (const r of results) {
+    if (r.status === 'fulfilled' && r.value) {
+      sentCount += 1;
+    } else {
+      failed = true;
+      if (r.status === 'rejected') {
+        console.error('notify-owner channel error:', r.reason instanceof Error ? r.reason.message : 'unknown');
+      }
+    }
+  }
+
+  sendJson(res, 200, {
+    ok: true,
+    sent: sentCount > 0,
+    ...(sentCount === 0 && failed ? { reason: 'upstream_error' } : {}),
+  });
 }
