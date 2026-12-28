@@ -29,6 +29,7 @@ import {
   isSupabaseConfigured,
   isOwnerEmail,
   fetchPublicCatalogState,
+  clearPublicCatalogCache,
   fetchCustomerAccountData,
   upsertCustomerProfile,
   cancelCustomerOrderInCloud,
@@ -410,6 +411,7 @@ export default function App() {
         { event: 'UPDATE', schema: 'public', table: 'store_settings', filter: 'id=eq.1' },
         (payload) => {
           if (payload.new) {
+            clearPublicCatalogCache();
             setStoreSettings((prev) => ({
               ...prev,
               ...rowToSettingsPatch(payload.new as PublicStoreSettingsRow)
@@ -1070,6 +1072,7 @@ export default function App() {
           });
       }
     }
+    clearPublicCatalogCache();
     showToast('Product updated on storefront');
   };
 
@@ -1113,6 +1116,7 @@ export default function App() {
         });
       }
     }
+    clearPublicCatalogCache();
     showToast(`Updated ${ids.length} item${ids.length === 1 ? '' : 's'} on storefront`);
   };
 
@@ -1135,6 +1139,7 @@ export default function App() {
         patch.reelVideos !== undefined;
 
       if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
+        clearPublicCatalogCache();
         const nowIso = new Date().toISOString();
         const cleanedReels = (next.reelVideos || []).filter((r) => r && r.url && r.url.trim()).slice(0, 3);
         supabase

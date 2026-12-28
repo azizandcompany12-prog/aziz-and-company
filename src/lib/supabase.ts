@@ -354,47 +354,117 @@ export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSe
   return patch;
 }
 
-export async function fetchPublicCatalogState(): Promise<{
+const CATALOG_CACHE_KEY = 'az_public_catalog_v1';
+const CATALOG_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+
+type PublicCatalogState = {
   overrides: Record<string, Partial<Product>>;
   customProducts: Product[];
   settingsPatch: Partial<StoreSettings> | null;
   ready: boolean;
-}> {
+};
+
+let memoryCatalogCache: { ts: number; data: PublicCatalogState } | null = null;
+let inflightCatalogPromise: Promise<PublicCatalogState> | null = null;
+
+export function clearPublicCatalogCache(): void {
+  memoryCatalogCache = null;
+  try {
+    sessionStorage.removeItem(CATALOG_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readCatalogCache(): PublicCatalogState | null {
+  const now = Date.now();
+  if (memoryCatalogCache && now - memoryCatalogCache.ts < CATALOG_CACHE_TTL_MS) {
+    return memoryCatalogCache.data;
+  }
+  try {
+    const raw = sessionStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { ts?: number; data?: PublicCatalogState };
+    if (
+      parsed &&
+      typeof parsed.ts === 'number' &&
+      now - parsed.ts < CATALOG_CACHE_TTL_MS &&
+      parsed.data?.ready
+    ) {
+      memoryCatalogCache = { ts: parsed.ts, data: parsed.data };
+      return parsed.data;
+    }
+  } catch {
+    // ignore malformed cache
+  }
+  return null;
+}
+
+function writeCatalogCache(data: PublicCatalogState): void {
+  if (!data.ready) return;
+  const entry = { ts: Date.now(), data };
+  memoryCatalogCache = entry;
+  try {
+    sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export async function fetchPublicCatalogState(options?: {
+  forceRefresh?: boolean;
+}): Promise<PublicCatalogState> {
   if (!supabase) {
     return { overrides: {}, customProducts: [], settingsPatch: null, ready: false };
   }
-  const [ovRes, cpRes, stRes] = await Promise.all([
-    supabase.from('catalog_overrides').select('product_id, patch'),
-    supabase.from('custom_products').select('id, data').order('created_at', { ascending: false }),
-    supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
-  ]);
 
-  if (ovRes.error && cpRes.error && stRes.error) {
-    return { overrides: {}, customProducts: [], settingsPatch: null, ready: false };
+  if (!options?.forceRefresh) {
+    const cached = readCatalogCache();
+    if (cached) return cached;
+    if (inflightCatalogPromise) return inflightCatalogPromise;
   }
 
-  const overrides: Record<string, Partial<Product>> = {};
-  if (!ovRes.error && Array.isArray(ovRes.data)) {
-    for (const row of ovRes.data) {
-      if (row && typeof row.product_id === 'string' && row.patch) {
-        overrides[row.product_id] = row.patch as Partial<Product>;
+  const run = async (): Promise<PublicCatalogState> => {
+    const [ovRes, cpRes, stRes] = await Promise.all([
+      supabase!.from('catalog_overrides').select('product_id, patch'),
+      supabase!.from('custom_products').select('id, data').order('created_at', { ascending: false }),
+      supabase!.from('store_settings').select('*').eq('id', 1).maybeSingle(),
+    ]);
+
+    if (ovRes.error && cpRes.error && stRes.error) {
+      return { overrides: {}, customProducts: [], settingsPatch: null, ready: false };
+    }
+
+    const overrides: Record<string, Partial<Product>> = {};
+    if (!ovRes.error && Array.isArray(ovRes.data)) {
+      for (const row of ovRes.data) {
+        if (row && typeof row.product_id === 'string' && row.patch) {
+          overrides[row.product_id] = row.patch as Partial<Product>;
+        }
       }
     }
-  }
 
-  const customProducts: Product[] = [];
-  if (!cpRes.error && Array.isArray(cpRes.data)) {
-    for (const row of cpRes.data) {
-      if (row && row.data) {
-        customProducts.push(row.data as Product);
+    const customProducts: Product[] = [];
+    if (!cpRes.error && Array.isArray(cpRes.data)) {
+      for (const row of cpRes.data) {
+        if (row && row.data) {
+          customProducts.push(row.data as Product);
+        }
       }
     }
-  }
 
-  const settingsPatch =
-    !stRes.error && stRes.data ? rowToSettingsPatch(stRes.data as PublicStoreSettingsRow) : null;
+    const settingsPatch =
+      !stRes.error && stRes.data ? rowToSettingsPatch(stRes.data as PublicStoreSettingsRow) : null;
 
-  return { overrides, customProducts, settingsPatch, ready: true };
+    const result: PublicCatalogState = { overrides, customProducts, settingsPatch, ready: true };
+    writeCatalogCache(result);
+    return result;
+  };
+
+  inflightCatalogPromise = run().finally(() => {
+    inflightCatalogPromise = null;
+  });
+  return inflightCatalogPromise;
 }
 
 interface CustomerProfileRow {

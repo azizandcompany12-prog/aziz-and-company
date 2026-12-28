@@ -16,7 +16,12 @@ const MAX_BODY_BYTES = 32 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
+const IDEMPOTENCY_TTL_MS = 10 * 60_000;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const idempotencyCache = new Map<
+  string,
+  { expiresAt: number; payload: { orderId: string; amount: number; currency: string; keyId: string } }
+>();
 
 function getClientIp(req: ApiRequest): string {
   const fwd = req.headers['x-forwarded-for'];
@@ -181,6 +186,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const customerPhone = cleanText(body.customerPhone, 20);
   const preference = cleanText(body.preference, 30);
 
+  const idempKey = rawReceipt ? `${receipt}:${amountPaise}` : '';
+  if (idempKey) {
+    const cached = idempotencyCache.get(idempKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      sendJson(res, 200, cached.payload);
+      return;
+    }
+  }
+
   const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
 
   try {
@@ -218,12 +232,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return;
     }
 
-    sendJson(res, 200, {
+    const responsePayload = {
       orderId: data.id,
       amount: data.amount ?? amountPaise,
       currency: data.currency ?? 'INR',
       keyId,
-    });
+    };
+
+    if (idempKey) {
+      if (idempotencyCache.size > 2000) idempotencyCache.clear();
+      idempotencyCache.set(idempKey, {
+        expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+        payload: responsePayload,
+      });
+    }
+
+    sendJson(res, 200, responsePayload);
   } catch {
     sendJson(res, 502, {
       error: 'Unable to reach Razorpay payment servers right now. Please try again or choose Cash on Delivery.',

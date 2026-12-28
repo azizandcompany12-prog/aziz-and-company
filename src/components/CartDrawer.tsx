@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone, Loader2 } from 'lucide-react';
 import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
@@ -76,6 +76,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
   const [paymentStage, setPaymentStage] = useState<'idle' | 'creating' | 'opening' | 'verifying'>('idle');
+  const submitLockRef = useRef(false);
 
   const { areaLabel, pincode } = parseLocationLabel(deliveryLocation);
   const pincodeChecked = Boolean(pincode);
@@ -138,7 +139,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (paymentStage !== 'idle') return;
+    if (paymentStage !== 'idle' || submitLockRef.current) return;
     if (!meetsMinimum) {
       setValidationError(`Orders below ₹${MIN_ONLINE_ORDER.toLocaleString('en-IN')} cannot be placed online. Please visit our store directly.`);
       return;
@@ -164,14 +165,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
 
-    setValidationError(null);
-    const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+    submitLockRef.current = true;
+    try {
+      setValidationError(null);
+      const orderId = `AZ-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    let verifiedPayment: {
-      paymentId?: string;
-      orderId?: string;
-      method?: string;
-    } | null = null;
+      let verifiedPayment: {
+        paymentId?: string;
+        orderId?: string;
+        method?: string;
+      } | null = null;
 
     if (paymentMethod === 'upi') {
       const rzp = await startRazorpayPayment({
@@ -256,10 +259,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       // ignore storage errors
     }
 
-    onPlaceOrder(newOrder);
-    setLastPlacedOrder(newOrder);
-    setCheckoutStep('success');
-    onClearCart();
+      onPlaceOrder(newOrder);
+      setLastPlacedOrder(newOrder);
+      setCheckoutStep('success');
+      onClearCart();
+    } finally {
+      submitLockRef.current = false;
+    }
   };
 
   const handleCloseAndReset = () => {

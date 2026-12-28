@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useDeferredValue } from 'react';
 import {
   ShoppingCart,
   Menu,
@@ -82,11 +82,13 @@ export const Header: React.FC<HeaderProps> = ({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const liveMatches = useMemo(() => {
-    const trimmed = searchQuery.trim();
+    const trimmed = deferredSearchQuery.trim();
     if (!trimmed || products.length === 0) return [];
     return rankSearchResults(products, trimmed);
-  }, [products, searchQuery]);
+  }, [products, deferredSearchQuery]);
 
   const showDropdown = searchFocused && searchQuery.trim().length > 0 && activePage !== 'daily';
 
