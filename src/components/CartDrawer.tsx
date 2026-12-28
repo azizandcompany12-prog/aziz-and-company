@@ -44,6 +44,29 @@ const NEXT_DAY_SLOTS = [
   'Scheduled for Event Date (Will specify in notes)',
 ];
 
+const DELIVER_BY_PRESETS = [
+  { value: '', label: 'Anytime in slot' },
+  { value: '11:00', label: 'By 11 AM' },
+  { value: '13:00', label: 'By 1 PM' },
+  { value: '15:00', label: 'By 3 PM' },
+  { value: '17:00', label: 'By 5 PM' },
+  { value: '19:00', label: 'By 7 PM' },
+  { value: '21:00', label: 'By 9 PM' },
+] as const;
+
+function formatTime24To12(time24: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time24.trim());
+  if (!match) return '';
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return '';
+  }
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const h12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${h12}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
@@ -73,6 +96,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [customerPhone, setCustomerPhone] = useState<string>(savedCustomer?.phone || '');
   const [customerAddress, setCustomerAddress] = useState<string>(savedCustomer?.address || '');
   const [deliverySlot, setDeliverySlot] = useState('Today (Morning 8:00 AM – 12:00 PM)');
+  const [deliverByTime, setDeliverByTime] = useState('');
+  const [useCustomDeliverBy, setUseCustomDeliverBy] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi'>('cod');
   const [onlinePreference, setOnlinePreference] = useState<'UPI' | 'Card' | 'NetBanking'>('UPI');
   const [orderNotes, setOrderNotes] = useState('');
@@ -255,6 +280,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             : areaLabel || undefined)
         : undefined;
 
+    const formattedDeliverBy = formatTime24To12(deliverByTime);
+    const deliverByLabel = formattedDeliverBy
+      ? `${deliveryMode === 'pickup' ? 'Pickup by' : 'Deliver by'} ${formattedDeliverBy}`
+      : '';
+    const finalDeliverySlot = deliverByLabel
+      ? `${deliverySlot} · ${deliverByLabel}`
+      : deliverySlot;
+
     const newOrder: Order = {
       id: orderId,
       createdAt: new Date().toISOString(),
@@ -283,7 +316,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       deliveryMapUrl: deliveryMode === 'delivery' && deliveryPin ? deliveryPin.mapUrl : undefined,
       areaLabel,
       pincode: pincode || undefined,
-      deliverySlot,
+      deliverySlot: finalDeliverySlot,
       paymentMethod,
       paymentStatus: paymentMethod === 'upi' ? 'paid' : 'cod',
       razorpayOrderId: verifiedPayment?.orderId,
@@ -291,10 +324,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       orderNotes: combinedNotes || undefined,
       status: 'Confirmed',
       estimatedDelivery: deliveryMode === 'pickup'
-        ? `Ready in 30 mins at ${SHOP_INFO.address}`
+        ? `Ready at ${SHOP_INFO.address}${deliverByLabel ? ` · ${deliverByLabel}` : ' (in 30 mins)'}`
         : containsBulk
-        ? `Functions & Events delivery across Hyderabad · ${deliverySlot}`
-        : `Same-day delivery · ${deliverySlot} · Free within ${DELIVERY_RADIUS_KM} km`
+        ? `Functions & Events delivery across Hyderabad · ${finalDeliverySlot}`
+        : `Same-day delivery · ${finalDeliverySlot} · Free within ${DELIVERY_RADIUS_KM} km`
     };
 
     try {
@@ -862,30 +895,93 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                   )}
 
-                  {/* Delivery Slot */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-stone-500" />
-                      <span>Delivery Time</span>
-                    </label>
-                    <select
-                      value={deliverySlot}
-                      onChange={(e) => setDeliverySlot(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
-                    >
-                      {availableSlots.map((slot) => (
-                        <option key={slot} value={slot}>{slot}</option>
-                      ))}
-                    </select>
-                    {storeSettings.sameDayPaused ? (
-                      <p className="text-[11px] text-amber-800">
-                        Today slots are full — earliest delivery starts tomorrow morning.
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-emerald-800">
-                        Same-day delivery upon order confirmation.
-                      </p>
-                    )}
+                  {/* Delivery Slot & Cutoff Time */}
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-stone-800 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-stone-500" />
+                        <span>{deliveryMode === 'pickup' ? 'Pickup Time Slot' : 'Delivery Time Slot'}</span>
+                      </label>
+                      <select
+                        value={deliverySlot}
+                        onChange={(e) => setDeliverySlot(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                      >
+                        {availableSlots.map((slot) => (
+                          <option key={slot} value={slot}>{slot}</option>
+                        ))}
+                      </select>
+                      {storeSettings.sameDayPaused ? (
+                        <p className="text-[11px] text-amber-800">
+                          Today slots are full — earliest delivery starts tomorrow morning.
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-emerald-800">
+                          Same-day delivery upon order confirmation.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-stone-800 block">
+                        {deliveryMode === 'pickup'
+                          ? 'Till what time will you pick up?'
+                          : 'Till what time do you want delivery?'}
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DELIVER_BY_PRESETS.map((preset) => {
+                          const isActive = !useCustomDeliverBy && deliverByTime === preset.value;
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setUseCustomDeliverBy(false);
+                                setDeliverByTime(preset.value);
+                              }}
+                              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                                  : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseCustomDeliverBy(true);
+                            if (!deliverByTime) setDeliverByTime('18:30');
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                            useCustomDeliverBy
+                              ? 'bg-[#06281E] border-[#06281E] text-[#F5E1B5]'
+                              : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                          }`}
+                        >
+                          Exact time
+                        </button>
+                      </div>
+                      {useCustomDeliverBy && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="time"
+                            value={deliverByTime}
+                            onChange={(e) => setDeliverByTime(e.target.value)}
+                            aria-label={deliveryMode === 'pickup' ? 'Pickup cutoff time' : 'Delivery cutoff time'}
+                            className="px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
+                          />
+                          {formatTime24To12(deliverByTime) && (
+                            <span className="text-xs font-semibold text-emerald-900">
+                              {deliveryMode === 'pickup' ? 'Pickup by' : 'Deliver by'}{' '}
+                              {formatTime24To12(deliverByTime)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Notes / Instructions */}

@@ -113,6 +113,7 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
     const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
     const paymentLabel = body.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment';
     const modeLabel = body.deliveryMode === 'pickup' ? 'Store Pickup' : 'Delivery';
+    const deliverySlot = cleanText(body.deliverySlot, 120);
     const area = cleanText(body.areaLabel, 140);
     const rawMapUrl = typeof body.deliveryMapUrl === 'string' ? body.deliveryMapUrl.trim() : '';
     const mapUrl = /^https:\/\/www\.google\.com\/maps\?q=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(rawMapUrl)
@@ -130,6 +131,7 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
       `Total: Rs ${grandTotal.toLocaleString('en-IN')} (${itemCount} items)`,
       `Payment: ${paymentLabel}`,
       `Mode: ${modeLabel}${area ? ` - ${area}` : ''}`,
+      deliverySlot ? `Time: ${deliverySlot}` : '',
       distanceLabel ? `Distance: ${distanceLabel}` : '',
       mapUrl ? `Map: ${mapUrl}` : '',
       `Customer: ${customerName} (${customerPhone})`,

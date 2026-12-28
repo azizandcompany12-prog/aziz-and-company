@@ -1053,6 +1053,7 @@ export default function App() {
       grandTotal: orderWithUser.grandTotal,
       paymentMethod: orderWithUser.paymentMethod,
       deliveryMode: orderWithUser.deliveryMode,
+      deliverySlot: orderWithUser.deliverySlot,
       areaLabel: orderWithUser.areaLabel || orderWithUser.customerAddress || '',
       deliveryMapUrl: orderWithUser.deliveryMapUrl || '',
       deliveryDistanceKm: orderWithUser.deliveryDistanceKm,
