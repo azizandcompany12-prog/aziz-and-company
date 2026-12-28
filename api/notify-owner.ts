@@ -167,11 +167,45 @@ async function sendViaMetaCloudApi(
   ownerPhone: string,
   token: string,
   phoneNumberId: string,
-  text: string
+  text: string,
+  templateName?: string,
+  templateLang = 'en_US'
 ): Promise<boolean> {
+  if (!/^\d{5,25}$/.test(phoneNumberId)) {
+    console.warn('notify-owner Meta skipped: WHATSAPP_PHONE_NUMBER_ID must be a numeric Meta WhatsApp Phone Number ID');
+    return false;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
+    const bodyPayload = templateName
+      ? {
+          messaging_product: 'whatsapp',
+          to: ownerPhone,
+          type: 'template',
+          template: {
+            name: templateName,
+            language: { code: templateLang || 'en_US' },
+            ...(templateName !== 'hello_world'
+              ? {
+                  components: [
+                    {
+                      type: 'body',
+                      parameters: [{ type: 'text', text: text.replace(/\n+/g, ' | ').slice(0, 1000) }],
+                    },
+                  ],
+                }
+              : {}),
+          },
+        }
+      : {
+          messaging_product: 'whatsapp',
+          to: ownerPhone,
+          type: 'text',
+          text: { body: text },
+        };
+
     const res = await fetch(
       `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`,
       {
@@ -180,16 +214,16 @@ async function sendViaMetaCloudApi(
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: ownerPhone,
-          type: 'text',
-          text: { body: text },
-        }),
+        body: JSON.stringify(bodyPayload),
         signal: controller.signal,
       }
     );
-    return res.ok;
+    const respText = (await res.text().catch(() => '')).slice(0, 400);
+    if (!res.ok) {
+      console.warn('notify-owner Meta rejected:', res.status, respText);
+      return false;
+    }
+    return true;
   } finally {
     clearTimeout(timer);
   }
@@ -295,9 +329,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const telegramToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const telegramChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
-  const ownerPhone = (process.env.OWNER_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+  const rawOwnerPhone = (process.env.OWNER_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+  const ownerPhone = rawOwnerPhone.length === 10 ? `91${rawOwnerPhone}` : rawOwnerPhone;
   const metaToken = (process.env.WHATSAPP_CLOUD_TOKEN || '').trim();
   const metaPhoneId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const rawTemplateName = (process.env.WHATSAPP_TEMPLATE_NAME || '').trim().toLowerCase();
+  const metaTemplateName = /^[a-z0-9_]{1,64}$/.test(rawTemplateName) ? rawTemplateName : undefined;
+  const rawTemplateLang = (process.env.WHATSAPP_TEMPLATE_LANG || '').trim();
+  const metaTemplateLang = /^[a-z]{2}(?:_[A-Z]{2})?$/.test(rawTemplateLang) ? rawTemplateLang : 'en_US';
   const callMeBotKey = (process.env.CALLMEBOT_API_KEY || '').trim();
 
   const hasTelegram = Boolean(telegramToken && telegramChatId);
@@ -305,6 +344,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const hasCallMeBot = Boolean(ownerPhone && callMeBotKey);
 
   if (!hasTelegram && !hasMetaWhatsApp && !hasCallMeBot) {
+    console.info('notify-owner skipped: not_configured', {
+      hasTelegramToken: Boolean(telegramToken),
+      hasTelegramChatId: Boolean(telegramChatId),
+      hasOwnerPhone: Boolean(ownerPhone),
+      hasMetaToken: Boolean(metaToken),
+      hasMetaPhoneId: Boolean(metaPhoneId),
+      hasCallMeBotKey: Boolean(callMeBotKey),
+    });
     sendJson(res, 200, { ok: true, sent: false, reason: 'not_configured' });
     return;
   }
@@ -314,7 +361,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     tasks.push(sendViaTelegram(telegramToken, telegramChatId, message));
   }
   if (hasMetaWhatsApp) {
-    tasks.push(sendViaMetaCloudApi(ownerPhone, metaToken, metaPhoneId, message));
+    tasks.push(
+      sendViaMetaCloudApi(
+        ownerPhone,
+        metaToken,
+        metaPhoneId,
+        message,
+        metaTemplateName,
+        metaTemplateLang
+      )
+    );
   } else if (hasCallMeBot) {
     tasks.push(sendViaCallMeBot(ownerPhone, callMeBotKey, message));
   }
@@ -332,6 +388,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     }
   }
+
+  console.info('notify-owner result:', {
+    event: String(body.event || ''),
+    sentCount,
+    failed,
+    usedTemplate: Boolean(metaTemplateName),
+  });
 
   sendJson(res, 200, {
     ok: true,
