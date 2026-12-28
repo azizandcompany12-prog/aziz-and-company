@@ -841,7 +841,7 @@ export default function App() {
       if (getCancelRemainingMs(order) <= 0) {
         return {
           ok: false,
-          errorMessage: 'The 15-minute cancellation window has ended. Please call +91 97043 79729.',
+          errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
         };
       }
 
@@ -882,13 +882,13 @@ export default function App() {
             if (res.reason === 'missing_rpc') {
               return {
                 ok: false,
-                errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 97043 79729.',
+                errorMessage: 'Online cancellation needs the latest Supabase SQL update. Please call +91 74161 88179.',
               };
             }
             if (res.reason === 'error') {
               return {
                 ok: false,
-                errorMessage: 'Could not reach the store right now. Please try again or call +91 97043 79729.',
+                errorMessage: 'Could not reach the store right now. Please try again or call +91 74161 88179.',
               };
             }
             return res;
@@ -1535,7 +1535,7 @@ export default function App() {
         <div className="no-print bg-amber-100 border-b border-amber-200 text-amber-950 px-3 sm:px-6 h-9 flex items-center justify-between gap-3 text-xs font-medium">
           <span className="truncate mx-auto">
             {storeSettings.onlineOrderingPaused
-              ? 'Online ordering is temporarily paused — please call +91 97043 79729 or visit our Alinagar store.'
+              ? 'Online ordering is temporarily paused — please call +91 74161 88179 or visit our Alinagar store.'
               : storeSettings.noticeBanner}
           </span>
           <button

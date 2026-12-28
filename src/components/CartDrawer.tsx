@@ -308,7 +308,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               <div className="flex items-center gap-1.5">
                 <a
-                  href="tel:+919704379729"
+                  href="tel:+917416188179"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-300 hover:border-[#06281E] text-xs font-bold text-[#06281E] transition-colors whitespace-nowrap"
                 >
                   <Phone className="w-3.5 h-3.5" />
@@ -907,7 +907,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     Browse Store
                   </button>
                   <a
-                    href="tel:+919704379729"
+                    href="tel:+917416188179"
                     className="px-4 py-2.5 rounded-lg border border-stone-300 bg-white text-stone-800 text-xs font-semibold hover:bg-stone-50 transition-colors inline-flex items-center gap-1.5"
                   >
                     <Phone className="w-3.5 h-3.5 text-emerald-800" />

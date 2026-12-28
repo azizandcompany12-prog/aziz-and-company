@@ -64,8 +64,8 @@ export const ContactPage: React.FC<ContactPageProps> = React.memo(({ onShopDaily
               </div>
               <div className="space-y-2">
                 <h2 className="font-bold text-stone-900 text-sm">Phone, WhatsApp &amp; Social</h2>
-                <a href="tel:+919704379729" className="block text-base font-mono font-bold text-[#06281E] hover:underline">
-                  +91 97043 79729
+                <a href="tel:+917416188179" className="block text-base font-mono font-bold text-[#06281E] hover:underline">
+                  +91 74161 88179
                 </a>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <a

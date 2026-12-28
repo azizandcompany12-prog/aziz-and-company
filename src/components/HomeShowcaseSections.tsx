@@ -473,7 +473,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
               </h2>
             </div>
             <a
-              href="tel:+919704379729"
+              href="tel:+917416188179"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border-2 border-stone-300 hover:border-[#06281E] text-xs sm:text-sm font-bold text-[#06281E] transition-colors whitespace-nowrap"
             >
               <Phone className="w-4 h-4 text-[#06281E]" />

@@ -97,8 +97,8 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-1" />
                 <div className="space-y-1.5">
                   <strong className="text-white block">Daily Order &amp; Event Line:</strong>
-                  <a href="tel:+919704379729" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
-                    +91 97043 79729
+                  <a href="tel:+917416188179" className="block hover:text-amber-400 transition-colors font-mono font-semibold">
+                    +91 74161 88179
                   </a>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <a

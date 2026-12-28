@@ -363,7 +363,7 @@ export const LegalPage: React.FC<LegalPageProps> = React.memo(({
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#06281E] shrink-0" />
-                  <a href="tel:+919704379729" className="font-mono font-bold hover:underline">
+                  <a href="tel:+917416188179" className="font-mono font-bold hover:underline">
                     {SHOP_INFO.phones[0]}
                   </a>
                 </div>

@@ -203,7 +203,7 @@ export async function startRazorpayPayment(
                 ok: false,
                 errorMessage:
                   verifyData.error ||
-                  'Payment verification failed. If money was deducted, please call +91 97043 79729.',
+                  'Payment verification failed. If money was deducted, please call +91 74161 88179.',
               });
               return;
             }
@@ -218,7 +218,7 @@ export async function startRazorpayPayment(
             finish({
               ok: false,
               errorMessage:
-                'Network error while confirming payment. If money was deducted, please call +91 97043 79729.',
+                'Network error while confirming payment. If money was deducted, please call +91 74161 88179.',
             });
           }
         })();

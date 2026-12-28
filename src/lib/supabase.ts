@@ -595,7 +595,7 @@ export async function cancelCustomerOrderInCloud(
     return {
       ok: false,
       reason: 'expired',
-      errorMessage: 'The 15-minute cancellation window has ended. Please call +91 97043 79729.',
+      errorMessage: 'The 15-minute cancellation window has ended. Please call +91 74161 88179.',
     };
   }
   if (result?.reason === 'started') {
@@ -608,7 +608,7 @@ export async function cancelCustomerOrderInCloud(
   return {
     ok: false,
     reason: 'not_found',
-    errorMessage: 'Could not verify this order for cancellation. Please call +91 97043 79729.',
+    errorMessage: 'Could not verify this order for cancellation. Please call +91 74161 88179.',
   };
 }
 

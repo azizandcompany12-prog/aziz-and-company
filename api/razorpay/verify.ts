@@ -226,7 +226,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     ) {
       sendJson(res, 400, {
         verified: false,
-        error: 'Payment is not yet completed with Razorpay. If money was deducted, please call +91 97043 79729.',
+        error: 'Payment is not yet completed with Razorpay. If money was deducted, please call +91 74161 88179.',
       });
       return;
     }
@@ -242,7 +242,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } catch {
     sendJson(res, 502, {
       verified: false,
-      error: 'Could not confirm payment status with Razorpay right now. Please contact +91 97043 79729.',
+      error: 'Could not confirm payment status with Razorpay right now. Please contact +91 74161 88179.',
     });
   }
 }

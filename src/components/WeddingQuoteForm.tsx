@@ -429,7 +429,7 @@ export const WeddingQuoteForm: React.FC<WeddingQuoteFormProps> = React.memo(({
                     required
                     value={formData.phoneNumber}
                     onChange={handleChange}
-                    placeholder="e.g. +91 97043 79729"
+                    placeholder="e.g. +91 74161 88179"
                     className="w-full pl-10 pr-4 py-3 text-sm font-mono bg-stone-50 border-2 border-stone-300 rounded-xl focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                   />
                 </div>
