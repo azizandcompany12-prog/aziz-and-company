@@ -34,10 +34,23 @@ import {
   XCircle,
   MessageSquare,
   ZoomIn,
-  Film
+  Film,
+  Bell,
+  Volume2,
+  VolumeX,
+  Star
 } from 'lucide-react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
-import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreSettings, WeddingQuoteRecord } from '../types';
+import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
+import {
+  getBrowserNotificationState,
+  playOrderAlertChime,
+  readOwnerAlertPrefs,
+  requestBrowserNotificationPermission,
+  saveOwnerAlertPrefs,
+  sendBrowserOrderNotification,
+  unlockOwnerAlertAudio,
+} from '../lib/ownerAlerts';
 import {
   DEFAULT_STORE_SETTINGS,
   SHOP_INFO,
@@ -81,9 +94,11 @@ interface OwnerDashboardModalProps {
   onAddProduct: (product: Product) => void;
   onDeleteCustomProduct: (productId: string) => void;
   onResetCatalog: () => void;
+  reviews?: StoreReview[];
+  onDeleteReview?: (reviewId: string) => void;
 }
 
-type DashboardTab = 'overview' | 'orders' | 'quotes' | 'catalog' | 'settings';
+type DashboardTab = 'overview' | 'orders' | 'quotes' | 'catalog' | 'reviews' | 'settings';
 type CatalogViewMode = 'list' | 'sheet';
 
 interface RateDraft {
@@ -176,7 +191,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   onBatchUpdateProducts,
   onAddProduct,
   onDeleteCustomProduct,
-  onResetCatalog
+  onResetCatalog,
+  reviews = [],
+  onDeleteReview
 }) => {
   const [pinUnlocked, setPinUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -188,6 +205,15 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [alertPrefs, setAlertPrefs] = useState(() => readOwnerAlertPrefs());
+  const [notifPerm, setNotifPerm] = useState(() => getBrowserNotificationState());
+  const [testingAlerts, setTestingAlerts] = useState(false);
+  const [testAlertStatus, setTestAlertStatus] = useState<{
+    telegram?: { status: string; detail: string };
+    whatsapp?: { status: string; detail: string };
+    browser?: string;
+    error?: string;
+  } | null>(null);
 
   const isCloudAuthMode = isSupabaseConfigured;
   const isAuthorizedOwner = isCloudAuthMode ? isOwnerEmail(ownerEmail) : pinUnlocked;
@@ -1429,7 +1455,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
                     { id: 'quotes', label: `Quotes (${quotes.length})`, icon: FileText },
                     { id: 'catalog', label: `Rates (${products.length})`, icon: Package },
-                    { id: 'settings', label: 'Settings', icon: Settings }
+                    { id: 'reviews', label: `Reviews (${reviews.length})`, icon: Star },
+                    { id: 'settings', label: 'Alerts & Settings', icon: Settings }
                   ] as const
                 ).map((tab) => {
                   const Icon = tab.icon;
@@ -2000,6 +2027,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                     </span>
                                   )}
                                 </div>
+                                {order.status === 'Cancelled' && order.cancellationReason && (
+                                  <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-md px-2 py-0.5">
+                                    <span>Reason: {order.cancellationReason}</span>
+                                  </div>
+                                )}
                                 <div className="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                   <span>{new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                                   <span>·</span>
@@ -3190,9 +3222,222 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 </div>
               )}
 
+              {/* REVIEWS TAB */}
+              {activeTab === 'reviews' && (
+                <div className="max-w-3xl space-y-4">
+                  <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-1">
+                    <h3 className="font-serif text-lg font-bold text-stone-900">
+                      Customer Reviews ({reviews.length})
+                    </h3>
+                    <p className="text-xs text-stone-500">
+                      Real customer reviews submitted on the homepage appear automatically here. Remove any starter sample review once real reviews come in.
+                    </p>
+                  </div>
+
+                  {reviews.length === 0 ? (
+                    <div className="bg-white rounded-xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+                      No reviews currently displayed.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {reviews.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="bg-white rounded-xl border border-stone-200 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-bold text-stone-900">{rev.authorName}</span>
+                              {rev.area && <span className="text-stone-500">· {rev.area}</span>}
+                              <span className="text-stone-400">· {rev.orderType}</span>
+                              {rev.isStarter && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                  Starter sample
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className={`w-3.5 h-3.5 ${
+                                    n <= rev.rating ? 'text-[#C59B27] fill-[#C59B27]' : 'text-stone-200'
+                                  }`}
+                                />
+                              ))}
+                              <span className="ml-2 text-[11px] text-stone-400">
+                                {new Date(rev.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                              </span>
+                            </div>
+                            <p className="text-xs text-stone-700 leading-relaxed">“{rev.comment}”</p>
+                          </div>
+
+                          {onDeleteReview && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteReview(rev.id);
+                                flashFeedback('Review removed');
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer self-start"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* SETTINGS TAB */}
               {activeTab === 'settings' && (
                 <div className="max-w-2xl space-y-5">
+                  {/* Live Order Alerts & Diagnostics Card */}
+                  <div className="bg-white rounded-xl border-2 border-[#06281E]/25 p-5 space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#06281E] text-[#F5E1B5] flex items-center justify-center shrink-0">
+                        <Bell className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif text-base font-bold text-stone-900">
+                          Instant Order Alerts (Sound + Phone + Telegram/WhatsApp)
+                        </h3>
+                        <p className="text-xs text-stone-600 mt-0.5">
+                          Keep this site signed in on your phone or shop PC—you’ll hear a loud shop bell chime and get a system popup even if you are in another app or tab.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          unlockOwnerAlertAudio();
+                          const next = { ...alertPrefs, soundEnabled: !alertPrefs.soundEnabled };
+                          setAlertPrefs(next);
+                          saveOwnerAlertPrefs(next);
+                          if (next.soundEnabled) playOrderAlertChime('order');
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          alertPrefs.soundEnabled
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : 'bg-stone-50 border-stone-300 text-stone-600'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {alertPrefs.soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-700" /> : <VolumeX className="w-4 h-4" />}
+                          <span>Order Bell Sound</span>
+                        </span>
+                        <span className="text-[11px] uppercase">{alertPrefs.soundEnabled ? 'ON' : 'OFF'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          unlockOwnerAlertAudio();
+                          const perm = await requestBrowserNotificationPermission();
+                          setNotifPerm(perm);
+                          const next = { ...alertPrefs, browserEnabled: perm === 'granted' };
+                          setAlertPrefs(next);
+                          saveOwnerAlertPrefs(next);
+                          if (perm === 'granted') {
+                            sendBrowserOrderNotification('Aziz&co. Alerts Active', 'You will get popups here whenever a new order arrives.');
+                          }
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          notifPerm === 'granted'
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : notifPerm === 'denied'
+                              ? 'bg-rose-50 border-rose-200 text-rose-800'
+                              : 'bg-amber-50 border-amber-300 text-amber-950'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Bell className="w-4 h-4" />
+                          <span>Phone/PC Popups</span>
+                        </span>
+                        <span className="text-[11px] uppercase">
+                          {notifPerm === 'granted' ? 'ON' : notifPerm === 'denied' ? 'BLOCKED' : notifPerm === 'unsupported' ? 'N/A' : 'ENABLE'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          unlockOwnerAlertAudio();
+                          playOrderAlertChime('order');
+                        }}
+                        className="px-3.5 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-800 cursor-pointer"
+                      >
+                        Play Test Bell
+                      </button>
+                      <button
+                        type="button"
+                        disabled={testingAlerts}
+                        onClick={async () => {
+                          unlockOwnerAlertAudio();
+                          setTestingAlerts(true);
+                          setTestAlertStatus(null);
+                          playOrderAlertChime('order');
+                          const browserOk = sendBrowserOrderNotification(
+                            'Test Order Alert — Aziz&co.',
+                            'Sound & phone popup alerts are working!'
+                          );
+                          try {
+                            const resp = await fetch('/api/notify-owner', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ event: 'test_alert' }),
+                            });
+                            const data = await resp.json().catch(() => ({}));
+                            setTestAlertStatus({
+                              telegram: data?.channels?.telegram,
+                              whatsapp: data?.channels?.whatsapp,
+                              browser: browserOk ? 'Sent popup!' : notifPerm === 'denied' ? 'Blocked in browser settings' : 'Tap "Enable" above for popups',
+                            });
+                          } catch {
+                            setTestAlertStatus({
+                              browser: browserOk ? 'Sent popup!' : 'Not enabled yet',
+                              error: 'Could not reach alert server right now.',
+                            });
+                          } finally {
+                            setTestingAlerts(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] disabled:opacity-60 text-[#F5E1B5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {testingAlerts && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <span>{testingAlerts ? 'Testing...' : 'Send Test Alert (All Channels)'}</span>
+                      </button>
+                    </div>
+
+                    {testAlertStatus && (
+                      <div className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs space-y-1.5">
+                        {testAlertStatus.browser && (
+                          <div><strong>Phone/PC Popup:</strong> {testAlertStatus.browser}</div>
+                        )}
+                        {testAlertStatus.telegram && (
+                          <div className={testAlertStatus.telegram.status === 'sent' ? 'text-emerald-800' : 'text-amber-900'}>
+                            <strong>Telegram:</strong> {testAlertStatus.telegram.status.toUpperCase()} — {testAlertStatus.telegram.detail}
+                          </div>
+                        )}
+                        {testAlertStatus.whatsapp && (
+                          <div className={testAlertStatus.whatsapp.status === 'sent' ? 'text-emerald-800' : 'text-stone-700'}>
+                            <strong>WhatsApp:</strong> {testAlertStatus.whatsapp.status.toUpperCase()} — {testAlertStatus.whatsapp.detail}
+                          </div>
+                        )}
+                        {testAlertStatus.error && (
+                          <div className="text-rose-700">{testAlertStatus.error}</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   {/* GST & Discount Billing Controls */}
                   <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
                     <div>

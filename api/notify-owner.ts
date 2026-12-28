@@ -130,14 +130,18 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
     const customerName = cleanText(body.customerName, 80);
     const customerPhone = cleanText(body.customerPhone, 24);
     const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
+    const reason = cleanText(body.reason, 200);
     if (!id) return null;
     return [
       `ORDER CANCELLED - Aziz&co.`,
       `Order: ${id}`,
       `Amount: Rs ${grandTotal.toLocaleString('en-IN')}`,
       `Customer: ${customerName || 'Customer'}${customerPhone ? ` (${customerPhone})` : ''}`,
+      reason ? `Reason: ${reason}` : '',
       `Cancelled by customer within 15-min window.`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   if (event === 'quote_submitted') {
@@ -160,7 +164,37 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
       .join('\n');
   }
 
+  if (event === 'test_alert') {
+    return [
+      `TEST ALERT - Aziz&co.`,
+      `Instant order alerts are connected and working!`,
+      `Time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}`,
+    ].join('\n');
+  }
+
   return null;
+}
+
+interface ChannelResult {
+  ok: boolean;
+  detail: string;
+}
+
+function summarizeUpstreamError(status: number, body: string, channel: 'telegram' | 'meta' | 'callmebot'): string {
+  const lower = body.toLowerCase();
+  if (channel === 'telegram') {
+    if (status === 401 || lower.includes('unauthorized')) return 'Invalid TELEGRAM_BOT_TOKEN';
+    if (lower.includes('chat not found')) return 'Chat not found — open your bot in Telegram and tap Start once';
+    if (lower.includes('blocked by the user')) return 'Bot was blocked — unblock your bot in Telegram';
+    return `Telegram rejected (${status})`;
+  }
+  if (channel === 'meta') {
+    if (status === 401 || lower.includes('oauth') || lower.includes('token')) return 'Meta token invalid or expired';
+    if (lower.includes('131030')) return 'Number not in Meta test allowed recipients';
+    if (lower.includes('131047')) return 'Needs approved template outside 24h window';
+    return `Meta WhatsApp rejected (${status})`;
+  }
+  return `CallMeBot rejected (${status})`;
 }
 
 async function sendViaMetaCloudApi(
@@ -170,10 +204,10 @@ async function sendViaMetaCloudApi(
   text: string,
   templateName?: string,
   templateLang = 'en_US'
-): Promise<boolean> {
+): Promise<ChannelResult> {
   if (!/^\d{5,25}$/.test(phoneNumberId)) {
     console.warn('notify-owner Meta skipped: WHATSAPP_PHONE_NUMBER_ID must be a numeric Meta WhatsApp Phone Number ID');
-    return false;
+    return { ok: false, detail: 'WHATSAPP_PHONE_NUMBER_ID must be numeric' };
   }
 
   const controller = new AbortController();
@@ -221,9 +255,9 @@ async function sendViaMetaCloudApi(
     const respText = (await res.text().catch(() => '')).slice(0, 400);
     if (!res.ok) {
       console.warn('notify-owner Meta rejected:', res.status, respText);
-      return false;
+      return { ok: false, detail: summarizeUpstreamError(res.status, respText, 'meta') };
     }
-    return true;
+    return { ok: true, detail: 'Sent via Meta WhatsApp' };
   } finally {
     clearTimeout(timer);
   }
@@ -233,7 +267,7 @@ async function sendViaCallMeBot(
   ownerPhone: string,
   apiKey: string,
   text: string
-): Promise<boolean> {
+): Promise<ChannelResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {
@@ -245,9 +279,9 @@ async function sendViaCallMeBot(
     const textBody = (await res.text().catch(() => '')).slice(0, 200);
     if (!res.ok || /error|invalid|not activated|blocked/i.test(textBody)) {
       console.warn('notify-owner CallMeBot rejected:', res.status, textBody);
-      return false;
+      return { ok: false, detail: summarizeUpstreamError(res.status, textBody, 'callmebot') };
     }
-    return true;
+    return { ok: true, detail: 'Sent via CallMeBot WhatsApp' };
   } finally {
     clearTimeout(timer);
   }
@@ -257,14 +291,14 @@ async function sendViaTelegram(
   botToken: string,
   chatId: string,
   text: string
-): Promise<boolean> {
+): Promise<ChannelResult> {
   if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
     console.warn('notify-owner Telegram skipped: invalid token format');
-    return false;
+    return { ok: false, detail: 'TELEGRAM_BOT_TOKEN format looks wrong' };
   }
   if (!/^-?\d+$|^@[a-zA-Z0-9_]{5,}$/.test(chatId)) {
     console.warn('notify-owner Telegram skipped: invalid chat ID format');
-    return false;
+    return { ok: false, detail: 'TELEGRAM_CHAT_ID should be numeric' };
   }
 
   const controller = new AbortController();
@@ -286,9 +320,9 @@ async function sendViaTelegram(
     if (!res.ok) {
       const errBody = (await res.text().catch(() => '')).slice(0, 200);
       console.warn('notify-owner Telegram rejected:', res.status, errBody);
-      return false;
+      return { ok: false, detail: summarizeUpstreamError(res.status, errBody, 'telegram') };
     }
-    return true;
+    return { ok: true, detail: 'Sent to Telegram' };
   } finally {
     clearTimeout(timer);
   }
@@ -352,53 +386,75 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       hasMetaPhoneId: Boolean(metaPhoneId),
       hasCallMeBotKey: Boolean(callMeBotKey),
     });
-    sendJson(res, 200, { ok: true, sent: false, reason: 'not_configured' });
+    sendJson(res, 200, {
+      ok: true,
+      sent: false,
+      reason: 'not_configured',
+      channels: {
+        telegram: { status: 'not_configured', detail: 'Add TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Vercel' },
+        whatsapp: { status: 'not_configured', detail: 'Add CALLMEBOT_API_KEY or Meta Cloud API keys in Vercel' },
+      },
+    });
     return;
   }
 
-  const tasks: Promise<boolean>[] = [];
+  const tasks: { name: 'telegram' | 'whatsapp'; promise: Promise<ChannelResult> }[] = [];
   if (hasTelegram) {
-    tasks.push(sendViaTelegram(telegramToken, telegramChatId, message));
+    tasks.push({ name: 'telegram', promise: sendViaTelegram(telegramToken, telegramChatId, message) });
   }
   if (hasMetaWhatsApp) {
-    tasks.push(
-      sendViaMetaCloudApi(
+    tasks.push({
+      name: 'whatsapp',
+      promise: sendViaMetaCloudApi(
         ownerPhone,
         metaToken,
         metaPhoneId,
         message,
         metaTemplateName,
         metaTemplateLang
-      )
-    );
+      ),
+    });
   } else if (hasCallMeBot) {
-    tasks.push(sendViaCallMeBot(ownerPhone, callMeBotKey, message));
+    tasks.push({ name: 'whatsapp', promise: sendViaCallMeBot(ownerPhone, callMeBotKey, message) });
   }
 
-  const results = await Promise.allSettled(tasks);
+  const results = await Promise.allSettled(tasks.map((t) => t.promise));
+  const channels: Record<string, { status: 'sent' | 'failed' | 'not_configured'; detail: string }> = {
+    telegram: { status: 'not_configured', detail: 'Not configured' },
+    whatsapp: { status: 'not_configured', detail: 'Not configured' },
+  };
   let sentCount = 0;
   let failed = false;
-  for (const r of results) {
-    if (r.status === 'fulfilled' && r.value) {
-      sentCount += 1;
+
+  results.forEach((r, idx) => {
+    const channelName = tasks[idx].name;
+    if (r.status === 'fulfilled') {
+      channels[channelName] = {
+        status: r.value.ok ? 'sent' : 'failed',
+        detail: r.value.detail,
+      };
+      if (r.value.ok) sentCount += 1;
+      else failed = true;
     } else {
       failed = true;
-      if (r.status === 'rejected') {
-        console.error('notify-owner channel error:', r.reason instanceof Error ? r.reason.message : 'unknown');
-      }
+      channels[channelName] = { status: 'failed', detail: 'Network timeout or error' };
+      console.error('notify-owner channel error:', r.reason instanceof Error ? r.reason.message : 'unknown');
     }
-  }
+  });
 
   console.info('notify-owner result:', {
     event: String(body.event || ''),
     sentCount,
     failed,
     usedTemplate: Boolean(metaTemplateName),
+    telegramStatus: channels.telegram.status,
+    whatsappStatus: channels.whatsapp.status,
   });
 
   sendJson(res, 200, {
     ok: true,
     sent: sentCount > 0,
     ...(sentCount === 0 && failed ? { reason: 'upstream_error' } : {}),
+    channels,
   });
 }

@@ -7,6 +7,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { Header, HeaderPage } from './components/Header';
 import { Hero } from './components/Hero';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
+import { CustomerReviewsSection } from './components/CustomerReviewsSection';
 import { DailyNeedsGrid } from './components/DailyNeedsGrid';
 import { WeddingBulkSection } from './components/WeddingBulkSection';
 import { WeddingQuoteForm } from './components/WeddingQuoteForm';
@@ -19,10 +20,16 @@ import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
-import { Product, CartItem, CustomerProfile, Order, OrderStatus, StoreSettings, WeddingQuoteRecord } from './types';
+import { STARTER_REVIEWS } from './data/starterReviews';
+import { Product, CartItem, CustomerProfile, Order, OrderStatus, StoreReview, StoreSettings, WeddingQuoteRecord } from './types';
 import { CatalogFilter } from './lib/productSorting';
 import { getVariantOptionsForProduct } from './lib/productVariants';
 import { DEFAULT_STORE_SETTINGS, getCancelRemainingMs } from './lib/deliveryZone';
+import {
+  playOrderAlertChime,
+  readOwnerAlertPrefs,
+  sendBrowserOrderNotification,
+} from './lib/ownerAlerts';
 import type { User } from '@supabase/supabase-js';
 import {
   supabase,
@@ -33,6 +40,9 @@ import {
   fetchCustomerAccountData,
   upsertCustomerProfile,
   cancelCustomerOrderInCloud,
+  fetchStoreReviews,
+  submitStoreReview,
+  deleteStoreReviewInCloud,
   orderToRow,
   rowToOrder,
   quoteToRow,
@@ -40,7 +50,7 @@ import {
   rowToSettingsPatch,
   PublicStoreSettingsRow
 } from './lib/supabase';
-import { PackageCheck, Check, ShoppingBag, X } from 'lucide-react';
+import { PackageCheck, Check, ShoppingBag, X, Bell } from 'lucide-react';
 
 const OrdersModal = lazy(() => import('./components/OrdersModal').then((m) => ({ default: m.OrdersModal })));
 const LocationModal = lazy(() => import('./components/LocationModal').then((m) => ({ default: m.LocationModal })));
@@ -252,6 +262,34 @@ export default function App() {
     }
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [ownerAlertBanner, setOwnerAlertBanner] = useState<{
+    id: string;
+    title: string;
+    body: string;
+    kind: 'order' | 'quote' | 'cancel';
+  } | null>(null);
+  const seenOwnerAlertIdsRef = useRef<Set<string>>(new Set());
+
+  // Customer Reviews (starter reviews + real Supabase/local submissions)
+  const [cloudReviews, setCloudReviews] = useState<StoreReview[]>([]);
+  const [localReviews, setLocalReviews] = useState<StoreReview[]>(() => {
+    try {
+      const raw = localStorage.getItem('az_store_reviews_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [hiddenStarterReviewIds, setHiddenStarterReviewIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('az_hidden_starter_reviews_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Quote form state prefill from estimator / photo scanner
   const [quotePrefillText, setQuotePrefillText] = useState<string>('');
@@ -482,6 +520,149 @@ export default function App() {
   }, []);
 
   // Load & subscribe to live orders/quotes when the authorized owner signs in
+  const triggerOwnerLiveAlert = useCallback(
+    (kind: 'order' | 'quote' | 'cancel', key: string, title: string, body: string) => {
+      if (seenOwnerAlertIdsRef.current.has(key)) return;
+      seenOwnerAlertIdsRef.current.add(key);
+      if (seenOwnerAlertIdsRef.current.size > 200) {
+        seenOwnerAlertIdsRef.current.clear();
+        seenOwnerAlertIdsRef.current.add(key);
+      }
+
+      const prefs = readOwnerAlertPrefs();
+      if (prefs.soundEnabled) {
+        playOrderAlertChime(kind);
+      }
+      if (prefs.browserEnabled) {
+        sendBrowserOrderNotification(title, body, key, () => {
+          setIsOwnerModalOpen(true);
+          setOwnerAlertBanner(null);
+        });
+      }
+      setOwnerAlertBanner({ id: key, title, body, kind });
+      showToast(`${title} · ${body}`);
+    },
+    [showToast]
+  );
+
+  // Blink browser tab title when owner has an unread live order alert
+  useEffect(() => {
+    if (!ownerAlertBanner) return;
+    const originalTitle = document.title;
+    let toggle = false;
+    const interval = window.setInterval(() => {
+      toggle = !toggle;
+      document.title = toggle ? `🔔 ${ownerAlertBanner.title}` : originalTitle;
+    }, 1100);
+    const clearOnFocus = () => {
+      document.title = originalTitle;
+    };
+    window.addEventListener('focus', clearOnFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', clearOnFocus);
+      document.title = originalTitle;
+    };
+  }, [ownerAlertBanner]);
+
+  // Load public customer reviews (with realtime sync)
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    fetchStoreReviews().then((res) => {
+      if (active && res.ready) {
+        setCloudReviews(res.reviews);
+      }
+    });
+    const revChannel = supabase
+      .channel('az-public-reviews')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'store_reviews' },
+        () => {
+          fetchStoreReviews().then((res) => {
+            if (active && res.ready) setCloudReviews(res.reviews);
+          });
+        }
+      )
+      .subscribe();
+    return () => {
+      active = false;
+      supabase?.removeChannel(revChannel);
+    };
+  }, []);
+
+  const allReviews = useMemo<StoreReview[]>(() => {
+    const merged = new Map<string, StoreReview>();
+    for (const r of cloudReviews) merged.set(r.id, r);
+    for (const r of localReviews) {
+      if (!merged.has(r.id)) merged.set(r.id, r);
+    }
+    for (const r of STARTER_REVIEWS) {
+      if (!hiddenStarterReviewIds.includes(r.id) && !merged.has(r.id)) {
+        merged.set(r.id, r);
+      }
+    }
+    return Array.from(merged.values()).sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    );
+  }, [cloudReviews, localReviews, hiddenStarterReviewIds]);
+
+  const handleSubmitReview = useCallback(
+    async (review: Omit<StoreReview, 'isStarter'>): Promise<{ ok: boolean; errorMessage?: string }> => {
+      const entry: StoreReview = { ...review, isStarter: false };
+      setLocalReviews((prev) => {
+        const next = [entry, ...prev].slice(0, 50);
+        try {
+          localStorage.setItem('az_store_reviews_v1', JSON.stringify(next));
+        } catch {
+          // ignore storage error
+        }
+        return next;
+      });
+      if (supabase) {
+        const res = await submitStoreReview(review);
+        if (res.ok) {
+          setCloudReviews((prev) => (prev.some((r) => r.id === entry.id) ? prev : [entry, ...prev]));
+        }
+      }
+      showToast('Thank you for your review!');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const handleDeleteReview = useCallback(
+    (reviewId: string) => {
+      if (reviewId.startsWith('starter-')) {
+        setHiddenStarterReviewIds((prev) => {
+          const next = Array.from(new Set([...prev, reviewId]));
+          try {
+            localStorage.setItem('az_hidden_starter_reviews_v1', JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        return;
+      }
+      setLocalReviews((prev) => {
+        const next = prev.filter((r) => r.id !== reviewId);
+        try {
+          localStorage.setItem('az_store_reviews_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setCloudReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      if (supabase) {
+        void deleteStoreReviewInCloud(reviewId);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     if (!supabase || !isOwnerEmail(ownerEmail)) {
       setCloudOrders([]);
@@ -500,7 +681,12 @@ export default function App() {
           if (!payload.new) return;
           const incoming = rowToOrder(payload.new as any);
           setCloudOrders((prev) => (prev.some((o) => o.id === incoming.id) ? prev : [incoming, ...prev]));
-          showToast(`New order ${incoming.id} (₹${incoming.grandTotal.toLocaleString('en-IN')})`);
+          triggerOwnerLiveAlert(
+            'order',
+            `order-${incoming.id}`,
+            `New Order ${incoming.id}`,
+            `₹${incoming.grandTotal.toLocaleString('en-IN')} · ${incoming.customerName}`
+          );
         }
       )
       .on(
@@ -510,6 +696,16 @@ export default function App() {
           if (!payload.new) return;
           const updated = rowToOrder(payload.new as any);
           setCloudOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+          if (updated.status === 'Cancelled' && updated.cancelledBy === 'customer') {
+            triggerOwnerLiveAlert(
+              'cancel',
+              `cancel-${updated.id}`,
+              `Order Cancelled ${updated.id}`,
+              updated.cancellationReason
+                ? `${updated.customerName} · ${updated.cancellationReason}`
+                : `${updated.customerName} cancelled order`
+            );
+          }
         }
       )
       .on(
@@ -519,7 +715,12 @@ export default function App() {
           if (!payload.new) return;
           const incoming = rowToQuote(payload.new as any);
           setCloudQuotes((prev) => (prev.some((q) => q.id === incoming.id) ? prev : [incoming, ...prev]));
-          showToast(`New event quote ${incoming.id}`);
+          triggerOwnerLiveAlert(
+            'quote',
+            `quote-${incoming.id}`,
+            `New Event Quote ${incoming.id}`,
+            `${incoming.fullName} · ${incoming.guestCount} guests`
+          );
         }
       )
       .on(
@@ -536,7 +737,7 @@ export default function App() {
     return () => {
       supabase?.removeChannel(ownerChannel);
     };
-  }, [ownerEmail, fetchOwnerCloudData, showToast]);
+  }, [ownerEmail, fetchOwnerCloudData, triggerOwnerLiveAlert]);
 
   // Guaranteed live refresh while Owner Dashboard is open (covers dropped Realtime sockets)
   useEffect(() => {
@@ -831,7 +1032,8 @@ export default function App() {
   };
 
   const handleCancelOrder = useCallback(
-    async (order: Order): Promise<{ ok: boolean; errorMessage?: string }> => {
+    async (order: Order, reason = ''): Promise<{ ok: boolean; errorMessage?: string }> => {
+      const cleanReason = reason.trim().slice(0, 240);
       if (order.status !== 'Confirmed') {
         return {
           ok: false,
@@ -854,13 +1056,13 @@ export default function App() {
         }
 
         if (cloudSaved) {
-          let res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
+          let res = await cancelCustomerOrderInCloud(order.id, order.customerPhone, cleanReason);
           // Retry once shortly after if the order was just placed
           if (!res.ok && res.reason === 'not_found') {
             const ageMs = Date.now() - Date.parse(order.createdAt);
             if (!Number.isNaN(ageMs) && ageMs < 20_000) {
               await new Promise((resolve) => window.setTimeout(resolve, 1200));
-              res = await cancelCustomerOrderInCloud(order.id, order.customerPhone);
+              res = await cancelCustomerOrderInCloud(order.id, order.customerPhone, cleanReason);
             }
           }
 
@@ -868,7 +1070,12 @@ export default function App() {
             const cancelledAtIso = new Date().toISOString();
             const direct = await supabase
               .from('orders')
-              .update({ status: 'Cancelled', cancelled_at: cancelledAtIso, cancelled_by: 'customer' })
+              .update({
+                status: 'Cancelled',
+                cancelled_at: cancelledAtIso,
+                cancelled_by: 'customer',
+                ...(cleanReason ? { cancellation_reason: cleanReason } : {}),
+              })
               .eq('id', order.id);
             if (!direct.error) {
               res = { ok: true };
@@ -900,7 +1107,13 @@ export default function App() {
       const applyCancel = (list: Order[]) =>
         list.map((o) =>
           o.id === order.id
-            ? { ...o, status: 'Cancelled' as OrderStatus, cancelledAt, cancelledBy: 'customer' as const }
+            ? {
+                ...o,
+                status: 'Cancelled' as OrderStatus,
+                cancelledAt,
+                cancelledBy: 'customer' as const,
+                ...(cleanReason ? { cancellationReason: cleanReason } : {}),
+              }
             : o
         );
       setOrders(applyCancel);
@@ -912,6 +1125,7 @@ export default function App() {
         customerName: order.customerName,
         customerPhone: order.customerPhone,
         grandTotal: order.grandTotal,
+        reason: cleanReason,
       });
       showToast(`Order ${order.id} cancelled`);
       return { ok: true };
@@ -1606,6 +1820,12 @@ export default function App() {
               onOpenContact={handleOpenContact}
               reelVideos={storeSettings.reelVideos || []}
             />
+            <CustomerReviewsSection
+              reviews={allReviews}
+              onSubmitReview={handleSubmitReview}
+              defaultName={customerProfile?.fullName || ''}
+              defaultArea={deliveryLocation}
+            />
           </>
         )}
 
@@ -1868,9 +2088,51 @@ export default function App() {
             onAddProduct={handleAddProduct}
             onDeleteCustomProduct={handleDeleteCustomProduct}
             onResetCatalog={handleResetCatalog}
+            reviews={allReviews}
+            onDeleteReview={handleDeleteReview}
           />
         )}
       </Suspense>
+
+      {/* Owner Live Order / Quote Alert Banner (visible on any page while signed in) */}
+      {ownerAlertBanner && isOwnerEmail(ownerEmail) && (
+        <div
+          role="alert"
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-24px)] max-w-md rounded-2xl shadow-2xl border-2 p-4 flex items-start justify-between gap-3 ${
+            ownerAlertBanner.kind === 'cancel'
+              ? 'bg-rose-950 text-white border-rose-400'
+              : 'bg-[#06281E] text-[#F5E1B5] border-[#EBC986]'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Bell className="w-5 h-5 shrink-0 mt-0.5 text-[#EBC986] animate-bounce" />
+            <div className="min-w-0">
+              <div className="font-bold text-sm truncate">{ownerAlertBanner.title}</div>
+              <div className="text-xs opacity-90 truncate">{ownerAlertBanner.body}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOwnerModalOpen(true);
+                setOwnerAlertBanner(null);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#EBC986] text-[#06281E] text-xs font-bold cursor-pointer hover:bg-[#f3d8a3]"
+            >
+              View
+            </button>
+            <button
+              type="button"
+              onClick={() => setOwnerAlertBanner(null)}
+              className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+              aria-label="Dismiss order alert"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification Alert */}
       {toastMessage && (

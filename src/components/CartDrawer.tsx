@@ -24,7 +24,7 @@ interface CartDrawerProps {
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
   onPlaceOrder: (order: Order) => void;
-  onCancelOrder?: (order: Order) => Promise<{ ok: boolean; errorMessage?: string }>;
+  onCancelOrder?: (order: Order, reason?: string) => Promise<{ ok: boolean; errorMessage?: string }>;
   onViewOrders: () => void;
 }
 
@@ -462,8 +462,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <OrderCancelControl
                     order={lastPlacedOrder}
                     compact
-                    onCancelOrder={async (ord) => {
-                      const res = await onCancelOrder(ord);
+                    onCancelOrder={async (ord, reason) => {
+                      const res = await onCancelOrder(ord, reason);
                       if (res.ok) {
                         setLastPlacedOrder((prev) =>
                           prev && prev.id === ord.id
@@ -472,6 +472,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 status: 'Cancelled',
                                 cancelledAt: new Date().toISOString(),
                                 cancelledBy: 'customer',
+                                cancellationReason: reason,
                               }
                             : prev
                         );

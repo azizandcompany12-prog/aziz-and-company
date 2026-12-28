@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Clock, XCircle, Loader2 } from 'lucide-react';
 import { Order } from '../types';
 import { formatCountdown, getCancelRemainingMs, SHOP_INFO } from '../lib/deliveryZone';
+import { CANCELLATION_REASONS } from '../data/starterReviews';
 
 interface OrderCancelControlProps {
   order: Order;
-  onCancelOrder: (order: Order) => Promise<{ ok: boolean; errorMessage?: string }>;
+  onCancelOrder: (order: Order, reason?: string) => Promise<{ ok: boolean; errorMessage?: string }>;
   compact?: boolean;
 }
 
@@ -16,12 +17,16 @@ export const OrderCancelControl: React.FC<OrderCancelControlProps> = React.memo(
 }) => {
   const [remainingMs, setRemainingMs] = useState<number>(() => getCancelRemainingMs(order));
   const [confirming, setConfirming] = useState(false);
+  const [selectedReason, setSelectedReason] = useState<string>('');
+  const [customReason, setCustomReason] = useState<string>('');
   const [cancelling, setCancelling] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setRemainingMs(getCancelRemainingMs(order));
     setConfirming(false);
+    setSelectedReason('');
+    setCustomReason('');
     setErrorMsg(null);
   }, [order.id, order.status, order.createdAt]);
 
@@ -52,8 +57,13 @@ export const OrderCancelControl: React.FC<OrderCancelControlProps> = React.memo(
             {order.cancelledBy === 'customer' ? ' by you' : order.cancelledBy === 'owner' ? ' by store' : ''}
           </span>
         </div>
+        {order.cancellationReason && (
+          <p className="text-[11px] text-rose-800 mt-1">
+            <span className="font-semibold">Reason:</span> {order.cancellationReason}
+          </p>
+        )}
         {order.cancelledAt && (
-          <p className="text-[11px] text-rose-700 mt-1">
+          <p className="text-[11px] text-rose-700 mt-0.5">
             Cancelled on {new Date(order.cancelledAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
           </p>
         )}
@@ -85,14 +95,26 @@ export const OrderCancelControl: React.FC<OrderCancelControlProps> = React.memo(
     );
   }
 
+  const finalReason =
+    selectedReason === 'Other'
+      ? customReason.trim() || 'Other'
+      : selectedReason;
+
   const handleConfirmCancel = async () => {
+    if (!selectedReason) {
+      setErrorMsg('Please select a quick reason for cancelling this order.');
+      return;
+    }
+    if (selectedReason === 'Other' && customReason.trim().length < 3) {
+      setErrorMsg('Please write a short reason (at least 3 letters).');
+      return;
+    }
     setCancelling(true);
     setErrorMsg(null);
-    const res = await onCancelOrder(order);
+    const res = await onCancelOrder(order, finalReason.slice(0, 240));
     setCancelling(false);
     if (!res.ok) {
       setErrorMsg(res.errorMessage || 'Could not cancel order right now.');
-      setConfirming(false);
     } else {
       setConfirming(false);
     }
@@ -125,27 +147,69 @@ export const OrderCancelControl: React.FC<OrderCancelControlProps> = React.memo(
           Cancel Order
         </button>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold text-stone-700 mr-1">
-            Are you sure?
-          </span>
-          <button
-            type="button"
-            disabled={cancelling}
-            onClick={handleConfirmCancel}
-            className="px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            {cancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{cancelling ? 'Cancelling...' : 'Yes, Cancel Order'}</span>
-          </button>
-          <button
-            type="button"
-            disabled={cancelling}
-            onClick={() => setConfirming(false)}
-            className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            Keep Order
-          </button>
+        <div className="space-y-2.5 pt-1 border-t border-amber-200/80">
+          <p className="text-[11px] font-bold text-stone-800">
+            Why are you cancelling this order?
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {CANCELLATION_REASONS.map((reason) => {
+              const active = selectedReason === reason;
+              return (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => {
+                    setSelectedReason(reason);
+                    setErrorMsg(null);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-rose-700 text-white border-rose-700'
+                      : 'bg-white text-stone-700 border-stone-300 hover:border-rose-400 hover:text-rose-800'
+                  }`}
+                >
+                  {reason}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedReason === 'Other' && (
+            <input
+              type="text"
+              value={customReason}
+              maxLength={200}
+              onChange={(e) => {
+                setCustomReason(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder="Write your short reason..."
+              className="w-full px-3 py-2 rounded-lg border border-stone-300 bg-white text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-rose-600"
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={handleConfirmCancel}
+              className="px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {cancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{cancelling ? 'Cancelling...' : 'Confirm Cancel'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => {
+                setConfirming(false);
+                setErrorMsg(null);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Keep Order
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -114,6 +114,18 @@ export interface Order {
   estimatedDelivery: string;
   cancelledAt?: string;
   cancelledBy?: 'customer' | 'owner';
+  cancellationReason?: string;
+}
+
+export interface StoreReview {
+  id: string;
+  authorName: string;
+  area?: string;
+  rating: number;
+  orderType: 'Daily Kirana' | 'Dry Fruits' | 'Function & Event Supply' | 'Wholesale Order';
+  comment: string;
+  createdAt: string;
+  isStarter?: boolean;
 }
 
 export type OfferPopupLinkPage = 'none' | 'daily' | 'functions' | 'budget' | 'quote';

@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { CustomerProfile, Order, OrderStatus, Product, ReelVideoItem, StoreSettings, WeddingQuoteRecord } from '../types';
+import { CustomerProfile, Order, OrderStatus, Product, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const supabasePublishableKey =
@@ -72,6 +72,7 @@ interface OrderRow {
   estimated_delivery: string;
   cancelled_at?: string | null;
   cancelled_by?: 'customer' | 'owner' | null;
+  cancellation_reason?: string | null;
 }
 
 export function orderToRow(
@@ -165,6 +166,7 @@ export function rowToOrder(row: OrderRow): Order {
     estimatedDelivery: row.estimated_delivery,
     cancelledAt: row.cancelled_at || undefined,
     cancelledBy: row.cancelled_by || undefined,
+    cancellationReason: row.cancellation_reason || undefined,
   };
 }
 
@@ -558,7 +560,8 @@ export async function upsertCustomerProfile(
 
 export async function cancelCustomerOrderInCloud(
   orderId: string,
-  customerPhone: string
+  customerPhone: string,
+  reason = ''
 ): Promise<{
   ok: boolean;
   reason?: 'expired' | 'started' | 'not_found' | 'missing_rpc' | 'error';
@@ -568,10 +571,26 @@ export async function cancelCustomerOrderInCloud(
     return { ok: true };
   }
   const cleanPhone = customerPhone.replace(/\D/g, '').slice(-10);
-  const { data, error } = await supabase.rpc('cancel_customer_order', {
+  const cleanReason = reason.trim().slice(0, 240);
+
+  let { data, error } = await supabase.rpc('cancel_customer_order', {
     p_order_id: orderId,
     p_order_phone: cleanPhone,
+    p_reason: cleanReason,
   });
+
+  // Fallback for older DB schema where cancel_customer_order only takes 2 args
+  if (error) {
+    const errText = (error.message || '').toLowerCase();
+    if (error.code === 'PGRST202' || errText.includes('p_reason') || errText.includes('could not find the function')) {
+      const retry = await supabase.rpc('cancel_customer_order', {
+        p_order_id: orderId,
+        p_order_phone: cleanPhone,
+      });
+      data = retry.data;
+      error = retry.error;
+    }
+  }
 
   if (error) {
     const msg = (error.message || '').toLowerCase();
@@ -610,5 +629,73 @@ export async function cancelCustomerOrderInCloud(
     reason: 'not_found',
     errorMessage: 'Could not verify this order for cancellation. Please call +91 74161 88179.',
   };
+}
+
+interface StoreReviewRow {
+  id: string;
+  author_name: string;
+  area: string | null;
+  rating: number;
+  order_type: StoreReview['orderType'];
+  comment: string;
+  created_at: string;
+}
+
+export async function fetchStoreReviews(): Promise<{ reviews: StoreReview[]; ready: boolean }> {
+  if (!supabase) return { reviews: [], ready: false };
+  const { data, error } = await supabase
+    .from('store_reviews')
+    .select('id, author_name, area, rating, order_type, comment, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error || !Array.isArray(data)) {
+    return { reviews: [], ready: false };
+  }
+
+  const reviews: StoreReview[] = data.map((r) => {
+    const row = r as StoreReviewRow;
+    return {
+      id: row.id,
+      authorName: row.author_name,
+      area: row.area || undefined,
+      rating: Math.max(1, Math.min(5, Math.round(Number(row.rating) || 5))),
+      orderType: row.order_type || 'Daily Kirana',
+      comment: row.comment,
+      createdAt: row.created_at,
+      isStarter: false,
+    };
+  });
+  return { reviews, ready: true };
+}
+
+export async function submitStoreReview(
+  review: Omit<StoreReview, 'isStarter'>
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!supabase) return { ok: true };
+  const { error } = await supabase.from('store_reviews').insert({
+    id: review.id,
+    author_name: review.authorName.trim().slice(0, 60),
+    area: review.area?.trim().slice(0, 60) || null,
+    rating: Math.max(1, Math.min(5, Math.round(review.rating))),
+    order_type: review.orderType,
+    comment: review.comment.trim().slice(0, 600),
+    created_at: review.createdAt,
+  });
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+  return { ok: true };
+}
+
+export async function deleteStoreReviewInCloud(
+  reviewId: string
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!supabase) return { ok: true };
+  const { error } = await supabase.from('store_reviews').delete().eq('id', reviewId);
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+  return { ok: true };
 }
 

@@ -12,7 +12,7 @@ interface OrdersModalProps {
   quotes: WeddingQuoteRecord[];
   activeTabDefault?: 'orders' | 'quotes';
   onRepeatOrder?: (order: Order) => void;
-  onCancelOrder?: (order: Order) => Promise<{ ok: boolean; errorMessage?: string }>;
+  onCancelOrder?: (order: Order, reason?: string) => Promise<{ ok: boolean; errorMessage?: string }>;
 }
 
 export const OrdersModal: React.FC<OrdersModalProps> = ({

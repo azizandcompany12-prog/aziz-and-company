@@ -544,5 +544,117 @@ create policy "Owner manages store reels"
   using (bucket_id = 'store-reels' and public.is_az_owner())
   with check (bucket_id = 'store-reels' and public.is_az_owner());
 
--- 14. Refresh PostgREST schema cache immediately
+-- 14. Order cancellation reason & updated RPC (safe to re-run)
+alter table public.orders add column if not exists cancellation_reason text;
+
+create or replace function public.cancel_customer_order(
+  p_order_id text,
+  p_order_phone text default '',
+  p_reason text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_uid uuid := auth.uid();
+  v_clean_input text := right(regexp_replace(coalesce(p_order_phone, ''), '\D', '', 'g'), 10);
+  v_clean_saved text;
+  v_reason text := left(trim(coalesce(p_reason, '')), 240);
+begin
+  select * into v_order
+  from public.orders
+  where id = p_order_id
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  v_clean_saved := right(regexp_replace(coalesce(v_order.customer_phone, ''), '\D', '', 'g'), 10);
+  if not (
+    public.is_az_owner()
+    or (v_order.user_id is not null and v_uid is not null and v_order.user_id = v_uid)
+    or (length(v_clean_input) = 10 and length(v_clean_saved) = 10 and v_clean_input = v_clean_saved)
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if v_order.status <> 'Confirmed' then
+    return jsonb_build_object('ok', false, 'reason', 'started');
+  end if;
+
+  if (now() - v_order.created_at) > interval '15 minutes' then
+    return jsonb_build_object('ok', false, 'reason', 'expired');
+  end if;
+
+  update public.orders
+  set status = 'Cancelled',
+      cancelled_at = now(),
+      cancelled_by = 'customer',
+      cancellation_reason = case when v_reason <> '' then v_reason else cancellation_reason end
+  where id = p_order_id;
+
+  return jsonb_build_object('ok', true, 'cancelled_at', now(), 'cancellation_reason', v_reason);
+end;
+$$;
+
+revoke all on function public.cancel_customer_order(text, text, text) from public;
+grant execute on function public.cancel_customer_order(text, text, text) to anon, authenticated;
+
+-- 15. Public Customer Reviews table (everyone reads & submits valid reviews; owner moderates)
+create table if not exists public.store_reviews (
+  id text primary key,
+  author_name text not null check (length(trim(author_name)) between 2 and 60),
+  area text check (area is null or length(area) <= 60),
+  rating integer not null check (rating between 1 and 5),
+  order_type text not null default 'Daily Kirana'
+    check (order_type in ('Daily Kirana', 'Dry Fruits', 'Function & Event Supply', 'Wholesale Order')),
+  comment text not null check (length(trim(comment)) between 8 and 600),
+  created_at timestamptz not null default now()
+);
+
+alter table public.store_reviews enable row level security;
+
+drop policy if exists "Public reads store reviews" on public.store_reviews;
+create policy "Public reads store reviews"
+  on public.store_reviews for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Public submits store reviews" on public.store_reviews;
+create policy "Public submits store reviews"
+  on public.store_reviews for insert
+  to anon, authenticated
+  with check (
+    length(trim(author_name)) between 2 and 60
+    and rating between 1 and 5
+    and length(trim(comment)) between 8 and 600
+    and length(coalesce(area, '')) <= 60
+  );
+
+drop policy if exists "Owner manages store reviews" on public.store_reviews;
+create policy "Owner manages store reviews"
+  on public.store_reviews for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+revoke all on table public.store_reviews from anon, authenticated;
+grant select, insert on table public.store_reviews to anon;
+grant select, insert, update, delete on table public.store_reviews to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'store_reviews'
+  ) then
+    alter publication supabase_realtime add table public.store_reviews;
+  end if;
+end $$;
+
+-- 16. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';
