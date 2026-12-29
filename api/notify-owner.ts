@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { sendNotification, setVapidDetails } from 'web-push';
 
 interface ApiRequest extends IncomingMessage {
   body?: unknown;
@@ -188,6 +189,178 @@ function formatOwnerAlertMessage(body: Record<string, unknown>): string | null {
   }
 
   return null;
+}
+
+interface PushPayload {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+}
+
+function formatOwnerPushPayload(body: Record<string, unknown>): PushPayload | null {
+  const event = String(body.event || '').trim();
+  if (event === 'order_placed') {
+    const id = cleanText(body.id, 40);
+    const customerName = cleanText(body.customerName, 80);
+    const itemCount = cleanNumber(body.itemCount, 1, 500);
+    const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
+    const modeLabel = body.deliveryMode === 'pickup' ? 'Pickup' : 'Delivery';
+    const deliverySlot = cleanText(body.deliverySlot, 60);
+    if (!id || !customerName) return null;
+    return {
+      title: `New Order ${id} — Rs ${grandTotal.toLocaleString('en-IN')}`,
+      body: `${customerName} · ${itemCount} item(s) · ${modeLabel}${deliverySlot ? ` · ${deliverySlot}` : ''}`,
+      tag: `order-${id}`,
+      url: '/?owner=orders',
+    };
+  }
+  if (event === 'order_cancelled') {
+    const id = cleanText(body.id, 40);
+    const customerName = cleanText(body.customerName, 80);
+    const grandTotal = cleanNumber(body.grandTotal, 0, 5_000_000);
+    const reason = cleanText(body.reason, 120);
+    if (!id) return null;
+    return {
+      title: `Order Cancelled ${id}`,
+      body: `${customerName || 'Customer'} · Rs ${grandTotal.toLocaleString('en-IN')}${reason ? ` · ${reason}` : ''}`,
+      tag: `cancel-${id}`,
+      url: '/?owner=orders',
+    };
+  }
+  if (event === 'quote_submitted') {
+    const id = cleanText(body.id, 40);
+    const fullName = cleanText(body.fullName, 80);
+    const guestCount = cleanNumber(body.guestCount, 0, 100_000);
+    if (!id || !fullName) return null;
+    return {
+      title: `New Event Quote ${id}`,
+      body: `${fullName}${guestCount > 0 ? ` · ${guestCount} guests` : ''}`,
+      tag: `quote-${id}`,
+      url: '/?owner=quotes',
+    };
+  }
+  if (event === 'test_alert') {
+    return {
+      title: 'Test Order Alert — Aziz&co.',
+      body: 'Background Chrome notifications are connected and working!',
+      tag: `test-${Date.now()}`,
+      url: '/?owner=settings',
+    };
+  }
+  return null;
+}
+
+interface PushSubscriptionRow {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+async function deleteStalePushEndpoint(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  endpoint: string
+): Promise<void> {
+  try {
+    await fetch(
+      `${supabaseUrl}/rest/v1/owner_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      }
+    );
+  } catch {
+    // non-fatal cleanup error
+  }
+}
+
+async function sendViaWebPush(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  publicKey: string,
+  privateKey: string,
+  subject: string,
+  payload: PushPayload
+): Promise<ChannelResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  let rows: PushSubscriptionRow[] = [];
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/owner_push_subscriptions?select=endpoint,p256dh,auth&limit=25`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) {
+      const errText = (await res.text().catch(() => '')).toLowerCase();
+      if (res.status === 404 || errText.includes('owner_push_subscriptions')) {
+        return { ok: false, detail: 'Run updated Supabase SQL schema first' };
+      }
+      return { ok: false, detail: `Could not load push devices (${res.status})` };
+    }
+    const data = await res.json();
+    rows = Array.isArray(data) ? (data as PushSubscriptionRow[]) : [];
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (rows.length === 0) {
+    return { ok: false, detail: 'No device subscribed yet — enable Background Push below' };
+  }
+
+  setVapidDetails(subject, publicKey, privateKey);
+  const serialized = JSON.stringify(payload);
+  let sent = 0;
+  let removed = 0;
+  let failed = 0;
+
+  await Promise.all(
+    rows.map(async (row) => {
+      if (!row?.endpoint || !row?.p256dh || !row?.auth) return;
+      try {
+        await sendNotification(
+          {
+            endpoint: row.endpoint,
+            keys: { p256dh: row.p256dh, auth: row.auth },
+          },
+          serialized,
+          { TTL: 3600, urgency: 'high' }
+        );
+        sent += 1;
+      } catch (err: unknown) {
+        const statusCode =
+          typeof err === 'object' && err !== null && 'statusCode' in err
+            ? Number((err as { statusCode?: number }).statusCode)
+            : 0;
+        if (statusCode === 404 || statusCode === 410) {
+          removed += 1;
+          await deleteStalePushEndpoint(supabaseUrl, serviceRoleKey, row.endpoint);
+        } else {
+          failed += 1;
+          console.warn('notify-owner web-push rejected:', statusCode || 'error');
+        }
+      }
+    })
+  );
+
+  if (sent > 0) {
+    const extra = removed > 0 ? ` (${removed} expired cleaned up)` : '';
+    return { ok: true, detail: `Sent to ${sent} device${sent > 1 ? 's' : ''}${extra}` };
+  }
+  if (removed > 0 && failed === 0) {
+    return { ok: false, detail: 'Saved device subscription expired — re-enable Background Push' };
+  }
+  return { ok: false, detail: 'Push service rejected delivery' };
 }
 
 interface ChannelResult {
@@ -388,11 +561,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const metaTemplateLang = /^[a-z]{2}(?:_[A-Z]{2})?$/.test(rawTemplateLang) ? rawTemplateLang : 'en_US';
   const callMeBotKey = (process.env.CALLMEBOT_API_KEY || '').trim();
 
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const vapidPublicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+  const vapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+  const rawVapidSubject = (process.env.VAPID_SUBJECT || 'mailto:azizandcompany12@gmail.com').trim();
+  const vapidSubject = /^(mailto:|https:\/\/)/i.test(rawVapidSubject)
+    ? rawVapidSubject
+    : 'mailto:azizandcompany12@gmail.com';
+  const pushPayload = formatOwnerPushPayload(body);
+
   const hasTelegram = Boolean(telegramToken && telegramChatId);
   const hasMetaWhatsApp = Boolean(ownerPhone && metaToken && metaPhoneId);
   const hasCallMeBot = Boolean(ownerPhone && callMeBotKey);
+  const hasWebPush = Boolean(supabaseUrl && supabaseServiceRoleKey && vapidPublicKey && vapidPrivateKey && pushPayload);
 
-  if (!hasTelegram && !hasMetaWhatsApp && !hasCallMeBot) {
+  if (!hasTelegram && !hasMetaWhatsApp && !hasCallMeBot && !hasWebPush) {
     console.info('notify-owner skipped: not_configured', {
       hasTelegramToken: Boolean(telegramToken),
       hasTelegramChatId: Boolean(telegramChatId),
@@ -400,12 +584,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       hasMetaToken: Boolean(metaToken),
       hasMetaPhoneId: Boolean(metaPhoneId),
       hasCallMeBotKey: Boolean(callMeBotKey),
+      hasWebPushKeys: Boolean(vapidPublicKey && vapidPrivateKey),
+      hasServiceRoleKey: Boolean(supabaseServiceRoleKey),
     });
     sendJson(res, 200, {
       ok: true,
       sent: false,
       reason: 'not_configured',
       channels: {
+        push: { status: 'not_configured', detail: 'Add VAPID keys & SUPABASE_SERVICE_ROLE_KEY in Vercel' },
         telegram: { status: 'not_configured', detail: 'Add TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Vercel' },
         whatsapp: { status: 'not_configured', detail: 'Add CALLMEBOT_API_KEY or Meta Cloud API keys in Vercel' },
       },
@@ -413,7 +600,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  const tasks: { name: 'telegram' | 'whatsapp'; promise: Promise<ChannelResult> }[] = [];
+  const tasks: { name: 'push' | 'telegram' | 'whatsapp'; promise: Promise<ChannelResult> }[] = [];
+  if (hasWebPush && pushPayload) {
+    tasks.push({
+      name: 'push',
+      promise: sendViaWebPush(
+        supabaseUrl,
+        supabaseServiceRoleKey,
+        vapidPublicKey,
+        vapidPrivateKey,
+        vapidSubject,
+        pushPayload
+      ),
+    });
+  }
   if (hasTelegram) {
     tasks.push({ name: 'telegram', promise: sendViaTelegram(telegramToken, telegramChatId, message) });
   }
@@ -435,6 +635,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const results = await Promise.allSettled(tasks.map((t) => t.promise));
   const channels: Record<string, { status: 'sent' | 'failed' | 'not_configured'; detail: string }> = {
+    push: { status: 'not_configured', detail: 'Add VAPID keys & SUPABASE_SERVICE_ROLE_KEY in Vercel' },
     telegram: { status: 'not_configured', detail: 'Not configured' },
     whatsapp: { status: 'not_configured', detail: 'Not configured' },
   };
@@ -462,6 +663,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     sentCount,
     failed,
     usedTemplate: Boolean(metaTemplateName),
+    pushStatus: channels.push.status,
     telegramStatus: channels.telegram.status,
     whatsappStatus: channels.whatsapp.status,
   });

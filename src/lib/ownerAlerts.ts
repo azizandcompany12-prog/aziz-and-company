@@ -1,8 +1,11 @@
-// Built-in Owner Order Alert helpers: Web Audio shop-bell chime + Browser/OS Notifications
-// Zero external audio dependencies — works instantly on desktop and mobile browsers.
+// Built-in Owner Order Alert helpers:
+// 1) Web Audio shop-bell chime
+// 2) Spoken voice announcement (Web Speech API, active while tab/app is open)
+// 3) Browser/OS notifications + Service Worker Background Web Push (works even when Chrome is closed)
 
 export interface OwnerAlertPrefs {
   soundEnabled: boolean;
+  voiceEnabled: boolean;
   browserEnabled: boolean;
 }
 
@@ -11,14 +14,15 @@ const PREFS_KEY = 'az_owner_alert_prefs_v1';
 export function readOwnerAlertPrefs(): OwnerAlertPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return { soundEnabled: true, browserEnabled: true };
+    if (!raw) return { soundEnabled: true, voiceEnabled: true, browserEnabled: true };
     const parsed = JSON.parse(raw) as Partial<OwnerAlertPrefs>;
     return {
       soundEnabled: parsed.soundEnabled !== false,
+      voiceEnabled: parsed.voiceEnabled !== false,
       browserEnabled: parsed.browserEnabled !== false,
     };
   } catch {
-    return { soundEnabled: true, browserEnabled: true };
+    return { soundEnabled: true, voiceEnabled: true, browserEnabled: true };
   }
 }
 
@@ -124,6 +128,39 @@ export function playOrderAlertChime(variant: 'order' | 'quote' | 'cancel' = 'ord
   }
 }
 
+export function isVoiceAlertSupported(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+}
+
+export function speakOrderAlert(text: string): boolean {
+  if (!isVoiceAlertSupported()) return false;
+  const clean = text.trim();
+  if (!clean) return false;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.rate = 0.98;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    const voices = synth.getVoices();
+    const preferred =
+      voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
+      voices.find((v) => v.lang.toLowerCase().startsWith('en-')) ||
+      null;
+    if (preferred) {
+      utterance.voice = preferred;
+      utterance.lang = preferred.lang;
+    } else {
+      utterance.lang = 'en-IN';
+    }
+    synth.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function sendBrowserOrderNotification(
   title: string,
   body: string,
@@ -132,12 +169,36 @@ export function sendBrowserOrderNotification(
 ): boolean {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
+
+  // Prefer Service Worker notification when available (required for Android Chrome)
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        return reg.showNotification(title, {
+          body,
+          tag,
+          requireInteraction: true,
+          icon: '/favicon-192x192.png',
+          badge: '/favicon-48x48.png',
+          data: { url: '/?owner=orders' },
+        });
+      })
+      .catch(() => {
+        try {
+          new Notification(title, { body, tag, requireInteraction: true, icon: '/favicon-192x192.png' });
+        } catch {
+          // ignore
+        }
+      });
+    return true;
+  }
+
   try {
     const n = new Notification(title, {
       body,
       tag,
       requireInteraction: true,
-      icon: '/favicon.ico',
+      icon: '/favicon-192x192.png',
     });
     n.onclick = () => {
       try {
@@ -151,5 +212,195 @@ export function sendBrowserOrderNotification(
     return true;
   } catch {
     return false;
+  }
+}
+
+// --- Background Web Push (Service Worker + VAPID) ---
+
+export function isWebPushSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window
+  );
+}
+
+export async function registerPushServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (window.location.protocol !== 'https:' && !isLocal) return null;
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    return reg;
+  } catch {
+    return null;
+  }
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export interface BackgroundPushState {
+  supported: boolean;
+  serverConfigured: boolean;
+  subscribed: boolean;
+  permission: NotificationPermission | 'unsupported';
+  missingVapid?: boolean;
+  missingServiceRole?: boolean;
+}
+
+export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
+  const supported = isWebPushSupported();
+  const permission = getBrowserNotificationState();
+  if (!supported) {
+    return { supported: false, serverConfigured: false, subscribed: false, permission };
+  }
+
+  let serverConfigured = false;
+  let missingVapid = false;
+  let missingServiceRole = false;
+  try {
+    const cfgRes = await fetch('/api/push-subscribe', { method: 'GET', cache: 'no-store' });
+    if (cfgRes.ok) {
+      const cfg = (await cfgRes.json()) as {
+        configured?: boolean;
+        missing?: { vapid?: boolean; supabaseServiceRole?: boolean };
+      };
+      serverConfigured = Boolean(cfg?.configured);
+      missingVapid = Boolean(cfg?.missing?.vapid);
+      missingServiceRole = Boolean(cfg?.missing?.supabaseServiceRole);
+    }
+  } catch {
+    // ignore network check failure
+  }
+
+  let subscribed = false;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    const existing = await reg?.pushManager.getSubscription();
+    subscribed = Boolean(existing);
+  } catch {
+    subscribed = false;
+  }
+
+  return {
+    supported: true,
+    serverConfigured,
+    subscribed,
+    permission,
+    missingVapid,
+    missingServiceRole,
+  };
+}
+
+export async function enableBackgroundPush(
+  accessToken: string
+): Promise<{ ok: boolean; error?: string; permission?: NotificationPermission | 'unsupported' }> {
+  if (!isWebPushSupported()) {
+    return { ok: false, error: 'This browser does not support background push alerts.' };
+  }
+
+  const perm = await requestBrowserNotificationPermission();
+  if (perm !== 'granted') {
+    return {
+      ok: false,
+      permission: perm,
+      error:
+        perm === 'denied'
+          ? 'Notifications are blocked in Chrome. Tap the lock icon in the address bar → Site settings → Notifications → Allow.'
+          : 'Please allow notifications when Chrome asks.',
+    };
+  }
+
+  let publicKey = '';
+  try {
+    const cfgRes = await fetch('/api/push-subscribe', { method: 'GET', cache: 'no-store' });
+    const cfg = (await cfgRes.json().catch(() => ({}))) as {
+      configured?: boolean;
+      publicKey?: string;
+    };
+    if (!cfgRes.ok || !cfg.configured || !cfg.publicKey) {
+      return {
+        ok: false,
+        permission: perm,
+        error: 'Add VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and SUPABASE_SERVICE_ROLE_KEY in Vercel first, then redeploy.',
+      };
+    }
+    publicKey = cfg.publicKey;
+  } catch {
+    return { ok: false, permission: perm, error: 'Could not reach the alert server right now.' };
+  }
+
+  const reg = (await registerPushServiceWorker()) || (await navigator.serviceWorker.ready);
+  if (!reg) {
+    return { ok: false, permission: perm, error: 'Could not register the notification worker.' };
+  }
+
+  try {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+
+    const saveRes = await fetch('/api/push-subscribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    });
+    const saveData = (await saveRes.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!saveRes.ok || !saveData.ok) {
+      return {
+        ok: false,
+        permission: perm,
+        error: saveData.error || 'Could not save this device for background alerts.',
+      };
+    }
+    return { ok: true, permission: perm };
+  } catch {
+    return {
+      ok: false,
+      permission: perm,
+      error: 'Could not enable Chrome push subscription on this device.',
+    };
+  }
+}
+
+export async function disableBackgroundPush(accessToken: string): Promise<{ ok: boolean }> {
+  if (!isWebPushSupported()) return { ok: true };
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return { ok: true };
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => {});
+    if (accessToken) {
+      await fetch('/api/push-subscribe', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ endpoint }),
+      }).catch(() => {});
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false };
   }
 }

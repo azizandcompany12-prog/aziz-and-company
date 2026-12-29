@@ -7,6 +7,7 @@ import verifyPaymentHandler from './api/razorpay/verify.ts';
 import scanListHandler from './api/scan-list.ts';
 import cleanListHandler from './api/clean-list.ts';
 import notifyOwnerHandler from './api/notify-owner.ts';
+import pushSubscribeHandler from './api/push-subscribe.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,6 +63,10 @@ async function startServer() {
 
   app.post('/api/clean-list', (req, res) => {
     void cleanListHandler(req, res);
+  });
+
+  app.all('/api/push-subscribe', (req, res) => {
+    void pushSubscribeHandler(req, res);
   });
 
   const port = Number(process.env.PORT) || 3000;

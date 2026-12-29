@@ -731,5 +731,28 @@ create policy "Public can place orders"
     )
   );
 
--- 17. Refresh PostgREST schema cache immediately
+-- 17. Owner Background Web Push Subscriptions (safe to re-run)
+-- Stores Chrome/browser push endpoints for the owner so alerts fire even when the site is closed.
+create table if not exists public.owner_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  endpoint text unique not null check (length(endpoint) between 20 and 2000 and endpoint ~* '^https://'),
+  p256dh text not null check (length(p256dh) between 20 and 256),
+  auth text not null check (length(auth) between 8 and 128),
+  user_agent text check (user_agent is null or length(user_agent) <= 300),
+  created_at timestamptz not null default now()
+);
+
+alter table public.owner_push_subscriptions enable row level security;
+
+drop policy if exists "Owner manages push subscriptions" on public.owner_push_subscriptions;
+create policy "Owner manages push subscriptions"
+  on public.owner_push_subscriptions for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+
+revoke all on table public.owner_push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
+
+-- 18. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

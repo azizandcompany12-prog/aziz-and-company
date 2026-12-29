@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   X,
   LayoutDashboard,
@@ -47,12 +47,17 @@ import { DeliveryMapPicker } from './DeliveryMapPicker';
 import { ORDER_REVIEW_TYPES } from '../data/starterReviews';
 import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
+  BackgroundPushState,
+  disableBackgroundPush,
+  enableBackgroundPush,
+  getBackgroundPushStatus,
   getBrowserNotificationState,
   playOrderAlertChime,
   readOwnerAlertPrefs,
   requestBrowserNotificationPermission,
   saveOwnerAlertPrefs,
   sendBrowserOrderNotification,
+  speakOrderAlert,
   unlockOwnerAlertAudio,
 } from '../lib/ownerAlerts';
 import {
@@ -79,6 +84,7 @@ import { MAX_EXTRA_PRODUCT_PHOTOS, getProductPhotoCount } from '../lib/productMe
 
 interface OwnerDashboardModalProps {
   isOpen: boolean;
+  initialTab?: DashboardTab;
   onClose: () => void;
   products: Product[];
   customProductIds: string[];
@@ -192,6 +198,7 @@ function getNextStepAction(order: Order): { status: OrderStatus; label: string }
 
 export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   isOpen,
+  initialTab = 'overview',
   onClose,
   products,
   customProductIds,
@@ -248,16 +255,46 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
   const [alertPrefs, setAlertPrefs] = useState(() => readOwnerAlertPrefs());
   const [notifPerm, setNotifPerm] = useState(() => getBrowserNotificationState());
+  const [pushState, setPushState] = useState<BackgroundPushState>({
+    supported: false,
+    serverConfigured: false,
+    subscribed: false,
+    permission: 'default',
+  });
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string>('');
   const [testingAlerts, setTestingAlerts] = useState(false);
   const [testAlertStatus, setTestAlertStatus] = useState<{
+    push?: { status: string; detail: string };
     telegram?: { status: string; detail: string };
     whatsapp?: { status: string; detail: string };
     browser?: string;
     error?: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'settings') return;
+    let active = true;
+    getBackgroundPushStatus()
+      .then((status) => {
+        if (!active) return;
+        setPushState(status);
+        setNotifPerm(status.permission);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, activeTab]);
 
   const isCloudAuthMode = isSupabaseConfigured;
   const isAuthorizedOwner = isCloudAuthMode ? isOwnerEmail(ownerEmail) : pinUnlocked;
@@ -3949,10 +3986,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </div>
                       <div>
                         <h3 className="font-serif text-base font-bold text-stone-900">
-                          Instant Order Alerts (Sound + Phone + Telegram/WhatsApp)
+                          Instant Order Alerts (Bell + Voice + Closed-Chrome Push)
                         </h3>
                         <p className="text-xs text-stone-600 mt-0.5">
-                          Keep this site signed in on your phone or shop PC—you’ll hear a loud shop bell chime and get a system popup even if you are in another app or tab.
+                          Hear the shop bell and spoken voice alert whenever a tab is open, and get real background Chrome notifications even when Chrome is completely closed.
                         </p>
                       </div>
                     </div>
@@ -3982,6 +4019,30 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
                       <button
                         type="button"
+                        onClick={() => {
+                          unlockOwnerAlertAudio();
+                          const next = { ...alertPrefs, voiceEnabled: !alertPrefs.voiceEnabled };
+                          setAlertPrefs(next);
+                          saveOwnerAlertPrefs(next);
+                          if (next.voiceEnabled) {
+                            speakOrderAlert('Voice order alerts enabled for Aziz and Company.');
+                          }
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          alertPrefs.voiceEnabled
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : 'bg-stone-50 border-stone-300 text-stone-600'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <MessageSquare className={`w-4 h-4 ${alertPrefs.voiceEnabled ? 'text-emerald-700' : 'text-stone-500'}`} />
+                          <span>Voice Announcement</span>
+                        </span>
+                        <span className="text-[11px] uppercase">{alertPrefs.voiceEnabled ? 'ON' : 'OFF'}</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={async () => {
                           unlockOwnerAlertAudio();
                           const perm = await requestBrowserNotificationPermission();
@@ -4003,13 +4064,84 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       >
                         <span className="inline-flex items-center gap-2">
                           <Bell className="w-4 h-4" />
-                          <span>Phone/PC Popups</span>
+                          <span>Chrome Tab Popups</span>
                         </span>
                         <span className="text-[11px] uppercase">
                           {notifPerm === 'granted' ? 'ON' : notifPerm === 'denied' ? 'BLOCKED' : notifPerm === 'unsupported' ? 'N/A' : 'ENABLE'}
                         </span>
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={pushBusy || !pushState.supported}
+                        onClick={async () => {
+                          unlockOwnerAlertAudio();
+                          setPushBusy(true);
+                          setPushMessage('');
+                          try {
+                            const sessionRes = supabase ? await supabase.auth.getSession() : null;
+                            const token = sessionRes?.data.session?.access_token || '';
+                            if (!token) {
+                              setPushMessage('Please sign in with the owner email in Chrome first.');
+                              return;
+                            }
+                            if (pushState.subscribed) {
+                              await disableBackgroundPush(token);
+                              const refreshed = await getBackgroundPushStatus();
+                              setPushState(refreshed);
+                              setPushMessage('Background push disabled on this device.');
+                            } else {
+                              const res = await enableBackgroundPush(token);
+                              const refreshed = await getBackgroundPushStatus();
+                              setPushState(refreshed);
+                              setNotifPerm(refreshed.permission);
+                              if (res.ok) {
+                                setPushMessage('Enabled! You will now receive Chrome order alerts even when the browser is closed.');
+                              } else {
+                                setPushMessage(res.error || 'Could not enable background push.');
+                              }
+                            }
+                          } finally {
+                            setPushBusy(false);
+                          }
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors disabled:opacity-60 ${
+                          pushState.subscribed
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : notifPerm === 'denied'
+                              ? 'bg-rose-50 border-rose-200 text-rose-800'
+                              : !pushState.serverConfigured && pushState.supported
+                                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                                : 'bg-amber-50 border-amber-300 text-amber-950'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          {pushBusy ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Bell className="w-4 h-4 shrink-0" />}
+                          <span className="truncate">Background Push (Closed)</span>
+                        </span>
+                        <span className="text-[11px] uppercase shrink-0">
+                          {!pushState.supported
+                            ? 'N/A'
+                            : pushState.subscribed
+                              ? 'ACTIVE'
+                              : notifPerm === 'denied'
+                                ? 'BLOCKED'
+                                : !pushState.serverConfigured
+                                  ? 'SETUP'
+                                  : 'ENABLE'}
+                        </span>
+                      </button>
                     </div>
+
+                    {pushMessage && (
+                      <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-800">
+                        {pushMessage}
+                      </div>
+                    )}
+
+                    <p className="text-[11px] leading-relaxed text-stone-500">
+                      <strong>How sound works:</strong> When the site is open in Chrome, you hear both the <strong>shop bell</strong> and the <strong>spoken voice</strong>. When Chrome is completely closed, Android/Windows plays your device&apos;s notification sound &amp; vibration (browsers do not allow custom voice while closed). For a loud ringtone anytime, keep <strong>Telegram Bot</strong> alerts turned on too.
+                    </p>
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button
@@ -4017,10 +4149,15 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         onClick={() => {
                           unlockOwnerAlertAudio();
                           playOrderAlertChime('order');
+                          if (alertPrefs.voiceEnabled) {
+                            window.setTimeout(() => {
+                              speakOrderAlert('New order received on Aziz and Company for rupees 2450.');
+                            }, 700);
+                          }
                         }}
                         className="px-3.5 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-800 cursor-pointer"
                       >
-                        Play Test Bell
+                        Play Bell + Voice
                       </button>
                       <button
                         type="button"
@@ -4030,9 +4167,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           setTestingAlerts(true);
                           setTestAlertStatus(null);
                           playOrderAlertChime('order');
+                          if (alertPrefs.voiceEnabled) {
+                            window.setTimeout(() => {
+                              speakOrderAlert('Test order alert received on Aziz and Company.');
+                            }, 700);
+                          }
                           const browserOk = sendBrowserOrderNotification(
                             'Test Order Alert — Aziz&co.',
-                            'Sound & phone popup alerts are working!'
+                            'Bell, voice & phone popup alerts are working!'
                           );
                           try {
                             const resp = await fetch('/api/notify-owner', {
@@ -4042,6 +4184,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             });
                             const data = await resp.json().catch(() => ({}));
                             setTestAlertStatus({
+                              push: data?.channels?.push,
                               telegram: data?.channels?.telegram,
                               whatsapp: data?.channels?.whatsapp,
                               browser: browserOk ? 'Sent popup!' : notifPerm === 'denied' ? 'Blocked in browser settings' : 'Tap "Enable" above for popups',
@@ -4065,7 +4208,12 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                     {testAlertStatus && (
                       <div className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs space-y-1.5">
                         {testAlertStatus.browser && (
-                          <div><strong>Phone/PC Popup:</strong> {testAlertStatus.browser}</div>
+                          <div><strong>Chrome Tab Popup:</strong> {testAlertStatus.browser}</div>
+                        )}
+                        {testAlertStatus.push && (
+                          <div className={testAlertStatus.push.status === 'sent' ? 'text-emerald-800' : 'text-amber-900'}>
+                            <strong>Background Push:</strong> {testAlertStatus.push.status.toUpperCase()} — {testAlertStatus.push.detail}
+                          </div>
                         )}
                         {testAlertStatus.telegram && (
                           <div className={testAlertStatus.telegram.status === 'sent' ? 'text-emerald-800' : 'text-amber-900'}>

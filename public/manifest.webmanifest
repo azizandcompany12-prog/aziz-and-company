@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Aziz&co.",
+  "short_name": "Aziz&co.",
+  "description": "Aziz&co. — Grocery, Dry Fruits & Function Essentials since 1977.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F5",
+  "theme_color": "#06281E",
+  "icons": [
+    {
+      "src": "/favicon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ import {
   playOrderAlertChime,
   readOwnerAlertPrefs,
   sendBrowserOrderNotification,
+  speakOrderAlert,
 } from './lib/ownerAlerts';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -254,6 +255,7 @@ export default function App() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
+  const [ownerInitialTab, setOwnerInitialTab] = useState<'overview' | 'orders' | 'quotes' | 'settings'>('overview');
   const [isOfferPopupOpen, setIsOfferPopupOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [lastSeenUpdateKey, setLastSeenUpdateKey] = useState<string>(() => {
@@ -437,6 +439,22 @@ export default function App() {
       }
     }).catch(() => {});
 
+    // Handle tapping a background push notification (/?owner=orders|quotes|settings)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ownerParam = params.get('owner');
+      if (ownerParam === 'orders' || ownerParam === 'quotes' || ownerParam === 'settings') {
+        setOwnerInitialTab(ownerParam);
+        setIsOwnerModalOpen(true);
+        params.delete('owner');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore URL parse issues
+    }
+
     supabase.auth
       .getSession()
       .then(({ data }) => {
@@ -585,8 +603,20 @@ export default function App() {
       if (prefs.soundEnabled) {
         playOrderAlertChime(kind);
       }
+      if (prefs.voiceEnabled) {
+        const spokenText =
+          kind === 'order'
+            ? `New order received on Aziz and Company. ${body.replace(/₹/g, 'rupees ').replace(/·/g, ', ')}`
+            : kind === 'quote'
+              ? `New wedding quote received on Aziz and Company. ${body.replace(/·/g, ', ')}`
+              : `Order cancelled on Aziz and Company. ${body.replace(/·/g, ', ')}`;
+        window.setTimeout(() => {
+          speakOrderAlert(spokenText);
+        }, prefs.soundEnabled ? 700 : 0);
+      }
       if (prefs.browserEnabled) {
         sendBrowserOrderNotification(title, body, key, () => {
+          setOwnerInitialTab(kind === 'quote' ? 'quotes' : 'orders');
           setIsOwnerModalOpen(true);
           setOwnerAlertBanner(null);
         });
@@ -2274,7 +2304,11 @@ export default function App() {
         {isOwnerModalOpen && (
           <OwnerDashboardModal
             isOpen={isOwnerModalOpen}
-            onClose={() => setIsOwnerModalOpen(false)}
+            initialTab={ownerInitialTab}
+            onClose={() => {
+              setIsOwnerModalOpen(false);
+              setOwnerInitialTab('overview');
+            }}
             products={allProducts}
             customProductIds={customProductIds}
             orders={
