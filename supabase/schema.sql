@@ -754,5 +754,22 @@ create policy "Owner manages push subscriptions"
 revoke all on table public.owner_push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
 
+-- Enable live cross-device sync for product photos, prices & custom items
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'catalog_overrides'
+  ) then
+    alter publication supabase_realtime add table public.catalog_overrides;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'custom_products'
+  ) then
+    alter publication supabase_realtime add table public.custom_products;
+  end if;
+end $$;
+
 -- 18. Refresh PostgREST schema cache immediately
 notify pgrst, 'reload schema';

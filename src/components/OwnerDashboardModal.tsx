@@ -77,6 +77,7 @@ import {
   isSupabaseConfigured,
   sanitizeVideoUrl,
   supabase,
+  uploadStoreImageBlob,
   uploadStoreReelVideo
 } from '../lib/supabase';
 import schemaSql from '../../supabase/schema.sql?raw';
@@ -98,7 +99,7 @@ interface OwnerDashboardModalProps {
   lastSyncedAt?: string | null;
   onRefreshCloud?: () => void;
   storeSettings?: StoreSettings;
-  onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
+  onUpdateStoreSettings: (patch: Partial<StoreSettings>) => Promise<{ ok: boolean; error?: string }> | void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onUpdateOrderBill?: (orderId: string, updatedOrder: Order) => void;
   onEditOrder?: (
@@ -109,9 +110,9 @@ interface OwnerDashboardModalProps {
   ) => void;
   onDeleteOrder?: (orderId: string) => void;
   onUpdateQuoteStatus: (quoteId: string, status: WeddingQuoteRecord['status']) => void;
-  onUpdateProduct: (productId: string, patch: Partial<Product>) => void;
+  onUpdateProduct: (productId: string, patch: Partial<Product>) => Promise<{ ok: boolean; error?: string }> | void;
   onBatchUpdateProducts: (patches: Record<string, Partial<Product>>) => void;
-  onAddProduct: (product: Product) => void;
+  onAddProduct: (product: Product) => Promise<{ ok: boolean; error?: string }> | void;
   onDeleteCustomProduct: (productId: string) => void;
   onResetCatalog: () => void;
   reviews?: StoreReview[];
@@ -261,6 +262,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [pushState, setPushState] = useState<BackgroundPushState>({
     supported: false,
     serverConfigured: false,
+    tableReady: false,
+    subscriptionCount: 0,
     subscribed: false,
     permission: 'default',
   });
@@ -334,8 +337,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [newShelfLife, setNewShelfLife] = useState<string>('');
   const [newIngredients, setNewIngredients] = useState<string>('');
   const [newFormError, setNewFormError] = useState('');
-  const [photoTargetProductId, setPhotoTargetProductId] = useState<string | null>(null);
-  const [photoTargetSlot, setPhotoTargetSlot] = useState<'front' | 'back' | 'extra'>('front');
+  const photoTargetRef = useRef<{ productId: string | null; slot: 'front' | 'back' | 'extra' }>({
+    productId: null,
+    slot: 'front',
+  });
   const [photoUpdatingId, setPhotoUpdatingId] = useState<string | null>(null);
   const [newPhotoBusy, setNewPhotoBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -822,7 +827,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     });
   };
 
-  const saveEdit = (productId: string) => {
+  const saveEdit = async (productId: string) => {
     const numericPrice = Number(editDraft.price ?? 0);
     const numericMrp = Number(editDraft.mrp ?? numericPrice);
     const numericGst = Number(editDraft.gstRate);
@@ -830,7 +835,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     const cleanExtras = Array.isArray(editDraft.galleryImages)
       ? editDraft.galleryImages.map((u) => u.trim()).filter(Boolean).slice(0, MAX_EXTRA_PRODUCT_PHOTOS)
       : [];
-    onUpdateProduct(productId, {
+    const res = await onUpdateProduct(productId, {
       name: (editDraft.name || '').trim() || undefined,
       regionalName: (editDraft.regionalName || '').trim() || undefined,
       packageSize: (editDraft.packageSize || '').trim() || undefined,
@@ -847,9 +852,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       shelfLife: (editDraft.shelfLife || '').trim(),
       ingredients: (editDraft.ingredients || '').trim()
     });
+    if (res && !res.ok) {
+      flashFeedback(res.error || 'Could not save changes to cloud');
+      return;
+    }
     setEditingProductId(null);
     setEditDraft({});
-    flashFeedback('Item updated on storefront');
+    flashFeedback('Saved live on storefront');
   };
 
   const updateRateDraftField = (product: Product, patch: Partial<RateDraft>) => {
@@ -900,9 +909,16 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     flashFeedback(`Saved ${count} rate update${count === 1 ? '' : 's'}`);
   };
 
-  const compressProductPhoto = (file: File, maxDimension = 680, quality = 0.78): Promise<string> => {
+  const compressProductPhotoToBlob = (
+    file: File,
+    maxDimension = 900,
+    quality = 0.82
+  ): Promise<{ blob: Blob; dataUrl: string }> => {
     return new Promise((resolve, reject) => {
-      if (!file.type.startsWith('image/')) {
+      const looksLikeImage =
+        (file.type && file.type.startsWith('image/')) ||
+        /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name || '');
+      if (!looksLikeImage) {
         reject(new Error('Please choose a JPG, PNG, or WebP photo.'));
         return;
       }
@@ -910,7 +926,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       reader.onerror = () => reject(new Error('Could not read the selected photo.'));
       reader.onload = () => {
         const img = new Image();
-        img.onerror = () => reject(new Error('Could not load this photo. Please try another image.'));
+        img.onerror = () => reject(new Error('Could not load this photo format. Try JPG, PNG, or WebP.'));
         img.onload = () => {
           let { width, height } = img;
           if (width > maxDimension || height > maxDimension) {
@@ -929,12 +945,45 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          const dataUrl = canvas.toDataURL('image/jpeg', Math.min(quality, 0.74));
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('Could not compress this photo.'));
+                return;
+              }
+              resolve({ blob, dataUrl });
+            },
+            'image/jpeg',
+            quality
+          );
         };
         img.src = reader.result as string;
       };
       reader.readAsDataURL(file);
     });
+  };
+
+  // Prefer fast Supabase Storage CDN URL; fall back cleanly to compact base64 if bucket not created yet
+  const uploadAndResolvePhoto = async (
+    file: File,
+    folder: 'products' | 'offers',
+    nameHint: string,
+    maxDimension = 900,
+    quality = 0.82
+  ): Promise<string> => {
+    const { blob, dataUrl } = await compressProductPhotoToBlob(file, maxDimension, quality);
+    if (isCloudAuthMode && supabase && isOwnerEmail(ownerEmail)) {
+      const uploaded = await uploadStoreImageBlob(blob, folder, nameHint);
+      if (uploaded.url) return uploaded.url;
+      // Only fall back to compact inline JPEG when Storage bucket isn't created yet
+      if (!uploaded.bucketMissing) {
+        console.warn('Storage upload failed, falling back to compact JPEG:', uploaded.errorMessage);
+      }
+      const fallback = await compressProductPhotoToBlob(file, folder === 'offers' ? 920 : 560, 0.7);
+      return fallback.dataUrl;
+    }
+    return dataUrl;
   };
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>, slot: 'front' | 'back' = 'front') => {
@@ -944,13 +993,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewPhotoBusy(true);
     setNewFormError('');
     try {
-      const compressedList: string[] = [];
+      const uploadedList: string[] = [];
       const limit = slot === 'front' ? 2 + MAX_EXTRA_PRODUCT_PHOTOS : 1 + MAX_EXTRA_PRODUCT_PHOTOS;
+      const hint = newName.trim() || 'new-item';
       for (const file of files.slice(0, limit)) {
-        compressedList.push(await compressProductPhoto(file));
+        uploadedList.push(await uploadAndResolvePhoto(file, 'products', hint));
       }
       if (slot === 'back') {
-        const [back, ...extras] = compressedList;
+        const [back, ...extras] = uploadedList;
         setNewBackImage(back);
         if (extras.length > 0) {
           setNewGalleryImages((prev) => [...prev, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
@@ -959,23 +1009,19 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
           flashFeedback('Back photo ready — tap Save to Store');
         }
       } else {
-        const [front, back, ...extras] = compressedList;
+        const [front, back, ...extras] = uploadedList;
         setNewImage(front);
-        if (back) {
-          setNewBackImage(back);
-        }
+        if (back) setNewBackImage(back);
         if (extras.length > 0) {
           setNewGalleryImages((prev) => [...prev, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
         }
-        if (back) {
-          flashFeedback(
-            extras.length > 0
+        flashFeedback(
+          back
+            ? extras.length > 0
               ? `Front + Back + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} ready (FSSAI stays last)`
               : 'Front + Back photos ready (FSSAI stays last)'
-          );
-        } else {
-          flashFeedback('Front photo ready — tap Save to Store');
-        }
+            : 'Front photo ready — tap Save to Store'
+        );
       }
     } catch (err) {
       setNewFormError(err instanceof Error ? err.message : 'Could not process photo.');
@@ -996,12 +1042,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewPhotoBusy(true);
     setNewFormError('');
     try {
-      const compressedList: string[] = [];
+      const uploadedList: string[] = [];
+      const hint = newName.trim() || 'extra';
       for (const file of files.slice(0, remaining)) {
-        compressedList.push(await compressProductPhoto(file));
+        uploadedList.push(await uploadAndResolvePhoto(file, 'products', hint));
       }
-      setNewGalleryImages((prev) => [...prev, ...compressedList].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
-      flashFeedback(`Added ${compressedList.length} extra photo${compressedList.length === 1 ? '' : 's'}`);
+      setNewGalleryImages((prev) => [...prev, ...uploadedList].slice(0, MAX_EXTRA_PRODUCT_PHOTOS));
+      flashFeedback(`Added ${uploadedList.length} extra photo${uploadedList.length === 1 ? '' : 's'}`);
     } catch (err) {
       setNewFormError(err instanceof Error ? err.message : 'Could not process selected photos.');
     } finally {
@@ -1014,8 +1061,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     source: 'camera' | 'gallery',
     slot: 'front' | 'back' | 'extra' = 'front'
   ) => {
-    setPhotoTargetProductId(productId);
-    setPhotoTargetSlot(slot);
+    photoTargetRef.current = { productId, slot };
     if (slot === 'extra' && source === 'gallery') {
       rowExtraGalleryInputRef.current?.click();
     } else if (source === 'camera') {
@@ -1028,8 +1074,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const handleRowPhotoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
-    const targetId = photoTargetProductId;
-    const slot = photoTargetSlot;
+    const { productId: targetId, slot } = photoTargetRef.current;
     if (files.length === 0 || !targetId) return;
 
     const targetProduct = products.find((p) => p.id === targetId);
@@ -1050,14 +1095,18 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
         }
         const added: string[] = [];
         for (const file of files.slice(0, remaining)) {
-          added.push(await compressProductPhoto(file));
+          added.push(await uploadAndResolvePhoto(file, 'products', `${targetId}-extra`));
         }
         const updatedExtras = [...existingExtras, ...added].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
-        onUpdateProduct(targetId, { galleryImages: updatedExtras });
+        const res = await onUpdateProduct(targetId, { galleryImages: updatedExtras });
         if (editingProductId === targetId) {
           setEditDraft((prev) => ({ ...prev, galleryImages: updatedExtras }));
         }
-        flashFeedback(`Added ${added.length} photo${added.length === 1 ? '' : 's'} to ${targetName}`);
+        flashFeedback(
+          res && !res.ok
+            ? res.error || 'Could not save extra photos'
+            : `Added ${added.length} photo${added.length === 1 ? '' : 's'} live for ${targetName}`
+        );
       } else {
         const existingExtras =
           editingProductId === targetId && Array.isArray(editDraft.galleryImages)
@@ -1066,62 +1115,61 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
             ? targetProduct.galleryImages
             : [];
         const maxFiles = slot === 'front' ? 2 + MAX_EXTRA_PRODUCT_PHOTOS : 1 + MAX_EXTRA_PRODUCT_PHOTOS;
-        const compressedList: string[] = [];
+        const uploadedList: string[] = [];
         for (const file of files.slice(0, maxFiles)) {
-          compressedList.push(await compressProductPhoto(file));
+          uploadedList.push(await uploadAndResolvePhoto(file, 'products', `${targetId}-${slot}`));
         }
 
         if (slot === 'back') {
-          const [back, ...extras] = compressedList;
+          const [back, ...extras] = uploadedList;
           const patch: Partial<Product> = { backImage: back };
           if (extras.length > 0) {
             patch.galleryImages = [...existingExtras, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
           }
-          onUpdateProduct(targetId, patch);
+          const res = await onUpdateProduct(targetId, patch);
           if (editingProductId === targetId) {
             setEditDraft((prev) => ({ ...prev, ...patch }));
           }
           flashFeedback(
-            extras.length > 0
-              ? `Back + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} saved for ${targetName}`
-              : `Back photo saved for ${targetName}`
+            res && !res.ok
+              ? res.error || 'Could not save back photo'
+              : extras.length > 0
+                ? `Back + ${extras.length} extra photo${extras.length === 1 ? '' : 's'} saved live for ${targetName}`
+                : `Back photo saved live for ${targetName}`
           );
         } else {
-          const [front, back, ...extras] = compressedList;
+          const [front, back, ...extras] = uploadedList;
           const patch: Partial<Product> = { image: front };
-          if (back) {
-            patch.backImage = back;
-          }
+          if (back) patch.backImage = back;
           if (extras.length > 0) {
             patch.galleryImages = [...existingExtras, ...extras].slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
           }
-          onUpdateProduct(targetId, patch);
+          const res = await onUpdateProduct(targetId, patch);
           if (editingProductId === targetId) {
             setEditDraft((prev) => ({ ...prev, ...patch }));
           }
-          if (back) {
-            flashFeedback(
-              extras.length > 0
-                ? `Front + Back + ${extras.length} extra saved for ${targetName} (FSSAI last)`
-                : `Front + Back photos saved for ${targetName} (FSSAI last)`
-            );
-          } else {
-            flashFeedback(`Front photo updated for ${targetName}`);
-          }
+          flashFeedback(
+            res && !res.ok
+              ? res.error || 'Could not save front photo'
+              : back
+                ? extras.length > 0
+                  ? `Front + Back + ${extras.length} extra saved live for ${targetName}`
+                  : `Front + Back photos saved live for ${targetName}`
+                : `Front photo saved live for ${targetName}`
+          );
         }
       }
     } catch (err) {
       flashFeedback(err instanceof Error ? err.message : 'Could not update photo');
     } finally {
       setPhotoUpdatingId(null);
-      setPhotoTargetProductId(null);
-      setPhotoTargetSlot('front');
+      photoTargetRef.current = { productId: null, slot: 'front' };
     }
   };
 
   const handleRemoveEditBackPhoto = (productId: string) => {
     setEditDraft((prev) => ({ ...prev, backImage: '' }));
-    onUpdateProduct(productId, { backImage: '' });
+    void onUpdateProduct(productId, { backImage: '' });
     flashFeedback('Back photo removed');
   };
 
@@ -1129,7 +1177,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     const current = Array.isArray(editDraft.galleryImages) ? editDraft.galleryImages : [];
     const next = current.filter((_, i) => i !== idx);
     setEditDraft((prev) => ({ ...prev, galleryImages: next }));
-    onUpdateProduct(productId, { galleryImages: next });
+    void onUpdateProduct(productId, { galleryImages: next });
     flashFeedback('Extra photo removed');
   };
 
@@ -1144,11 +1192,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
     const capped = nextExtras.slice(0, MAX_EXTRA_PRODUCT_PHOTOS);
     setEditDraft((prev) => ({ ...prev, image: promoted, galleryImages: capped }));
-    onUpdateProduct(productId, { image: promoted, galleryImages: capped });
+    void onUpdateProduct(productId, { image: promoted, galleryImages: capped });
     flashFeedback('Updated front photo');
   };
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = newName.trim();
     if (!trimmedName) {
@@ -1190,7 +1238,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       ingredients: newIngredients.trim() || undefined,
       origin: newBrand.trim() || 'Aziz&co. Direct Stock'
     };
-    onAddProduct(newItem);
+    const res = await onAddProduct(newItem);
+    if (res && !res.ok) {
+      setNewFormError(res.error || 'Could not save new item to cloud.');
+      return;
+    }
     setNewName('');
     setNewRegional('');
     setNewSize('1 kg');
@@ -1208,7 +1260,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     setNewIngredients('');
     setNewFormError('');
     setShowAddForm(false);
-    flashFeedback(`Added "${trimmedName}" to store`);
+    flashFeedback(`Added "${trimmedName}" live to store`);
   };
 
   const openPackingSlip = (order: Order) => {
@@ -1278,10 +1330,10 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     if (!file) return;
     setOfferPhotoBusy(true);
     try {
-      const dataUrl = await compressProductPhoto(file, 1080, 0.82);
-      setOfferImageDraft(dataUrl);
+      const uploadedUrl = await uploadAndResolvePhoto(file, 'offers', 'offer-popup', 1080, 0.82);
+      setOfferImageDraft(uploadedUrl);
       setOfferEnabledDraft(true);
-      flashFeedback('Offer poster loaded — tap Save Offer Popup to publish');
+      flashFeedback('Offer poster uploaded — tap Save Offer Popup to publish');
     } catch (err) {
       flashFeedback(err instanceof Error ? err.message : 'Could not load poster photo');
     } finally {
@@ -1289,9 +1341,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
   };
 
-  const handleSaveOfferPopup = () => {
+  const handleSaveOfferPopup = async () => {
     const nowIso = new Date().toISOString();
-    onUpdateStoreSettings({
+    const res = await onUpdateStoreSettings({
       offerPopupEnabled: Boolean(offerEnabledDraft && offerImageDraft.trim()),
       offerPopupImage: offerImageDraft.trim(),
       offerPopupTitle: offerTitleDraft.trim(),
@@ -1299,9 +1351,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       offerPopupUpdatedAt: nowIso,
       updatedAt: nowIso,
     });
+    if (res && !res.ok) {
+      flashFeedback(res.error || 'Could not publish offer popup');
+      return;
+    }
     flashFeedback(
       offerEnabledDraft && offerImageDraft.trim()
-        ? 'Offer popup published for visitors'
+        ? 'Offer popup published live for visitors'
         : 'Offer popup saved (currently hidden)'
     );
   };
@@ -1344,7 +1400,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
   };
 
-  const handleSaveReels = () => {
+  const handleSaveReels = async () => {
     const nowIso = new Date().toISOString();
     const cleaned: ReelVideoItem[] = reelsDraft
       .map((item, idx) => ({
@@ -1357,10 +1413,14 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       .filter((item) => Boolean(item.url))
       .slice(0, 3);
 
-    onUpdateStoreSettings({
+    const res = await onUpdateStoreSettings({
       reelVideos: cleaned,
       updatedAt: nowIso,
     });
+    if (res && !res.ok) {
+      flashFeedback(res.error || 'Could not publish reel videos');
+      return;
+    }
     flashFeedback(
       cleaned.length > 0
         ? `Published ${cleaned.length} reel video${cleaned.length === 1 ? '' : 's'} on Home page`
@@ -3014,7 +3074,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100">
-                          {filteredCatalog.slice(0, 120).map((product) => {
+                          {filteredCatalog.map((product) => {
                             const draft = rateDrafts[product.id];
                             const priceVal = draft ? draft.price : product.price > 0 ? String(product.price) : '';
                             const mrpVal = draft ? draft.mrp : product.mrp > 0 ? String(product.mrp) : '';
@@ -3128,7 +3188,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         onChange={handleRowPhotoSelected}
                         className="hidden"
                       />
-                      {filteredCatalog.slice(0, 120).map((product) => {
+                      {filteredCatalog.map((product) => {
                         const isEditing = editingProductId === product.id;
                         const isCustom = customProductIds.includes(product.id);
                         const isUpdatingPhoto = photoUpdatingId === product.id;
@@ -3977,7 +4037,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
               {/* SETTINGS TAB */}
               {activeTab === 'settings' && (
-                <div className="max-w-2xl space-y-5">
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
                   {/* Live Order Alerts & Diagnostics Card */}
                   <div className="bg-white rounded-xl border-2 border-[#06281E]/25 p-5 space-y-4">
                     <div className="flex items-start gap-3">
@@ -4128,7 +4188,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                 ? 'BLOCKED'
                                 : !pushState.serverConfigured
                                   ? 'SETUP'
-                                  : 'ENABLE'}
+                                  : !pushState.tableReady
+                                    ? 'SQL NEEDED'
+                                    : 'ENABLE'}
                         </span>
                       </button>
                     </div>

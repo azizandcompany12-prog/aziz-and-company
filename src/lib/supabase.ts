@@ -380,6 +380,47 @@ export async function uploadStoreReelVideo(
   return { url: data.publicUrl };
 }
 
+/**
+ * Uploads a compressed JPEG/PNG/WebP image blob directly to the public `store-reels`
+ * Supabase Storage bucket and returns a lightweight CDN URL (instant loads, no base64 bloat).
+ */
+export async function uploadStoreImageBlob(
+  blob: Blob,
+  folder: 'products' | 'offers',
+  nameHint = 'item'
+): Promise<{ url?: string; errorMessage?: string; bucketMissing?: boolean }> {
+  if (!supabase) {
+    return { errorMessage: 'Cloud storage not configured.', bucketMissing: true };
+  }
+  const safeName = nameHint
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'photo';
+  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const filePath = `${folder}/${safeName}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
+
+  const { error } = await supabase.storage
+    .from('store-reels')
+    .upload(filePath, blob, {
+      cacheControl: '31536000',
+      upsert: true,
+      contentType: blob.type || 'image/jpeg',
+    });
+
+  if (error) {
+    const msg = error.message || '';
+    const bucketMissing = /bucket|not found/i.test(msg);
+    return { errorMessage: msg || 'Storage upload failed.', bucketMissing };
+  }
+
+  const { data } = supabase.storage.from('store-reels').getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    return { errorMessage: 'Uploaded image, but could not read public URL.' };
+  }
+  return { url: data.publicUrl };
+}
+
 export function rowToSettingsPatch(row: PublicStoreSettingsRow): Partial<StoreSettings> {
   const patch: Partial<StoreSettings> = {
     noticeBanner: row.notice_banner || '',

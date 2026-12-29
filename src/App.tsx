@@ -525,6 +525,54 @@ export default function App() {
           }
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'catalog_overrides' },
+        (payload) => {
+          clearPublicCatalogCache();
+          if (payload.eventType === 'DELETE') {
+            const oldId = (payload.old as { product_id?: string } | null)?.product_id;
+            if (oldId) {
+              setCatalogOverrides((prev) => {
+                if (!prev[oldId]) return prev;
+                const next = { ...prev };
+                delete next[oldId];
+                return next;
+              });
+            }
+            return;
+          }
+          const row = payload.new as { product_id?: string; patch?: Partial<Product> } | null;
+          if (row?.product_id && row.patch) {
+            setCatalogOverrides((prev) => ({
+              ...prev,
+              [row.product_id as string]: row.patch as Partial<Product>,
+            }));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'custom_products' },
+        (payload) => {
+          clearPublicCatalogCache();
+          if (payload.eventType === 'DELETE') {
+            const oldId = (payload.old as { id?: string } | null)?.id;
+            if (oldId) {
+              setCustomProducts((prev) => prev.filter((p) => p.id !== oldId));
+            }
+            return;
+          }
+          const row = payload.new as { id?: string; data?: Product } | null;
+          if (row?.id && row.data) {
+            const item = row.data;
+            setCustomProducts((prev) => {
+              const exists = prev.some((p) => p.id === item.id);
+              return exists ? prev.map((p) => (p.id === item.id ? item : p)) : [item, ...prev];
+            });
+          }
+        }
+      )
       .subscribe();
 
     return () => {
@@ -1381,10 +1429,11 @@ export default function App() {
         .eq('id', orderId)
         .then(async ({ error }) => {
           if (error) {
-            await supabase!
+            const retry = await supabase!
               .from('orders')
               .update({ grand_total: Math.round(updatedOrder.grandTotal) })
               .eq('id', orderId);
+            if (retry.error) showToast('Could not sync bill update to cloud');
           }
         });
     }
@@ -1466,38 +1515,50 @@ export default function App() {
     showToast(`Quote ${quoteId} marked ${status}`);
   };
 
-  const handleUpdateProduct = (productId: string, patch: Partial<Product>) => {
+  const handleUpdateProduct = async (
+    productId: string,
+    patch: Partial<Product>
+  ): Promise<{ ok: boolean; error?: string }> => {
     const customMatch = customProducts.find((p) => p.id === productId);
+    const nowIso = new Date().toISOString();
+    clearPublicCatalogCache();
+
     if (customMatch) {
       const updated = { ...customMatch, ...patch };
-      setCustomProducts((prev) =>
-        prev.map((p) => (p.id === productId ? updated : p))
-      );
+      setCustomProducts((prev) => prev.map((p) => (p.id === productId ? updated : p)));
       if (supabase && isOwnerEmail(ownerEmail)) {
-        supabase
+        const { error } = await supabase
           .from('custom_products')
-          .upsert({ id: productId, data: updated, updated_at: new Date().toISOString() })
-          .then(({ error }) => {
-            if (error) showToast('Could not sync item update');
-          });
+          .upsert({ id: productId, data: updated, updated_at: nowIso });
+        clearPublicCatalogCache();
+        if (error) {
+          const msg = error.message || 'Could not save product update to cloud.';
+          showToast(msg);
+          return { ok: false, error: msg };
+        }
       }
-    } else {
-      const mergedPatch = { ...(catalogOverrides[productId] || {}), ...patch };
-      setCatalogOverrides((prev) => ({
-        ...prev,
-        [productId]: mergedPatch
-      }));
-      if (supabase && isOwnerEmail(ownerEmail)) {
-        supabase
-          .from('catalog_overrides')
-          .upsert({ product_id: productId, patch: mergedPatch, updated_at: new Date().toISOString() })
-          .then(({ error }) => {
-            if (error) showToast('Could not sync price update');
-          });
+      showToast('Saved live on storefront');
+      return { ok: true };
+    }
+
+    const mergedPatch = { ...(catalogOverrides[productId] || {}), ...patch };
+    setCatalogOverrides((prev) => ({
+      ...prev,
+      [productId]: mergedPatch,
+    }));
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      const { error } = await supabase
+        .from('catalog_overrides')
+        .upsert({ product_id: productId, patch: mergedPatch, updated_at: nowIso });
+      clearPublicCatalogCache();
+      if (error) {
+        const msg = error.message || 'Could not save product update to cloud.';
+        showToast(msg);
+        return { ok: false, error: msg };
       }
     }
-    clearPublicCatalogCache();
-    showToast('Product updated on storefront');
+    showToast('Saved live on storefront');
+    return { ok: true };
   };
 
   const handleBatchUpdateProducts = (patches: Record<string, Partial<Product>>) => {
@@ -1508,163 +1569,197 @@ export default function App() {
     const overrideUpserts: { product_id: string; patch: Partial<Product>; updated_at: string }[] = [];
     const nowIso = new Date().toISOString();
 
+    for (const id of ids) {
+      const existingCustom = customMap.get(id);
+      if (existingCustom) {
+        const updated = { ...existingCustom, ...patches[id] };
+        customUpserts.push({ id, data: updated, updated_at: nowIso });
+      } else {
+        const merged = { ...(catalogOverrides[id] || {}), ...patches[id] };
+        overrideUpserts.push({ product_id: id, patch: merged, updated_at: nowIso });
+      }
+    }
+
     setCustomProducts((prev) =>
-      prev.map((p) => {
-        if (!patches[p.id]) return p;
-        const updated = { ...p, ...patches[p.id] };
-        customUpserts.push({ id: p.id, data: updated, updated_at: nowIso });
-        return updated;
-      })
+      prev.map((p) => (patches[p.id] ? { ...p, ...patches[p.id] } : p))
     );
     setCatalogOverrides((prev) => {
       const next = { ...prev };
-      for (const id of ids) {
-        if (!customMap.has(id)) {
-          const merged = { ...(next[id] || {}), ...patches[id] };
-          next[id] = merged;
-          overrideUpserts.push({ product_id: id, patch: merged, updated_at: nowIso });
-        }
+      for (const item of overrideUpserts) {
+        next[item.product_id] = item.patch;
       }
       return next;
     });
+    clearPublicCatalogCache();
 
     if (supabase && isOwnerEmail(ownerEmail)) {
+      const tasks: Promise<{ error: { message?: string } | null }>[] = [];
       if (customUpserts.length > 0) {
-        supabase.from('custom_products').upsert(customUpserts).then(({ error }) => {
-          if (error) showToast('Some custom items failed to sync');
-        });
+        tasks.push(Promise.resolve(supabase.from('custom_products').upsert(customUpserts)));
       }
       if (overrideUpserts.length > 0) {
-        supabase.from('catalog_overrides').upsert(overrideUpserts).then(({ error }) => {
-          if (error) showToast('Some prices failed to sync');
-        });
+        tasks.push(Promise.resolve(supabase.from('catalog_overrides').upsert(overrideUpserts)));
       }
+      void Promise.all(tasks).then((results) => {
+        clearPublicCatalogCache();
+        const failed = results.find((r) => r.error);
+        if (failed?.error) {
+          showToast(failed.error.message || 'Some rate updates failed to sync');
+        } else {
+          showToast(`Saved ${ids.length} item${ids.length === 1 ? '' : 's'} live`);
+        }
+      });
+    } else {
+      showToast(`Updated ${ids.length} item${ids.length === 1 ? '' : 's'} on storefront`);
     }
-    clearPublicCatalogCache();
-    showToast(`Updated ${ids.length} item${ids.length === 1 ? '' : 's'} on storefront`);
   };
 
-  const handleUpdateStoreSettings = (patch: Partial<StoreSettings>) => {
-    setStoreSettings((prev) => {
-      const next = { ...prev, ...patch };
-      const shouldSyncCloud =
-        patch.noticeBanner !== undefined ||
-        patch.sameDayPaused !== undefined ||
-        patch.onlineOrderingPaused !== undefined ||
-        patch.gstEnabled !== undefined ||
-        patch.defaultGstRate !== undefined ||
-        patch.discountType !== undefined ||
-        patch.discountValue !== undefined ||
-        patch.offerPopupEnabled !== undefined ||
-        patch.offerPopupImage !== undefined ||
-        patch.offerPopupTitle !== undefined ||
-        patch.offerPopupLinkPage !== undefined ||
-        patch.offerPopupUpdatedAt !== undefined ||
-        patch.reelVideos !== undefined ||
-        patch.minOnlineOrder !== undefined ||
-        patch.deliveryRadiusKm !== undefined ||
-        patch.shopLat !== undefined ||
-        patch.shopLng !== undefined ||
-        patch.reviewsDisplayCount !== undefined;
-
-      if (supabase && isOwnerEmail(ownerEmail) && shouldSyncCloud) {
-        clearPublicCatalogCache();
-        const nowIso = new Date().toISOString();
-        const cleanedReels = (next.reelVideos || []).filter((r) => r && r.url && r.url.trim()).slice(0, 3);
-        const rules = getEffectiveStoreRules(next);
-        const baseWithReels = {
-          id: 1,
-          notice_banner: next.noticeBanner,
-          same_day_paused: next.sameDayPaused,
-          online_ordering_paused: next.onlineOrderingPaused,
-          gst_enabled: next.gstEnabled,
-          default_gst_rate: next.defaultGstRate,
-          discount_type: next.discountType,
-          discount_value: next.discountValue,
-          offer_popup_enabled: Boolean(next.offerPopupEnabled),
-          offer_popup_image: next.offerPopupImage || '',
-          offer_popup_title: next.offerPopupTitle || '',
-          offer_popup_link_page: next.offerPopupLinkPage || 'daily',
-          offer_popup_updated_at: next.offerPopupUpdatedAt || '',
-          reel_videos: cleanedReels,
-          updated_at: nowIso
-        };
-        const baseWithDeliveryRules = {
-          ...baseWithReels,
-          min_online_order: rules.minOnlineOrder,
-          delivery_radius_km: rules.deliveryRadiusKm,
-          shop_lat: rules.shopLat,
-          shop_lng: rules.shopLng,
-        };
-        supabase
-          .from('store_settings')
-          .upsert({
-            ...baseWithDeliveryRules,
-            reviews_display_count: rules.reviewsDisplayCount,
-          })
-          .then(async ({ error }) => {
-            if (!error) return;
-            const retryWithoutReviewCount = await supabase!.from('store_settings').upsert(baseWithDeliveryRules);
-            if (!retryWithoutReviewCount.error) return;
-            const retryWithoutRules = await supabase!.from('store_settings').upsert(baseWithReels);
-            if (!retryWithoutRules.error) return;
-            const retryWithoutReels = await supabase!.from('store_settings').upsert({
-              id: 1,
-              notice_banner: next.noticeBanner,
-              same_day_paused: next.sameDayPaused,
-              online_ordering_paused: next.onlineOrderingPaused,
-              gst_enabled: next.gstEnabled,
-              default_gst_rate: next.defaultGstRate,
-              discount_type: next.discountType,
-              discount_value: next.discountValue,
-              offer_popup_enabled: Boolean(next.offerPopupEnabled),
-              offer_popup_image: next.offerPopupImage || '',
-              offer_popup_title: next.offerPopupTitle || '',
-              offer_popup_link_page: next.offerPopupLinkPage || 'daily',
-              offer_popup_updated_at: next.offerPopupUpdatedAt || '',
-              updated_at: nowIso
-            });
-            if (!retryWithoutReels.error) return;
-            const retryWithoutOffer = await supabase!.from('store_settings').upsert({
-              id: 1,
-              notice_banner: next.noticeBanner,
-              same_day_paused: next.sameDayPaused,
-              online_ordering_paused: next.onlineOrderingPaused,
-              gst_enabled: next.gstEnabled,
-              default_gst_rate: next.defaultGstRate,
-              discount_type: next.discountType,
-              discount_value: next.discountValue,
-              updated_at: nowIso
-            });
-            if (!retryWithoutOffer.error) return;
-            const retry = await supabase!.from('store_settings').upsert({
-              id: 1,
-              notice_banner: next.noticeBanner,
-              same_day_paused: next.sameDayPaused,
-              online_ordering_paused: next.onlineOrderingPaused,
-              updated_at: nowIso
-            });
-            if (retry.error) showToast('Could not sync shop settings');
-          });
-      }
-      return next;
-    });
+  const handleUpdateStoreSettings = async (
+    patch: Partial<StoreSettings>
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const next: StoreSettings = { ...storeSettings, ...patch };
+    setStoreSettings(next);
     if (patch.noticeBanner !== undefined) {
       setNoticeDismissed(false);
     }
+
+    const shouldSyncCloud =
+      patch.noticeBanner !== undefined ||
+      patch.sameDayPaused !== undefined ||
+      patch.onlineOrderingPaused !== undefined ||
+      patch.gstEnabled !== undefined ||
+      patch.defaultGstRate !== undefined ||
+      patch.discountType !== undefined ||
+      patch.discountValue !== undefined ||
+      patch.offerPopupEnabled !== undefined ||
+      patch.offerPopupImage !== undefined ||
+      patch.offerPopupTitle !== undefined ||
+      patch.offerPopupLinkPage !== undefined ||
+      patch.offerPopupUpdatedAt !== undefined ||
+      patch.reelVideos !== undefined ||
+      patch.minOnlineOrder !== undefined ||
+      patch.deliveryRadiusKm !== undefined ||
+      patch.shopLat !== undefined ||
+      patch.shopLng !== undefined ||
+      patch.reviewsDisplayCount !== undefined;
+
+    if (!supabase || !isOwnerEmail(ownerEmail) || !shouldSyncCloud) {
+      clearPublicCatalogCache();
+      return { ok: true };
+    }
+
+    clearPublicCatalogCache();
+    const nowIso = new Date().toISOString();
+    const cleanedReels = (next.reelVideos || []).filter((r) => r && r.url && r.url.trim()).slice(0, 3);
+    const rules = getEffectiveStoreRules(next);
+    const isMissingColumnError = (err: { code?: string; message?: string } | null | undefined) =>
+      Boolean(err && (err.code === 'PGRST204' || /column .* does not exist|could not find the .* column/i.test(err.message || '')));
+
+    const baseWithReels = {
+      id: 1,
+      notice_banner: next.noticeBanner,
+      same_day_paused: next.sameDayPaused,
+      online_ordering_paused: next.onlineOrderingPaused,
+      gst_enabled: next.gstEnabled,
+      default_gst_rate: next.defaultGstRate,
+      discount_type: next.discountType,
+      discount_value: next.discountValue,
+      offer_popup_enabled: Boolean(next.offerPopupEnabled),
+      offer_popup_image: next.offerPopupImage || '',
+      offer_popup_title: next.offerPopupTitle || '',
+      offer_popup_link_page: next.offerPopupLinkPage || 'daily',
+      offer_popup_updated_at: next.offerPopupUpdatedAt || '',
+      reel_videos: cleanedReels,
+      updated_at: nowIso,
+    };
+    const baseWithDeliveryRules = {
+      ...baseWithReels,
+      min_online_order: rules.minOnlineOrder,
+      delivery_radius_km: rules.deliveryRadiusKm,
+      shop_lat: rules.shopLat,
+      shop_lng: rules.shopLng,
+    };
+
+    const fullRes = await supabase
+      .from('store_settings')
+      .upsert({
+        ...baseWithDeliveryRules,
+        reviews_display_count: rules.reviewsDisplayCount,
+      });
+
+    if (!fullRes.error) {
+      clearPublicCatalogCache();
+      return { ok: true };
+    }
+
+    // Only retry without optional columns when Supabase genuinely reports a missing column.
+    // Never silently drop offer_popup_image / settings on auth, RLS, or size errors.
+    if (!isMissingColumnError(fullRes.error)) {
+      const msg = fullRes.error.message || 'Could not sync shop settings.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+
+    const attempts: Record<string, unknown>[] = [
+      baseWithDeliveryRules,
+      baseWithReels,
+      {
+        id: 1,
+        notice_banner: next.noticeBanner,
+        same_day_paused: next.sameDayPaused,
+        online_ordering_paused: next.onlineOrderingPaused,
+        gst_enabled: next.gstEnabled,
+        default_gst_rate: next.defaultGstRate,
+        discount_type: next.discountType,
+        discount_value: next.discountValue,
+        offer_popup_enabled: Boolean(next.offerPopupEnabled),
+        offer_popup_image: next.offerPopupImage || '',
+        offer_popup_title: next.offerPopupTitle || '',
+        offer_popup_link_page: next.offerPopupLinkPage || 'daily',
+        offer_popup_updated_at: next.offerPopupUpdatedAt || '',
+        updated_at: nowIso,
+      },
+      {
+        id: 1,
+        notice_banner: next.noticeBanner,
+        same_day_paused: next.sameDayPaused,
+        online_ordering_paused: next.onlineOrderingPaused,
+        updated_at: nowIso,
+      },
+    ];
+
+    let lastErr: string | undefined = fullRes.error.message;
+    for (const payload of attempts) {
+      const retry = await supabase.from('store_settings').upsert(payload);
+      if (!retry.error) {
+        clearPublicCatalogCache();
+        showToast('Some new settings need the updated Supabase SQL schema');
+        return { ok: true };
+      }
+      lastErr = retry.error.message;
+      if (!isMissingColumnError(retry.error)) break;
+    }
+
+    showToast(lastErr || 'Could not sync shop settings');
+    return { ok: false, error: lastErr || 'Could not sync shop settings' };
   };
 
-  const handleAddProduct = (product: Product) => {
+  const handleAddProduct = async (product: Product): Promise<{ ok: boolean; error?: string }> => {
     setCustomProducts((prev) => [product, ...prev]);
+    clearPublicCatalogCache();
     if (supabase && isOwnerEmail(ownerEmail)) {
-      supabase
+      const { error } = await supabase
         .from('custom_products')
-        .upsert({ id: product.id, data: product, updated_at: new Date().toISOString() })
-        .then(({ error }) => {
-          if (error) showToast('Could not sync new item');
-        });
+        .upsert({ id: product.id, data: product, updated_at: new Date().toISOString() });
+      clearPublicCatalogCache();
+      if (error) {
+        const msg = error.message || 'Could not save new item to cloud.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
     }
-    showToast(`Added "${product.shortName || product.name}" to catalog`);
+    showToast(`Added "${product.shortName || product.name}" live`);
+    return { ok: true };
   };
 
   const handleDeleteCustomProduct = (productId: string) => {
@@ -1677,9 +1772,13 @@ export default function App() {
     });
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
     setWishlist((prev) => prev.filter((id) => id !== productId));
+    clearPublicCatalogCache();
     if (supabase && isOwnerEmail(ownerEmail)) {
-      supabase.from('custom_products').delete().eq('id', productId).then(() => {});
-      supabase.from('catalog_overrides').delete().eq('product_id', productId).then(() => {});
+      void supabase.from('custom_products').delete().eq('id', productId).then(({ error }) => {
+        clearPublicCatalogCache();
+        if (error) showToast(error.message || 'Could not remove item from cloud');
+      });
+      void supabase.from('catalog_overrides').delete().eq('product_id', productId);
     }
     showToast('Custom item removed');
   };
@@ -1687,9 +1786,17 @@ export default function App() {
   const handleResetCatalog = () => {
     setCatalogOverrides({});
     setCustomProducts([]);
+    clearPublicCatalogCache();
     if (supabase && isOwnerEmail(ownerEmail)) {
-      supabase.from('catalog_overrides').delete().neq('product_id', '').then(() => {});
-      supabase.from('custom_products').delete().neq('id', '').then(() => {});
+      void Promise.all([
+        supabase.from('catalog_overrides').delete().neq('product_id', ''),
+        supabase.from('custom_products').delete().neq('id', ''),
+      ]).then((results) => {
+        clearPublicCatalogCache();
+        if (results.some((r) => r.error)) {
+          showToast('Could not fully reset cloud catalog');
+        }
+      });
     }
     showToast('Catalog reset to default prices & items');
   };

@@ -181,9 +181,39 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   if (req.method === 'GET') {
     res.setHeader('Cache-Control', 'no-store');
+    let tableReady = false;
+    let subscriptionCount = 0;
+    if (configured) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+      try {
+        const chk = await fetch(
+          `${url}/rest/v1/owner_push_subscriptions?select=endpoint&limit=25`,
+          {
+            method: 'GET',
+            headers: {
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
+            signal: controller.signal,
+          }
+        );
+        if (chk.ok) {
+          tableReady = true;
+          const rows = (await chk.json().catch(() => [])) as unknown;
+          subscriptionCount = Array.isArray(rows) ? rows.length : 0;
+        }
+      } catch {
+        tableReady = false;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     sendJson(res, 200, {
       ok: true,
       configured,
+      tableReady,
+      subscriptionCount,
       publicKey: configured ? publicKey : '',
       missing: {
         vapid: !(publicKey && privateKey),

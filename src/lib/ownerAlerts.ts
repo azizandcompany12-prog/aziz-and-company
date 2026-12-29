@@ -253,6 +253,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 export interface BackgroundPushState {
   supported: boolean;
   serverConfigured: boolean;
+  tableReady: boolean;
+  subscriptionCount: number;
   subscribed: boolean;
   permission: NotificationPermission | 'unsupported';
   missingVapid?: boolean;
@@ -263,10 +265,19 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
   const supported = isWebPushSupported();
   const permission = getBrowserNotificationState();
   if (!supported) {
-    return { supported: false, serverConfigured: false, subscribed: false, permission };
+    return {
+      supported: false,
+      serverConfigured: false,
+      tableReady: false,
+      subscriptionCount: 0,
+      subscribed: false,
+      permission,
+    };
   }
 
   let serverConfigured = false;
+  let tableReady = false;
+  let subscriptionCount = 0;
   let missingVapid = false;
   let missingServiceRole = false;
   try {
@@ -274,9 +285,13 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
     if (cfgRes.ok) {
       const cfg = (await cfgRes.json()) as {
         configured?: boolean;
+        tableReady?: boolean;
+        subscriptionCount?: number;
         missing?: { vapid?: boolean; supabaseServiceRole?: boolean };
       };
       serverConfigured = Boolean(cfg?.configured);
+      tableReady = Boolean(cfg?.tableReady);
+      subscriptionCount = Number(cfg?.subscriptionCount || 0);
       missingVapid = Boolean(cfg?.missing?.vapid);
       missingServiceRole = Boolean(cfg?.missing?.supabaseServiceRole);
     }
@@ -284,18 +299,23 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
     // ignore network check failure
   }
 
-  let subscribed = false;
+  let browserHasSub = false;
   try {
     const reg = await navigator.serviceWorker.getRegistration('/');
     const existing = await reg?.pushManager.getSubscription();
-    subscribed = Boolean(existing);
+    browserHasSub = Boolean(existing);
   } catch {
-    subscribed = false;
+    browserHasSub = false;
   }
+
+  // Only report ACTIVE when the browser subscription, server keys, DB table & saved row all exist
+  const subscribed = browserHasSub && serverConfigured && tableReady && subscriptionCount > 0;
 
   return {
     supported: true,
     serverConfigured,
+    tableReady,
+    subscriptionCount,
     subscribed,
     permission,
     missingVapid,
