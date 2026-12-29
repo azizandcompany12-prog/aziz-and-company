@@ -18,7 +18,8 @@ import {
   Printer,
   ZoomIn,
   Mic,
-  MicOff
+  MicOff,
+  Wand2
 } from 'lucide-react';
 import { Product, ScannedListItem } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
@@ -100,6 +101,56 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
   const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [canTryOfflineFallback, setCanTryOfflineFallback] = useState(false);
+  const [cleaningList, setCleaningList] = useState(false);
+
+  const handleSmartCleanList = async () => {
+    const clean = typedBillText.trim();
+    if (!clean || cleaningList) return;
+    setCleaningList(true);
+    setErrorMsg(null);
+    try {
+      const response = await fetch('/api/clean-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText: clean.slice(0, 1500) }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        rawText?: string;
+        summary?: string;
+        items?: ScannedListItem[];
+        fallback?: boolean;
+        error?: string;
+      };
+      if (response.ok && Array.isArray(data.items) && data.items.length > 0) {
+        if (data.rawText) setTypedBillText(data.rawText);
+        setItems(data.items);
+        setSummary(data.summary || `Cleaned ${data.items.length} items — ready to add to cart.`);
+        setReviewMode('match');
+        return;
+      }
+      // Zero-cost fallback to free browser parser
+      const offlineItems = parseSpokenOrTypedList(clean);
+      if (offlineItems.length > 0) {
+        setItems(offlineItems);
+        setTypedBillText(offlineItems.map((it) => `${it.name} - ${it.quantity} ${it.unit}`).join('\n'));
+        setSummary(data.error || `Matched ${offlineItems.length} items using offline cleanup.`);
+        setReviewMode('match');
+      } else {
+        setErrorMsg(data.error || 'Could not separate items automatically — put one item per line.');
+      }
+    } catch {
+      const offlineItems = parseSpokenOrTypedList(clean);
+      if (offlineItems.length > 0) {
+        setItems(offlineItems);
+        setSummary(`Matched ${offlineItems.length} items using offline cleanup.`);
+        setReviewMode('match');
+      } else {
+        setErrorMsg('Offline right now — put one item per line or tap Add to Cart.');
+      }
+    } finally {
+      setCleaningList(false);
+    }
+  };
 
   const handleSpokenList = (spoken: string) => {
     const clean = spoken.trim();
@@ -769,7 +820,24 @@ export const ScanListModal: React.FC<ScanListModalProps> = ({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {typedBillText.trim().length >= 3 && (
+                      <button
+                        type="button"
+                        disabled={cleaningList}
+                        onClick={handleSmartCleanList}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[#C59B27]/50 bg-[#FBF2E4] hover:bg-[#f4e6cf] text-[#06281E] disabled:opacity-60 transition-colors cursor-pointer"
+                        title="Clean messy English, Urdu, Hindi, or Telugu text into cart-ready items"
+                      >
+                        {cleaningList ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Wand2 className="w-4 h-4 text-[#8B6B16]" />
+                        )}
+                        <span>{cleaningList ? 'Cleaning...' : 'Smart Clean'}</span>
+                      </button>
+                    )}
+
                     {voiceSupported && (
                       <button
                         type="button"

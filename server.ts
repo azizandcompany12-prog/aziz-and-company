@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import createOrderHandler from './api/razorpay/create-order.ts';
 import verifyPaymentHandler from './api/razorpay/verify.ts';
 import scanListHandler from './api/scan-list.ts';
+import cleanListHandler from './api/clean-list.ts';
 import notifyOwnerHandler from './api/notify-owner.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -57,6 +58,10 @@ async function startServer() {
 
   app.post('/api/notify-owner', (req, res) => {
     void notifyOwnerHandler(req, res);
+  });
+
+  app.post('/api/clean-list', (req, res) => {
+    void cleanListHandler(req, res);
   });
 
   const port = Number(process.env.PORT) || 3000;

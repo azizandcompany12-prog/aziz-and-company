@@ -1307,6 +1307,16 @@ const BACK_LABEL_INFO: Record<string, ProductBackLabelInfo> = {
     ],
     storage: 'Store bag elevated on a dry pallet away from walls and dampness.',
   },
+  'vasavi-aclass-hmt-26kg': {
+    ingredients: "100% Premium Quality HMT Rice (Vasavi's A Class sealed wholesale sack).",
+    highlights: [
+      { label: 'Energy', value: '~350 kcal / 100g' },
+      { label: 'Carbohydrates', value: '~78 g' },
+      { label: 'Protein', value: '~6.8–7.5 g' },
+      { label: 'Pack', value: 'Wholesale bag' },
+    ],
+    storage: 'Store bag elevated on a dry pallet away from walls and dampness.',
+  },
   'func-milkmaid-5kg': MILKMAID_INFO,
   'func-murugan-ghee-1l': {
     ingredients: '100% Pure Clarified Milk Fat (Cow / Buffalo Ghee, no artificial colours or preservatives).',
@@ -1324,6 +1334,7 @@ const BACK_LABEL_INFO: Record<string, ProductBackLabelInfo> = {
   'func-qurbani-1kg': APRICOT_INFO,
   'func-irani-pista-1kg': PISTA_INFO,
   'func-shalimar-maida-1kg': SHALIMAR_MAIDA,
+  'shalimar-maida-50kg': SHALIMAR_MAIDA,
   'func-chings-sauce': CHILLI_SAUCE_INFO,
   'func-golden-grain-1kg': BASMATI_INFO,
   'func-abida-1121-1kg': BASMATI_INFO,

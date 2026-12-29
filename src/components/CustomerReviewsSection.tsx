@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Star, PenLine, CheckCircle2, X, MapPin, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Star, PenLine, CheckCircle2, X, MapPin, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { StoreReview } from '../types';
 import { ORDER_REVIEW_TYPES } from '../data/starterReviews';
 
@@ -22,11 +22,20 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
 }) => {
   const safeDisplayCount = Math.max(1, Math.min(50, Math.round(displayCount || 3)));
   const [formOpen, setFormOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(safeDisplayCount);
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const dragStateRef = useRef<{ dragging: boolean; startX: number; scrollLeft: number }>({
+    dragging: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
 
   useEffect(() => {
-    setVisibleCount(safeDisplayCount);
-  }, [safeDisplayCount]);
+    setActiveSlide(0);
+    if (sliderRef.current) {
+      sliderRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
+  }, [safeDisplayCount, reviews.length]);
   const [authorName, setAuthorName] = useState(defaultName);
   const [area, setArea] = useState(defaultArea);
   const [rating, setRating] = useState(5);
@@ -56,9 +65,67 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
     };
   }, [reviews]);
 
-  const visibleReviews = reviews.slice(0, visibleCount);
-  const remainingCount = Math.max(0, reviews.length - visibleReviews.length);
-  const isExpanded = visibleCount > safeDisplayCount;
+  // Slider displays every review horizontally (owner's displayCount controls slide sizing/grouping)
+  const slideReviews = reviews;
+  const desktopCols = Math.max(1, Math.min(4, safeDisplayCount));
+  const cardWidthClass =
+    desktopCols === 1
+      ? 'w-[92%] sm:w-[70%] lg:w-[60%]'
+      : desktopCols === 2
+        ? 'w-[86%] sm:w-[48%] lg:w-[48.5%]'
+        : desktopCols === 4
+          ? 'w-[86%] sm:w-[47%] lg:w-[23.6%]'
+          : 'w-[86%] sm:w-[47%] lg:w-[31.8%]';
+
+  const scrollToSlide = (index: number) => {
+    const el = sliderRef.current;
+    if (!el || slideReviews.length === 0) return;
+    const clamped = Math.max(0, Math.min(slideReviews.length - 1, index));
+    const card = el.children[clamped] as HTMLElement | undefined;
+    if (card) {
+      el.scrollTo({ left: card.offsetLeft, behavior: 'smooth' });
+      setActiveSlide(clamped);
+    }
+  };
+
+  const handleSliderScroll = () => {
+    const el = sliderRef.current;
+    if (!el || el.children.length === 0) return;
+    const scrollLeft = el.scrollLeft;
+    let closestIdx = 0;
+    let minDiff = Infinity;
+    for (let i = 0; i < el.children.length; i++) {
+      const child = el.children[i] as HTMLElement;
+      const diff = Math.abs(child.offsetLeft - scrollLeft);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestIdx = i;
+      }
+    }
+    if (closestIdx !== activeSlide) setActiveSlide(closestIdx);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = sliderRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      dragging: true,
+      startX: e.pageX - el.offsetLeft,
+      scrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.dragging || !sliderRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - sliderRef.current.offsetLeft;
+    const walk = (x - dragStateRef.current.startX) * 1.1;
+    sliderRef.current.scrollLeft = dragStateRef.current.scrollLeft - walk;
+  };
+
+  const stopDragging = () => {
+    dragStateRef.current.dragging = false;
+  };
 
   const handleOpenForm = () => {
     if (!authorName && defaultName) setAuthorName(defaultName);
@@ -340,97 +407,124 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({
           </form>
         )}
 
-        {/* Reviews Grid */}
-        {visibleReviews.length === 0 ? (
+        {/* Swipeable Reviews Slider */}
+        {slideReviews.length === 0 ? (
           <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-2">
             <p className="font-serif text-lg font-bold text-[#06281E]">No reviews yet</p>
             <p className="text-xs text-stone-500">Be the first to share your experience with Aziz&amp;co.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {visibleReviews.map((review) => (
-              <article
-                key={review.id}
-                className="bg-white rounded-2xl border border-stone-200/90 p-5 flex flex-col justify-between gap-4 shadow-2xs hover:border-[#C59B27]/50 transition-colors"
+          <div className="space-y-4">
+            <div className="relative">
+              <div
+                ref={sliderRef}
+                onScroll={handleSliderScroll}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={stopDragging}
+                onMouseLeave={stopDragging}
+                aria-label="Customer reviews slider"
+                className="flex gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-0.5" aria-label={`${review.rating} stars`}>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <Star
-                          key={n}
-                          className={`w-4 h-4 ${
-                            n <= review.rating
-                              ? 'text-[#C59B27] fill-[#C59B27]'
-                              : 'text-stone-200'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="text-[11px] font-medium text-stone-500">
-                      {new Date(review.createdAt).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  </div>
+                {slideReviews.map((review) => (
+                  <article
+                    key={review.id}
+                    className={`${cardWidthClass} shrink-0 snap-start bg-white rounded-2xl border border-stone-200/90 p-5 flex flex-col justify-between gap-4 shadow-2xs hover:border-[#C59B27]/50 transition-colors`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5" aria-label={`${review.rating} stars`}>
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-4 h-4 ${
+                                n <= review.rating
+                                  ? 'text-[#C59B27] fill-[#C59B27]'
+                                  : 'text-stone-200'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-[11px] font-medium text-stone-500">
+                          {new Date(review.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
 
-                  <p className="text-sm text-stone-700 leading-relaxed">
-                    “{review.comment}”
-                  </p>
+                      <p className="text-sm text-stone-700 leading-relaxed">
+                        “{review.comment}”
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#06281E] truncate">
+                          {review.authorName}
+                        </div>
+                        <div className="text-[11px] text-stone-500 flex items-center gap-1 truncate">
+                          {review.area && (
+                            <>
+                              <MapPin className="w-3 h-3 shrink-0 text-stone-400" />
+                              <span className="truncate">{review.area}</span>
+                              <span>·</span>
+                            </>
+                          )}
+                          <span className="truncate">{review.orderType}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            {slideReviews.length > 1 && (
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="Review slides">
+                  {slideReviews.map((review, idx) => (
+                    <button
+                      key={review.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === activeSlide}
+                      aria-label={`Show review ${idx + 1} by ${review.authorName}`}
+                      onClick={() => scrollToSlide(idx)}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        idx === activeSlide
+                          ? 'w-6 bg-[#06281E]'
+                          : 'w-2 bg-stone-300 hover:bg-stone-400'
+                      }`}
+                    />
+                  ))}
                 </div>
 
-                <div className="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-[#06281E] truncate">
-                      {review.authorName}
-                    </div>
-                    <div className="text-[11px] text-stone-500 flex items-center gap-1 truncate">
-                      {review.area && (
-                        <>
-                          <MapPin className="w-3 h-3 shrink-0 text-stone-400" />
-                          <span className="truncate">{review.area}</span>
-                          <span>·</span>
-                        </>
-                      )}
-                      <span className="truncate">{review.orderType}</span>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {reviews.length > safeDisplayCount && (
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {remainingCount > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setVisibleCount((prev) => Math.min(reviews.length, prev + safeDisplayCount))
-                }
-                className="px-5 py-2.5 rounded-xl border border-[#06281E]/25 bg-white hover:bg-[#06281E] hover:text-[#F5E1B5] hover:border-[#06281E] text-sm font-semibold text-[#06281E] inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
-              >
-                <span>
-                  See More Reviews
-                  <span className="ml-1.5 text-xs opacity-75 font-mono">
-                    ({remainingCount} more)
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-stone-500 hidden sm:inline">
+                    {activeSlide + 1} / {slideReviews.length}
                   </span>
-                </span>
-                <ChevronDown className="w-4 h-4" />
-              </button>
-            )}
-            {isExpanded && (
-              <button
-                type="button"
-                onClick={() => setVisibleCount(safeDisplayCount)}
-                className="px-5 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>Show Less</span>
-                <ChevronUp className="w-4 h-4" />
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSlide(activeSlide - 1)}
+                    disabled={activeSlide === 0}
+                    aria-label="Previous review"
+                    className="w-9 h-9 rounded-full border border-stone-300 bg-white hover:bg-[#06281E] hover:text-[#F5E1B5] hover:border-[#06281E] disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center text-[#06281E] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSlide(activeSlide + 1)}
+                    disabled={activeSlide >= slideReviews.length - 1}
+                    aria-label="Next review"
+                    className="w-9 h-9 rounded-full border border-stone-300 bg-white hover:bg-[#06281E] hover:text-[#F5E1B5] hover:border-[#06281E] disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center text-[#06281E] transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}

@@ -347,22 +347,12 @@ export function formatOrderPlainTextSlip(order: Order): string {
   order.items.forEach((it, idx) => {
     const lineTotal = it.product.price * it.quantity;
     const localSuffix = it.product.regionalName ? ` (${it.product.regionalName})` : '';
-    const itemRate =
-      order.gstEnabled === false ? 0 : getBaseProductGstRate(it.product, order.gstBreakdown?.gstRate ?? 5);
-    const gstSuffix = order.gstAmount !== undefined || order.gstEnabled !== undefined ? ` [GST ${itemRate}%]` : '';
     lines.push(
-      `${idx + 1}. ${it.product.name}${localSuffix} · ${it.product.packageSize} × ${it.quantity} = ₹${lineTotal.toLocaleString('en-IN')}${gstSuffix}`
+      `${idx + 1}. ${it.product.name}${localSuffix} · ${it.product.packageSize} × ${it.quantity} = ₹${lineTotal.toLocaleString('en-IN')}`
     );
   });
 
   lines.push('----------------------------------------');
-  lines.push(`Subtotal: ₹${order.subtotal.toLocaleString('en-IN')}`);
-  if (order.gstBreakdown && order.gstBreakdown.zeroRatedSubtotal > 0) {
-    lines.push(`Atta & Pulses (0% GST): ₹${order.gstBreakdown.zeroRatedSubtotal.toLocaleString('en-IN')}`);
-  }
-  if (order.gstAmount && order.gstAmount > 0) {
-    lines.push(`GST (${order.gstBreakdown?.gstRate ?? 5}% on taxable items): +₹${order.gstAmount.toLocaleString('en-IN')}`);
-  }
   if (order.discountAmount && order.discountAmount > 0) {
     lines.push(`${order.discountLabel || 'Discount'}: -₹${order.discountAmount.toLocaleString('en-IN')}`);
   }

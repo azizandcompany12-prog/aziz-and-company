@@ -85,6 +85,7 @@ interface OwnerDashboardModalProps {
   orders: Order[];
   quotes: WeddingQuoteRecord[];
   ownerEmail?: string | null;
+  authChecking?: boolean;
   cloudReady?: boolean;
   isSyncingCloud?: boolean;
   cloudSyncError?: string | null;
@@ -94,6 +95,13 @@ interface OwnerDashboardModalProps {
   onUpdateStoreSettings: (patch: Partial<StoreSettings>) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onUpdateOrderBill?: (orderId: string, updatedOrder: Order) => void;
+  onEditOrder?: (
+    orderId: string,
+    patch: Partial<
+      Pick<Order, 'customerName' | 'customerPhone' | 'customerAddress' | 'deliverySlot' | 'orderNotes' | 'status'>
+    >
+  ) => void;
+  onDeleteOrder?: (orderId: string) => void;
   onUpdateQuoteStatus: (quoteId: string, status: WeddingQuoteRecord['status']) => void;
   onUpdateProduct: (productId: string, patch: Partial<Product>) => void;
   onBatchUpdateProducts: (patches: Record<string, Partial<Product>>) => void;
@@ -190,6 +198,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   orders,
   quotes,
   ownerEmail = null,
+  authChecking = false,
   cloudReady = false,
   isSyncingCloud = false,
   cloudSyncError = null,
@@ -199,6 +208,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   onUpdateStoreSettings,
   onUpdateOrderStatus,
   onUpdateOrderBill,
+  onEditOrder,
+  onDeleteOrder,
   onUpdateQuoteStatus,
   onUpdateProduct,
   onBatchUpdateProducts,
@@ -210,7 +221,25 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   onSaveReview,
   onAddReview
 }) => {
-  const [pinUnlocked, setPinUnlocked] = useState(false);
+  const PIN_SESSION_KEY = 'az_owner_pin_session_v1';
+  const PIN_SESSION_MAX_MS = 30 * 24 * 60 * 60 * 1000;
+  const [pinUnlocked, setPinUnlocked] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(PIN_SESSION_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as { unlockedAt?: number };
+      if (parsed?.unlockedAt && Date.now() - parsed.unlockedAt < PIN_SESSION_MAX_MS) {
+        return true;
+      }
+      localStorage.removeItem(PIN_SESSION_KEY);
+      return false;
+    } catch {
+      return false;
+    }
+  });
+  const isInAppBrowser =
+    typeof navigator !== 'undefined' &&
+    /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Snapchat/i.test(navigator.userAgent || '');
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [pinFailedAttempts, setPinFailedAttempts] = useState(0);
@@ -318,6 +347,23 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   );
   const initialRules = getEffectiveStoreRules(storeSettings);
   const [minOrderDraft, setMinOrderDraft] = useState(String(initialRules.minOnlineOrder));
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
+  const [orderDraft, setOrderDraft] = useState<{
+    customerName: string;
+    customerPhone: string;
+    customerAddress: string;
+    deliverySlot: string;
+    orderNotes: string;
+    status: OrderStatus;
+  }>({
+    customerName: '',
+    customerPhone: '',
+    customerAddress: '',
+    deliverySlot: '',
+    orderNotes: '',
+    status: 'Confirmed',
+  });
   const [radiusKmDraft, setRadiusKmDraft] = useState(String(initialRules.deliveryRadiusKm));
   const [shopLatDraft, setShopLatDraft] = useState(initialRules.shopLat);
   const [shopLngDraft, setShopLngDraft] = useState(initialRules.shopLng);
@@ -548,6 +594,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     }
     if (pinInput.trim() === activePin) {
       setPinUnlocked(true);
+      try {
+        localStorage.setItem(PIN_SESSION_KEY, JSON.stringify({ unlockedAt: Date.now() }));
+      } catch {
+        // ignore storage errors
+      }
       setPinFailedAttempts(0);
       setPinLockedUntil(0);
       setNoticeDraft(storeSettings.noticeBanner || '');
@@ -681,6 +732,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
       await supabase.auth.signOut();
     } else {
       setPinUnlocked(false);
+    }
+    try {
+      localStorage.removeItem(PIN_SESSION_KEY);
+    } catch {
+      // ignore
     }
     setSelectedSlipOrderId(null);
   };
@@ -1363,7 +1419,15 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 
         {/* Auth / PIN Lock Screen */}
         {!isAuthorizedOwner ? (
-          isCloudAuthMode ? (
+          isCloudAuthMode && authChecking ? (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 shadow-lg p-8 text-center space-y-3">
+                <Loader2 className="w-7 h-7 animate-spin text-[#06281E] mx-auto" />
+                <div className="font-serif text-lg font-bold text-stone-900">Restoring your login…</div>
+                <p className="text-xs text-stone-500">Checking your saved owner session on this device.</p>
+              </div>
+            </div>
+          ) : isCloudAuthMode ? (
             <div className="flex-1 flex items-center justify-center p-6">
               <form
                 onSubmit={handleSupabaseLogin}
@@ -1372,6 +1436,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                 <div className="w-12 h-12 mx-auto rounded-full bg-[#EBF3EE] flex items-center justify-center text-[#06281E]">
                   <Lock className="w-6 h-6" />
                 </div>
+                {isInAppBrowser && (
+                  <p className="text-[11px] leading-snug text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-medium">
+                    You are inside an app browser (WhatsApp / Instagram), which clears logins when closed. Tap <strong>⋮ → Open in Chrome / Safari</strong> to stay signed in.
+                  </p>
+                )}
                 <div className="space-y-1 text-center">
                   <h3 className="font-serif text-xl font-bold text-stone-900">Owner Sign In</h3>
                   <p className="text-xs text-stone-500">
@@ -1822,7 +1891,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         </div>
                       </div>
                       <div className="sm:text-right text-xs space-y-0.5">
-                        <div className="font-semibold text-stone-500">Packing Slip &amp; Tax Bill</div>
+                        <div className="font-semibold text-stone-500">Packing Slip &amp; Bill</div>
                         <div className="font-mono text-base font-bold text-stone-900 tabular-nums">
                           {selectedSlipOrder.id}
                         </div>
@@ -1901,7 +1970,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             <th className="py-2 pr-2 font-semibold w-8">Chk</th>
                             <th className="py-2 pr-3 font-semibold">Item &amp; Pack Size</th>
                             <th className="py-2 px-2 font-semibold text-right w-14">Qty</th>
-                            <th className="py-2 px-2 font-semibold text-right w-16">GST</th>
                             <th className="py-2 px-2 font-semibold text-right w-20">Rate</th>
                             <th className="py-2 pl-2 font-semibold text-right w-24">Amount</th>
                           </tr>
@@ -1909,13 +1977,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         <tbody className="divide-y divide-stone-100">
                           {selectedSlipOrder.items.map((it) => {
                             const amount = it.product.price * it.quantity;
-                            const itemGstRate =
-                              selectedSlipOrder.gstEnabled === false
-                                ? 0
-                                : getBaseProductGstRate(
-                                    it.product,
-                                    selectedSlipOrder.gstBreakdown?.gstRate ?? storeSettings.defaultGstRate ?? 5
-                                  );
                             return (
                               <tr key={it.product.id}>
                                 <td className="py-2.5 pr-2 align-top">
@@ -1932,9 +1993,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   {it.quantity}
                                 </td>
                                 <td className="py-2.5 px-2 text-right font-mono text-stone-600 tabular-nums align-top">
-                                  {itemGstRate}%
-                                </td>
-                                <td className="py-2.5 px-2 text-right font-mono text-stone-600 tabular-nums align-top">
                                   ₹{it.product.price.toLocaleString('en-IN')}
                                 </td>
                                 <td className="py-2.5 pl-2 text-right font-mono font-bold text-stone-900 tabular-nums align-top">
@@ -1947,7 +2005,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </table>
                     </div>
 
-                    {/* Totals */}
+                    {/* Totals (GST calculated internally in grandTotal, hidden from printed bill) */}
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-3 border-t border-stone-300">
                       <div className="text-[11px] text-stone-500 space-y-2">
                         <p>{selectedSlipOrder.items.length} line item(s) · {selectedSlipOrder.items.reduce((s, it) => s + it.quantity, 0)} total units</p>
@@ -1958,22 +2016,6 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </div>
 
                       <div className="w-full sm:w-64 space-y-1.5 text-xs">
-                        <div className="flex justify-between text-stone-600">
-                          <span>Subtotal</span>
-                          <span className="font-mono tabular-nums">₹{selectedSlipOrder.subtotal.toLocaleString('en-IN')}</span>
-                        </div>
-                        {selectedSlipOrder.gstBreakdown && selectedSlipOrder.gstBreakdown.zeroRatedSubtotal > 0 && (
-                          <div className="flex justify-between text-[11px] text-stone-500">
-                            <span>Atta &amp; Pulses (0% GST)</span>
-                            <span className="font-mono tabular-nums">₹{selectedSlipOrder.gstBreakdown.zeroRatedSubtotal.toLocaleString('en-IN')}</span>
-                          </div>
-                        )}
-                        {selectedSlipOrder.gstAmount && selectedSlipOrder.gstAmount > 0 ? (
-                          <div className="flex justify-between text-stone-700">
-                            <span>GST ({selectedSlipOrder.gstBreakdown?.gstRate ?? 5}% on taxable)</span>
-                            <span className="font-mono tabular-nums">+₹{selectedSlipOrder.gstAmount.toLocaleString('en-IN')}</span>
-                          </div>
-                        ) : null}
                         {selectedSlipOrder.discountAmount && selectedSlipOrder.discountAmount > 0 ? (
                           <div className="flex justify-between text-emerald-800 font-semibold">
                             <span>{selectedSlipOrder.discountLabel || 'Discount'}</span>
@@ -2228,6 +2270,72 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   <Phone className="w-3.5 h-3.5 text-[#06281E]" />
                                   <span>Call</span>
                                 </a>
+                                {onEditOrder && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteOrderId(null);
+                                      if (editingOrderId === order.id) {
+                                        setEditingOrderId(null);
+                                        return;
+                                      }
+                                      setOrderDraft({
+                                        customerName: order.customerName,
+                                        customerPhone: order.customerPhone,
+                                        customerAddress: order.customerAddress || '',
+                                        deliverySlot: order.deliverySlot,
+                                        orderNotes: order.orderNotes || '',
+                                        status: order.status,
+                                      });
+                                      setEditingOrderId(order.id);
+                                    }}
+                                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                                      editingOrderId === order.id
+                                        ? 'border-[#06281E] bg-[#06281E] text-[#F5E1B5]'
+                                        : 'border-stone-300 bg-white hover:bg-stone-50 text-stone-800'
+                                    }`}
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>Edit</span>
+                                  </button>
+                                )}
+                                {onDeleteOrder && (
+                                  confirmDeleteOrderId === order.id ? (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onDeleteOrder(order.id);
+                                          setConfirmDeleteOrderId(null);
+                                          setEditingOrderId((prev) => (prev === order.id ? null : prev));
+                                          flashFeedback(`Removed order ${order.id}`);
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                                      >
+                                        Confirm Remove
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteOrderId(null)}
+                                        className="px-2 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-700 text-xs font-semibold cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingOrderId(null);
+                                        setConfirmDeleteOrderId(order.id);
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Remove</span>
+                                    </button>
+                                  )
+                                )}
                               </div>
 
                               <select
@@ -2244,6 +2352,89 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                 ))}
                               </select>
                             </div>
+
+                            {editingOrderId === order.id && onEditOrder && (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  if (!orderDraft.customerName.trim() || !orderDraft.customerPhone.trim()) {
+                                    flashFeedback('Name and phone are required');
+                                    return;
+                                  }
+                                  onEditOrder(order.id, orderDraft);
+                                  setEditingOrderId(null);
+                                  flashFeedback(`Order ${order.id} saved`);
+                                }}
+                                className="pt-3 border-t border-stone-200 space-y-2.5 text-xs bg-stone-50/70 -mx-4 px-4 pb-1 rounded-b-xl"
+                              >
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  <label className="space-y-1">
+                                    <span className="font-semibold text-stone-700">Customer Name</span>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={orderDraft.customerName}
+                                      onChange={(e) => setOrderDraft((d) => ({ ...d, customerName: e.target.value }))}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-900"
+                                    />
+                                  </label>
+                                  <label className="space-y-1">
+                                    <span className="font-semibold text-stone-700">Phone Number</span>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={orderDraft.customerPhone}
+                                      onChange={(e) => setOrderDraft((d) => ({ ...d, customerPhone: e.target.value }))}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white font-mono text-stone-900"
+                                    />
+                                  </label>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  <label className="space-y-1">
+                                    <span className="font-semibold text-stone-700">Address / Landmark</span>
+                                    <input
+                                      type="text"
+                                      value={orderDraft.customerAddress}
+                                      onChange={(e) => setOrderDraft((d) => ({ ...d, customerAddress: e.target.value }))}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-900"
+                                    />
+                                  </label>
+                                  <label className="space-y-1">
+                                    <span className="font-semibold text-stone-700">Delivery Slot / Time</span>
+                                    <input
+                                      type="text"
+                                      value={orderDraft.deliverySlot}
+                                      onChange={(e) => setOrderDraft((d) => ({ ...d, deliverySlot: e.target.value }))}
+                                      className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-900"
+                                    />
+                                  </label>
+                                </div>
+                                <label className="space-y-1 block">
+                                  <span className="font-semibold text-stone-700">Order Notes</span>
+                                  <input
+                                    type="text"
+                                    value={orderDraft.orderNotes}
+                                    onChange={(e) => setOrderDraft((d) => ({ ...d, orderNotes: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-900"
+                                  />
+                                </label>
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                  <button
+                                    type="submit"
+                                    className="px-3.5 py-1.5 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] font-bold cursor-pointer"
+                                  >
+                                    Save Order
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingOrderId(null)}
+                                    className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-700 font-semibold cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </form>
+                            )}
                           </div>
                         );
                       })}

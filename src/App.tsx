@@ -228,6 +228,7 @@ export default function App() {
 
   // Supabase cloud sync, customer account & owner auth state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(Boolean(supabase));
   const ownerEmail = currentUser?.email || null;
   const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
@@ -436,19 +437,60 @@ export default function App() {
       }
     }).catch(() => {});
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setCurrentUser(data.session?.user || null);
-    }).catch(() => {});
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setCurrentUser(data.session?.user || null);
+        setAuthChecking(false);
+      })
+      .catch(() => {
+        if (active) setAuthChecking(false);
+      });
 
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       setCurrentUser(session?.user || null);
+      setAuthChecking(false);
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryMode(true);
         setIsAccountModalOpen(true);
       }
     });
+
+    // Keep session token refreshed when returning from phone background or bfcache
+    const syncSessionOnResume = () => {
+      if (!active || !supabase) return;
+      if (document.visibilityState === 'visible') {
+        supabase.auth.startAutoRefresh();
+        supabase.auth
+          .getSession()
+          .then(({ data }) => {
+            if (!active) return;
+            if (data.session?.user) {
+              setCurrentUser(data.session.user);
+            }
+          })
+          .catch(() => {});
+      } else {
+        supabase.auth.stopAutoRefresh();
+      }
+    };
+    const handlePageShow = () => {
+      if (!active || !supabase) return;
+      supabase.auth.startAutoRefresh();
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (active && data.session?.user) setCurrentUser(data.session.user);
+        })
+        .catch(() => {});
+    };
+    if (document.visibilityState === 'visible') {
+      supabase.auth.startAutoRefresh();
+    }
+    document.addEventListener('visibilitychange', syncSessionOnResume);
+    window.addEventListener('pageshow', handlePageShow);
 
     const settingsChannel = supabase
       .channel('az-public-settings')
@@ -469,6 +511,8 @@ export default function App() {
 
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', syncSessionOnResume);
+      window.removeEventListener('pageshow', handlePageShow);
       authSub.subscription.unsubscribe();
       supabase?.removeChannel(settingsChannel);
     };
@@ -1314,6 +1358,63 @@ export default function App() {
         });
     }
     showToast(`Bill updated for ${orderId}`);
+  };
+
+  const handleEditOrder = (
+    orderId: string,
+    patch: Partial<
+      Pick<Order, 'customerName' | 'customerPhone' | 'customerAddress' | 'deliverySlot' | 'orderNotes' | 'status'>
+    >
+  ) => {
+    const cleanPatch: Partial<Order> = {
+      ...(patch.customerName !== undefined ? { customerName: patch.customerName.trim().slice(0, 120) } : {}),
+      ...(patch.customerPhone !== undefined ? { customerPhone: patch.customerPhone.trim().slice(0, 30) } : {}),
+      ...(patch.customerAddress !== undefined ? { customerAddress: patch.customerAddress.trim().slice(0, 500) || undefined } : {}),
+      ...(patch.deliverySlot !== undefined ? { deliverySlot: patch.deliverySlot.trim().slice(0, 160) } : {}),
+      ...(patch.orderNotes !== undefined ? { orderNotes: patch.orderNotes.trim().slice(0, 1000) || undefined } : {}),
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
+    };
+
+    const applyPatch = (list: Order[]) =>
+      list.map((order) => (order.id === orderId ? { ...order, ...cleanPatch } : order));
+    setOrders(applyPatch);
+    setCustomerOrders(applyPatch);
+    setCloudOrders(applyPatch);
+
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      const dbPatch: Record<string, unknown> = {};
+      if (cleanPatch.customerName !== undefined) dbPatch.customer_name = cleanPatch.customerName;
+      if (cleanPatch.customerPhone !== undefined) dbPatch.customer_phone = cleanPatch.customerPhone;
+      if (patch.customerAddress !== undefined) dbPatch.customer_address = cleanPatch.customerAddress ?? null;
+      if (cleanPatch.deliverySlot !== undefined) dbPatch.delivery_slot = cleanPatch.deliverySlot;
+      if (patch.orderNotes !== undefined) dbPatch.order_notes = cleanPatch.orderNotes ?? null;
+      if (cleanPatch.status !== undefined) dbPatch.status = cleanPatch.status;
+
+      supabase
+        .from('orders')
+        .update(dbPatch)
+        .eq('id', orderId)
+        .then(({ error }) => {
+          if (error) showToast('Could not sync order edit to cloud');
+        });
+    }
+    showToast(`Order ${orderId} updated`);
+  };
+
+  const handleDeleteOrder = (orderId: string) => {
+    setOrders((prev) => prev.filter((order) => order.id !== orderId));
+    setCustomerOrders((prev) => prev.filter((order) => order.id !== orderId));
+    setCloudOrders((prev) => prev.filter((order) => order.id !== orderId));
+    if (supabase && isOwnerEmail(ownerEmail)) {
+      supabase
+        .from('orders')
+        .delete()
+        .eq('id', orderId)
+        .then(({ error }) => {
+          if (error) showToast('Could not remove order from cloud');
+        });
+    }
+    showToast(`Order ${orderId} removed`);
   };
 
   const handleUpdateQuoteStatus = (
@@ -2191,6 +2292,7 @@ export default function App() {
                 : quotes
             }
             ownerEmail={ownerEmail}
+            authChecking={authChecking}
             cloudReady={cloudReady}
             isSyncingCloud={isSyncingCloud}
             cloudSyncError={cloudSyncError}
@@ -2200,6 +2302,8 @@ export default function App() {
             onUpdateStoreSettings={handleUpdateStoreSettings}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderBill={handleUpdateOrderBill}
+            onEditOrder={handleEditOrder}
+            onDeleteOrder={handleDeleteOrder}
             onUpdateQuoteStatus={handleUpdateQuoteStatus}
             onUpdateProduct={handleUpdateProduct}
             onBatchUpdateProducts={handleBatchUpdateProducts}
