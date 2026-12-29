@@ -1104,6 +1104,7 @@ export default function App() {
   const notifyOwnerWhatsApp = useCallback((payload: Record<string, unknown>) => {
     void fetch('/api/notify-owner', {
       method: 'POST',
+      keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }).catch(() => undefined);

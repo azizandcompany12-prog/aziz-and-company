@@ -549,6 +549,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // Optional 1-6s delay only for test_alert so the owner can close Chrome/tab and verify background push
+  if (String(body.event || '').trim() === 'test_alert') {
+    const rawDelay = Number(body.delaySeconds);
+    if (Number.isFinite(rawDelay) && rawDelay > 0) {
+      const delayMs = Math.min(6, Math.max(1, Math.round(rawDelay))) * 1000;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
   const telegramToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const telegramChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
   const rawOwnerPhone = (process.env.OWNER_WHATSAPP_NUMBER || '').replace(/\D/g, '');

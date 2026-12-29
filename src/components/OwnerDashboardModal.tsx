@@ -4203,6 +4203,33 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         {testingAlerts && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         <span>{testingAlerts ? 'Testing...' : 'Send Test Alert (All Channels)'}</span>
                       </button>
+                      <button
+                        type="button"
+                        disabled={testingAlerts}
+                        onClick={() => {
+                          unlockOwnerAlertAudio();
+                          setPushMessage('Close this tab or lock your phone now — a Chrome push alert will arrive in 5 seconds!');
+                          setTestAlertStatus(null);
+                          void fetch('/api/notify-owner', {
+                            method: 'POST',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ event: 'test_alert', delaySeconds: 5 }),
+                          })
+                            .then((r) => r.json().catch(() => ({})))
+                            .then((data) => {
+                              setTestAlertStatus({
+                                push: data?.channels?.push,
+                                telegram: data?.channels?.telegram,
+                                whatsapp: data?.channels?.whatsapp,
+                              });
+                            })
+                            .catch(() => {});
+                        }}
+                        className="px-3.5 py-2 rounded-lg border border-emerald-700/40 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-xs font-bold text-emerald-950 cursor-pointer"
+                      >
+                        Test Closed-Tab (5s)
+                      </button>
                     </div>
 
                     {testAlertStatus && (

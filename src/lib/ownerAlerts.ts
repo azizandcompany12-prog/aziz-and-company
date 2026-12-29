@@ -341,9 +341,14 @@ export async function enableBackgroundPush(
     return { ok: false, permission: perm, error: 'Could not reach the alert server right now.' };
   }
 
-  const reg = (await registerPushServiceWorker()) || (await navigator.serviceWorker.ready);
+  let reg = await registerPushServiceWorker();
   if (!reg) {
     return { ok: false, permission: perm, error: 'Could not register the notification worker.' };
+  }
+  try {
+    reg = await navigator.serviceWorker.ready;
+  } catch {
+    return { ok: false, permission: perm, error: 'Notification worker did not activate in time. Please refresh and try again.' };
   }
 
   try {
@@ -372,11 +377,14 @@ export async function enableBackgroundPush(
       };
     }
     return { ok: true, permission: perm };
-  } catch {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : '';
     return {
       ok: false,
       permission: perm,
-      error: 'Could not enable Chrome push subscription on this device.',
+      error: detail
+        ? `Could not enable Chrome push: ${detail}`
+        : 'Could not enable Chrome push subscription on this device.',
     };
   }
 }
