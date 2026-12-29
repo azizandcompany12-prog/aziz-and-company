@@ -42,8 +42,10 @@ import {
   MapPin,
   ExternalLink
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { BillPhotoLightbox } from './BillPhotoLightbox';
 import { DeliveryMapPicker } from './DeliveryMapPicker';
+import { SquashToggle } from './MicroInteractions';
 import { ORDER_REVIEW_TYPES } from '../data/starterReviews';
 import { OfferPopupLinkPage, Order, OrderStatus, Product, ProductCategory, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 import {
@@ -269,6 +271,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string>('');
+  const [sqlCopied, setSqlCopied] = useState(false);
   const [testingAlerts, setTestingAlerts] = useState(false);
   const [testAlertStatus, setTestAlertStatus] = useState<{
     push?: { status: string; detail: string };
@@ -1462,55 +1465,58 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-0 sm:p-4">
-      <div className="relative bg-[#FAF9F5] w-full sm:max-w-5xl h-full sm:h-[90vh] sm:rounded-2xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden">
-        {/* Top Bar */}
-        <div className="no-print px-4 sm:px-6 py-3.5 bg-[#05231A] text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="min-w-0">
-              <h2 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
-                Owner Dashboard
-              </h2>
-              <p className="text-[11px] text-emerald-100/75 truncate">
-                Orders, packing slips, daily rate sheet &amp; shop controls
-              </p>
+    <div className="min-h-screen w-full bg-[#FAF9F5] flex flex-col">
+      <div className="w-full flex-1 flex flex-col">
+        {/* Top Bar (sticky full-page header) */}
+        <div className="no-print sticky top-0 z-30 bg-[#05231A] text-white border-b border-white/10 shadow-sm shrink-0">
+          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-[#F5E1B5] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                aria-label="Back to store"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Back to Store</span>
+              </button>
+              <div className="min-w-0">
+                <h1 className="font-serif text-lg sm:text-xl font-bold text-[#F5E1B5] leading-tight truncate">
+                  Aziz&amp;co. Owner Dashboard
+                </h1>
+                <p className="text-[11px] text-emerald-100/75 truncate hidden sm:block">
+                  Orders, packing slips, daily rate sheet &amp; shop controls
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {isAuthorizedOwner && isCloudAuthMode && onRefreshCloud && (
-              <button
-                type="button"
-                onClick={() => {
-                  onRefreshCloud();
-                  flashFeedback('Syncing latest orders...');
-                }}
-                disabled={isSyncingCloud}
-                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-60 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                title="Refresh orders and quotes"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isSyncingCloud ? 'Syncing' : 'Sync Now'}</span>
-              </button>
-            )}
-            {isAuthorizedOwner && (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-emerald-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
-                {isCloudAuthMode ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{isCloudAuthMode ? 'Sign Out' : 'Lock'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg text-emerald-100 hover:bg-white/10 cursor-pointer"
-              aria-label="Close owner dashboard"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {isAuthorizedOwner && isCloudAuthMode && onRefreshCloud && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRefreshCloud();
+                    flashFeedback('Syncing latest orders...');
+                  }}
+                  disabled={isSyncingCloud}
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-60 text-xs font-semibold text-emerald-100 flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  title="Refresh orders and quotes"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{isSyncingCloud ? 'Syncing' : 'Sync Now'}</span>
+                </button>
+              )}
+              {isAuthorizedOwner && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-emerald-100 flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  {isCloudAuthMode ? <LogOut className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">{isCloudAuthMode ? 'Sign Out' : 'Lock'}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1664,52 +1670,66 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
           )
         ) : (
           <>
-            {/* Navigation Tabs */}
-            <div className="no-print bg-white border-b-2 border-stone-200 px-3 sm:px-6 flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1.5">
-                {(
-                  [
-                    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-                    { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
-                    { id: 'quotes', label: `Quotes (${quotes.length})`, icon: FileText },
-                    { id: 'catalog', label: `Rates (${products.length})`, icon: Package },
-                    { id: 'reviews', label: `Reviews (${reviews.length})`, icon: Star },
-                    { id: 'settings', label: 'Alerts & Settings', icon: Settings }
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(tab.id);
-                        if (tab.id !== 'orders') setSelectedSlipOrderId(null);
-                      }}
-                      className={`px-3.5 sm:px-4 py-3.5 text-sm font-bold border-b-[3px] whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors cursor-pointer ${
-                        active
-                          ? 'border-[#06281E] text-[#06281E] bg-[#EBF3EE]/60'
-                          : 'border-transparent text-stone-600 hover:text-stone-900 hover:bg-stone-50'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {feedback && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 text-emerald-800 text-sm font-bold shrink-0">
-                  <Check className="w-4 h-4" />
-                  <span>{feedback}</span>
+            {/* Navigation Tabs with Tab Pill Glide */}
+            <div className="no-print sticky top-[61px] sm:top-[69px] z-20 bg-white border-b-2 border-stone-200 shrink-0 shadow-[0_1px_0_rgba(0,0,0,0.03)]">
+              <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1 py-1.5">
+                  {(
+                    [
+                      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                      { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
+                      { id: 'quotes', label: `Quotes (${quotes.length})`, icon: FileText },
+                      { id: 'catalog', label: `Rates (${products.length})`, icon: Package },
+                      { id: 'reviews', label: `Reviews (${reviews.length})`, icon: Star },
+                      { id: 'settings', label: 'Alerts & Settings', icon: Settings }
+                    ] as const
+                  ).map((tab) => {
+                    const Icon = tab.icon;
+                    const active = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          if (tab.id !== 'orders') setSelectedSlipOrderId(null);
+                        }}
+                        className={`relative px-3.5 sm:px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'text-[#06281E]'
+                            : 'text-stone-600 hover:text-stone-900'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="owner-active-tab-pill"
+                            transition={{
+                              type: 'spring',
+                              stiffness: 460,
+                              damping: 34,
+                              mass: 0.8,
+                            }}
+                            className="absolute inset-0 rounded-xl bg-[#EBF3EE] border border-[#06281E]/15 shadow-2xs"
+                          />
+                        )}
+                        <Icon className="relative z-10 w-4 h-4 shrink-0" />
+                        <span className="relative z-10">{tab.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+
+                {feedback && (
+                  <div className="hidden sm:inline-flex items-center gap-1.5 text-emerald-800 text-sm font-bold shrink-0">
+                    <Check className="w-4 h-4" />
+                    <span>{feedback}</span>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Tab Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+            {/* Tab Content (full-page scroll, comfortable max width) */}
+            <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 pb-16 space-y-5">
               {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-5">
@@ -4054,7 +4074,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 gap-2.5 text-xs">
                       <button
                         type="button"
                         onClick={() => {
@@ -4064,17 +4084,17 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                           saveOwnerAlertPrefs(next);
                           if (next.soundEnabled) playOrderAlertChime('order');
                         }}
-                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        className={`px-4 py-3 rounded-xl border font-bold flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                           alertPrefs.soundEnabled
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                            : 'bg-stone-50 border-stone-300 text-stone-600'
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
+                            : 'bg-stone-50 border-stone-300 text-stone-700'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2">
-                          {alertPrefs.soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-700" /> : <VolumeX className="w-4 h-4" />}
+                        <span className="inline-flex items-center gap-2.5 text-left">
+                          {alertPrefs.soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" /> : <VolumeX className="w-4 h-4 shrink-0" />}
                           <span>Order Bell Sound</span>
                         </span>
-                        <span className="text-[11px] uppercase">{alertPrefs.soundEnabled ? 'ON' : 'OFF'}</span>
+                        <SquashToggle checked={alertPrefs.soundEnabled} onLabel="ON" offLabel="OFF" />
                       </button>
 
                       <button
@@ -4088,17 +4108,17 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             speakOrderAlert('Voice order alerts enabled for Aziz and Company.');
                           }
                         }}
-                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        className={`px-4 py-3 rounded-xl border font-bold flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                           alertPrefs.voiceEnabled
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                            : 'bg-stone-50 border-stone-300 text-stone-600'
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
+                            : 'bg-stone-50 border-stone-300 text-stone-700'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2">
-                          <MessageSquare className={`w-4 h-4 ${alertPrefs.voiceEnabled ? 'text-emerald-700' : 'text-stone-500'}`} />
+                        <span className="inline-flex items-center gap-2.5 text-left">
+                          <MessageSquare className={`w-4 h-4 shrink-0 ${alertPrefs.voiceEnabled ? 'text-emerald-700' : 'text-stone-500'}`} />
                           <span>Voice Announcement</span>
                         </span>
-                        <span className="text-[11px] uppercase">{alertPrefs.voiceEnabled ? 'ON' : 'OFF'}</span>
+                        <SquashToggle checked={alertPrefs.voiceEnabled} onLabel="ON" offLabel="OFF" />
                       </button>
 
                       <button
@@ -4114,21 +4134,24 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             sendBrowserOrderNotification('Aziz&co. Alerts Active', 'You will get popups here whenever a new order arrives.');
                           }
                         }}
-                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        className={`px-4 py-3 rounded-xl border font-bold flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                           notifPerm === 'granted'
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                             : notifPerm === 'denied'
                               ? 'bg-rose-50 border-rose-200 text-rose-800'
                               : 'bg-amber-50 border-amber-300 text-amber-950'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2">
-                          <Bell className="w-4 h-4" />
+                        <span className="inline-flex items-center gap-2.5 text-left">
+                          <Bell className="w-4 h-4 shrink-0" />
                           <span>Chrome Tab Popups</span>
                         </span>
-                        <span className="text-[11px] uppercase">
-                          {notifPerm === 'granted' ? 'ON' : notifPerm === 'denied' ? 'BLOCKED' : notifPerm === 'unsupported' ? 'N/A' : 'ENABLE'}
-                        </span>
+                        <SquashToggle
+                          checked={notifPerm === 'granted'}
+                          tone={notifPerm === 'denied' ? 'rose' : 'emerald'}
+                          onLabel="ON"
+                          offLabel={notifPerm === 'denied' ? 'BLOCKED' : notifPerm === 'unsupported' ? 'N/A' : 'ENABLE'}
+                        />
                       </button>
 
                       <button
@@ -4165,35 +4188,118 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             setPushBusy(false);
                           }
                         }}
-                        className={`px-3.5 py-2.5 rounded-xl border font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors disabled:opacity-60 ${
+                        className={`px-4 py-3 rounded-xl border font-bold flex items-center justify-between gap-3 cursor-pointer transition-colors disabled:opacity-60 ${
                           pushState.subscribed
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                             : notifPerm === 'denied'
                               ? 'bg-rose-50 border-rose-200 text-rose-800'
-                              : !pushState.serverConfigured && pushState.supported
-                                ? 'bg-amber-50 border-amber-300 text-amber-950'
-                                : 'bg-amber-50 border-amber-300 text-amber-950'
+                              : 'bg-amber-50 border-amber-300 text-amber-950'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-2.5 text-left min-w-0">
                           {pushBusy ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Bell className="w-4 h-4 shrink-0" />}
-                          <span className="truncate">Background Push (Closed)</span>
+                          <span>Background Push (Closed Tab &amp; Chrome)</span>
                         </span>
-                        <span className="text-[11px] uppercase shrink-0">
-                          {!pushState.supported
-                            ? 'N/A'
-                            : pushState.subscribed
-                              ? 'ACTIVE'
+                        <SquashToggle
+                          checked={pushState.subscribed}
+                          tone={notifPerm === 'denied' ? 'rose' : pushState.subscribed ? 'emerald' : 'amber'}
+                          onLabel="ACTIVE"
+                          offLabel={
+                            !pushState.supported
+                              ? 'N/A'
                               : notifPerm === 'denied'
                                 ? 'BLOCKED'
                                 : !pushState.serverConfigured
                                   ? 'SETUP'
                                   : !pushState.tableReady
                                     ? 'SQL NEEDED'
-                                    : 'ENABLE'}
-                        </span>
+                                    : 'ENABLE'
+                          }
+                        />
                       </button>
                     </div>
+
+                    {pushState.supported && pushState.serverConfigured && !pushState.tableReady && (
+                      <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-2.5">
+                        <div className="font-bold">One-time 10-second step to turn on Closed-Tab Push:</div>
+                        <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-amber-900">
+                          <li>Tap <strong>Copy Push SQL</strong> below.</li>
+                          <li>Open <strong>Supabase → SQL Editor → New query</strong>, paste, and press <strong>Run</strong>.</li>
+                          <li>Come back here, tap <strong>Re-check</strong>, then toggle <strong>Background Push</strong> ON.</li>
+                        </ol>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sql = `create table if not exists public.owner_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  endpoint text unique not null check (length(endpoint) between 20 and 2000 and endpoint ~* '^https://'),
+  p256dh text not null check (length(p256dh) between 20 and 256),
+  auth text not null check (length(auth) between 8 and 128),
+  user_agent text check (user_agent is null or length(user_agent) <= 300),
+  created_at timestamptz not null default now()
+);
+alter table public.owner_push_subscriptions enable row level security;
+drop policy if exists "Owner manages push subscriptions" on public.owner_push_subscriptions;
+create policy "Owner manages push subscriptions"
+  on public.owner_push_subscriptions for all
+  to authenticated
+  using (public.is_az_owner())
+  with check (public.is_az_owner());
+revoke all on table public.owner_push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'catalog_overrides') then
+    alter publication supabase_realtime add table public.catalog_overrides;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'custom_products') then
+    alter publication supabase_realtime add table public.custom_products;
+  end if;
+end $$;
+notify pgrst, 'reload schema';`;
+                              navigator.clipboard?.writeText(sql).then(
+                                () => {
+                                  setSqlCopied(true);
+                                  flashFeedback('Push SQL copied! Paste in Supabase SQL Editor');
+                                  window.setTimeout(() => setSqlCopied(false), 3000);
+                                },
+                                () => {
+                                  setPushMessage('Could not copy automatically — please run supabase/schema.sql in Supabase SQL Editor.');
+                                }
+                              );
+                            }}
+                            className="px-3.5 py-2 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{sqlCopied ? 'Copied!' : 'Copy Push SQL'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pushBusy}
+                            onClick={async () => {
+                              setPushBusy(true);
+                              try {
+                                const refreshed = await getBackgroundPushStatus();
+                                setPushState(refreshed);
+                                setNotifPerm(refreshed.permission);
+                                if (refreshed.tableReady) {
+                                  setPushMessage('Database table detected! Now tap Background Push above to turn it ON.');
+                                } else {
+                                  setPushMessage('Still waiting for the SQL table — paste the copied SQL in Supabase SQL Editor and press Run.');
+                                }
+                              } finally {
+                                setPushBusy(false);
+                              }
+                            }}
+                            className="px-3 py-2 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${pushBusy ? 'animate-spin' : ''}`} />
+                            <span>Re-check</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {pushMessage && (
                       <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-800">

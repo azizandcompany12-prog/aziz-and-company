@@ -212,7 +212,7 @@ function formatOwnerPushPayload(body: Record<string, unknown>): PushPayload | nu
       title: `New Order ${id} — Rs ${grandTotal.toLocaleString('en-IN')}`,
       body: `${customerName} · ${itemCount} item(s) · ${modeLabel}${deliverySlot ? ` · ${deliverySlot}` : ''}`,
       tag: `order-${id}`,
-      url: '/?owner=orders',
+      url: '/owner?tab=orders',
     };
   }
   if (event === 'order_cancelled') {
@@ -225,7 +225,7 @@ function formatOwnerPushPayload(body: Record<string, unknown>): PushPayload | nu
       title: `Order Cancelled ${id}`,
       body: `${customerName || 'Customer'} · Rs ${grandTotal.toLocaleString('en-IN')}${reason ? ` · ${reason}` : ''}`,
       tag: `cancel-${id}`,
-      url: '/?owner=orders',
+      url: '/owner?tab=orders',
     };
   }
   if (event === 'quote_submitted') {
@@ -237,7 +237,7 @@ function formatOwnerPushPayload(body: Record<string, unknown>): PushPayload | nu
       title: `New Event Quote ${id}`,
       body: `${fullName}${guestCount > 0 ? ` · ${guestCount} guests` : ''}`,
       tag: `quote-${id}`,
-      url: '/?owner=quotes',
+      url: '/owner?tab=quotes',
     };
   }
   if (event === 'test_alert') {
@@ -245,7 +245,7 @@ function formatOwnerPushPayload(body: Record<string, unknown>): PushPayload | nu
       title: 'Test Order Alert — Aziz&co.',
       body: 'Background Chrome notifications are connected and working!',
       tag: `test-${Date.now()}`,
-      url: '/?owner=settings',
+      url: '/owner?tab=settings',
     };
   }
   return null;

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
-import { Search, Plus, Minus, Heart, MessageSquareQuote, ArrowRight, Mic, MicOff, X } from 'lucide-react';
+import { Search, Plus, Minus, MessageSquareQuote, ArrowRight, Mic, MicOff, X } from 'lucide-react';
+import { LiquidHeartButton } from './MicroInteractions';
 import { Product, ProductCategory, StoreSettings } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
 import { useVoiceSearch } from '../lib/useVoiceSearch';
@@ -145,18 +146,13 @@ const BestSellerStyleCard: React.FC<BestSellerStyleCardProps> = React.memo(({
           )}
 
           {onToggleWishlist && (
-            <button
-              type="button"
+            <LiquidHeartButton
+              active={isWishlisted}
               onClick={() => onToggleWishlist(product.id)}
-              aria-label={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
-              className="absolute top-1 right-1 w-7 h-7 flex items-center justify-center rounded-full bg-white/95 hover:bg-stone-50 shadow-2xs transition-colors cursor-pointer"
-            >
-              <Heart
-                className={`w-4 h-4 transition-colors ${
-                  isWishlisted ? 'text-rose-600 fill-rose-600' : 'text-rose-500'
-                }`}
-              />
-            </button>
+              ariaLabel={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+              className="absolute top-1 right-1 w-7 h-7 flex items-center justify-center rounded-full bg-white/95 hover:bg-stone-50 shadow-2xs"
+              iconClassName="w-4 h-4"
+            />
           )}
         </div>
 

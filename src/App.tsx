@@ -53,6 +53,7 @@ import {
   PublicStoreSettingsRow
 } from './lib/supabase';
 import { PackageCheck, Check, ShoppingBag, X, Bell } from 'lucide-react';
+import { PageSkeleton } from './components/MicroInteractions';
 
 const OrdersModal = lazy(() => import('./components/OrdersModal').then((m) => ({ default: m.OrdersModal })));
 const LocationModal = lazy(() => import('./components/LocationModal').then((m) => ({ default: m.LocationModal })));
@@ -95,6 +96,7 @@ function normalizeRouteSlug(rawSlug: string): { page: PageView; productId: strin
   if (slug === 'contact' || slug === 'store-info') return { page: 'contact', productId: null };
   if (slug === 'terms' || slug === 'terms-and-conditions' || slug === 'tos') return { page: 'terms', productId: null };
   if (slug === 'privacy' || slug === 'privacy-policy') return { page: 'privacy', productId: null };
+  if (slug === 'owner' || slug === 'admin' || slug === 'dashboard') return { page: 'owner', productId: null };
 
   return { page: 'home', productId: null };
 }
@@ -118,6 +120,7 @@ function pageToPath(page: PageView, productId?: string | null): string {
   if (page === 'contact') return '/contact';
   if (page === 'terms') return '/terms';
   if (page === 'privacy') return '/privacy';
+  if (page === 'owner') return '/owner';
   return '/';
 }
 
@@ -130,6 +133,7 @@ function getPageTitle(page: PageView, productName?: string): string {
   if (page === 'contact') return 'Contact & Store Hours – Aziz&co.';
   if (page === 'terms') return 'Terms & Conditions – Aziz&co.';
   if (page === 'privacy') return 'Privacy Policy – Aziz&co.';
+  if (page === 'owner') return 'Owner Dashboard – Aziz&co.';
   return 'Aziz&co. – Your Daily Essentials & Grand Celebration Grocery Partner';
 }
 
@@ -254,8 +258,16 @@ export default function App() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isScanModalOpen, setIsScanModalOpen] = useState(false);
-  const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
-  const [ownerInitialTab, setOwnerInitialTab] = useState<'overview' | 'orders' | 'quotes' | 'settings'>('overview');
+  const [ownerInitialTab, setOwnerInitialTab] = useState<'overview' | 'orders' | 'quotes' | 'settings'>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab') || params.get('owner');
+      if (tab === 'orders' || tab === 'quotes' || tab === 'settings' || tab === 'overview') return tab;
+    } catch {
+      // ignore
+    }
+    return 'overview';
+  });
   const [isOfferPopupOpen, setIsOfferPopupOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [lastSeenUpdateKey, setLastSeenUpdateKey] = useState<string>(() => {
@@ -439,17 +451,14 @@ export default function App() {
       }
     }).catch(() => {});
 
-    // Handle tapping a background push notification (/?owner=orders|quotes|settings)
+    // Handle tapping a background push notification (/owner?tab=... or legacy /?owner=...)
     try {
       const params = new URLSearchParams(window.location.search);
-      const ownerParam = params.get('owner');
-      if (ownerParam === 'orders' || ownerParam === 'quotes' || ownerParam === 'settings') {
+      const ownerParam = params.get('owner') || (window.location.pathname.startsWith('/owner') ? params.get('tab') : null);
+      if (ownerParam === 'orders' || ownerParam === 'quotes' || ownerParam === 'settings' || ownerParam === 'overview') {
         setOwnerInitialTab(ownerParam);
-        setIsOwnerModalOpen(true);
-        params.delete('owner');
-        const nextSearch = params.toString();
-        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
-        window.history.replaceState({}, '', nextUrl);
+        setActivePage('owner');
+        window.history.replaceState({}, '', `/owner?tab=${ownerParam}`);
       }
     } catch {
       // ignore URL parse issues
@@ -664,8 +673,10 @@ export default function App() {
       }
       if (prefs.browserEnabled) {
         sendBrowserOrderNotification(title, body, key, () => {
-          setOwnerInitialTab(kind === 'quote' ? 'quotes' : 'orders');
-          setIsOwnerModalOpen(true);
+          const nextTab = kind === 'quote' ? 'quotes' : 'orders';
+          setOwnerInitialTab(nextTab);
+          setActivePage('owner');
+          window.history.pushState(null, '', `/owner?tab=${nextTab}`);
           setOwnerAlertBanner(null);
         });
       }
@@ -929,9 +940,9 @@ export default function App() {
     };
   }, [ownerEmail, fetchOwnerCloudData, triggerOwnerLiveAlert]);
 
-  // Guaranteed live refresh while Owner Dashboard is open (covers dropped Realtime sockets)
+  // Guaranteed live refresh while Owner Dashboard page is open (covers dropped Realtime sockets)
   useEffect(() => {
-    if (!isOwnerModalOpen || !supabase || !isOwnerEmail(ownerEmail)) return;
+    if (activePage !== 'owner' || !supabase || !isOwnerEmail(ownerEmail)) return;
     fetchOwnerCloudData().catch(() => {});
 
     const poll = window.setInterval(() => {
@@ -953,7 +964,7 @@ export default function App() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
-  }, [isOwnerModalOpen, ownerEmail, fetchOwnerCloudData]);
+  }, [activePage, ownerEmail, fetchOwnerCloudData]);
 
   // Load customer profile, wishlist, orders & quotes when signed in
   useEffect(() => {
@@ -1887,7 +1898,18 @@ export default function App() {
   const handleOpenPrivacy = useCallback(() => navigateToPage('privacy'), [navigateToPage]);
   const handleOpenHome = useCallback(() => navigateToPage('home'), [navigateToPage]);
   const handleOpenScanner = useCallback(() => setIsScanModalOpen(true), []);
-  const handleOpenOwner = useCallback(() => setIsOwnerModalOpen(true), []);
+  const handleOpenOwner = useCallback((tab: 'overview' | 'orders' | 'quotes' | 'settings' = 'overview') => {
+    setOwnerInitialTab(tab);
+    setActivePage((current) => {
+      if (current !== 'owner') setPreviousPage(current);
+      return 'owner';
+    });
+    const targetPath = tab === 'overview' ? '/owner' : `/owner?tab=${tab}`;
+    if (window.location.pathname + window.location.search !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   const handleSelectProductForQuote = useCallback((productName: string) => {
     const trimmed = productName.trim();
@@ -2082,6 +2104,62 @@ export default function App() {
     }
   }, [currentUpdateKey]);
 
+  if (activePage === 'owner') {
+    return (
+      <div className="min-h-screen w-full bg-[#FAF9F5] text-stone-900 selection:bg-[#06281E] selection:text-[#F5E1B5]">
+        <Suspense fallback={<PageSkeleton variant="owner" />}>
+          <OwnerDashboardModal
+            isOpen={true}
+            initialTab={ownerInitialTab}
+            onClose={() => {
+              setOwnerInitialTab('overview');
+              navigateToPage(previousPage && previousPage !== 'owner' ? previousPage : 'home');
+            }}
+            products={allProducts}
+            customProductIds={customProductIds}
+            orders={
+              isOwnerEmail(ownerEmail)
+                ? cloudReady
+                  ? cloudOrders
+                  : orders
+                : orders
+            }
+            quotes={
+              isOwnerEmail(ownerEmail)
+                ? cloudReady
+                  ? cloudQuotes
+                  : quotes
+                : quotes
+            }
+            ownerEmail={ownerEmail}
+            authChecking={authChecking}
+            cloudReady={cloudReady}
+            isSyncingCloud={isSyncingCloud}
+            cloudSyncError={cloudSyncError}
+            lastSyncedAt={lastSyncedAt}
+            onRefreshCloud={fetchOwnerCloudData}
+            storeSettings={storeSettings}
+            onUpdateStoreSettings={handleUpdateStoreSettings}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onUpdateOrderBill={handleUpdateOrderBill}
+            onEditOrder={handleEditOrder}
+            onDeleteOrder={handleDeleteOrder}
+            onUpdateQuoteStatus={handleUpdateQuoteStatus}
+            onUpdateProduct={handleUpdateProduct}
+            onBatchUpdateProducts={handleBatchUpdateProducts}
+            onAddProduct={handleAddProduct}
+            onDeleteCustomProduct={handleDeleteCustomProduct}
+            onResetCatalog={handleResetCatalog}
+            reviews={allReviews}
+            onDeleteReview={handleDeleteReview}
+            onSaveReview={handleSaveReviewEdit}
+            onAddReview={handleSubmitReview}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-stone-900 selection:bg-[#06281E] selection:text-[#F5E1B5]">
       {gmpQuotaExceeded && (
@@ -2218,7 +2296,7 @@ export default function App() {
         )}
 
         {activePage === 'budget' && (
-          <Suspense fallback={<div className="py-16 text-center text-sm text-stone-500">Loading budget list builder...</div>}>
+          <Suspense fallback={<PageSkeleton />}>
             <BudgetPlannerPage
               products={allProducts}
               onAddListToCart={handleAddMatchedFromScan}
@@ -2388,7 +2466,10 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onOpenOrders={openOrdersModal}
-            onOpenOwner={() => setIsOwnerModalOpen(true)}
+            onOpenOwner={() => {
+              setIsAccountModalOpen(false);
+              handleOpenOwner('overview');
+            }}
             currentUser={currentUser}
             customerProfile={customerProfile}
             accountSyncReady={accountSyncReady}
@@ -2409,55 +2490,6 @@ export default function App() {
           />
         )}
 
-        {isOwnerModalOpen && (
-          <OwnerDashboardModal
-            isOpen={isOwnerModalOpen}
-            initialTab={ownerInitialTab}
-            onClose={() => {
-              setIsOwnerModalOpen(false);
-              setOwnerInitialTab('overview');
-            }}
-            products={allProducts}
-            customProductIds={customProductIds}
-            orders={
-              isOwnerEmail(ownerEmail)
-                ? cloudReady
-                  ? cloudOrders
-                  : orders
-                : orders
-            }
-            quotes={
-              isOwnerEmail(ownerEmail)
-                ? cloudReady
-                  ? cloudQuotes
-                  : quotes
-                : quotes
-            }
-            ownerEmail={ownerEmail}
-            authChecking={authChecking}
-            cloudReady={cloudReady}
-            isSyncingCloud={isSyncingCloud}
-            cloudSyncError={cloudSyncError}
-            lastSyncedAt={lastSyncedAt}
-            onRefreshCloud={fetchOwnerCloudData}
-            storeSettings={storeSettings}
-            onUpdateStoreSettings={handleUpdateStoreSettings}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onUpdateOrderBill={handleUpdateOrderBill}
-            onEditOrder={handleEditOrder}
-            onDeleteOrder={handleDeleteOrder}
-            onUpdateQuoteStatus={handleUpdateQuoteStatus}
-            onUpdateProduct={handleUpdateProduct}
-            onBatchUpdateProducts={handleBatchUpdateProducts}
-            onAddProduct={handleAddProduct}
-            onDeleteCustomProduct={handleDeleteCustomProduct}
-            onResetCatalog={handleResetCatalog}
-            reviews={allReviews}
-            onDeleteReview={handleDeleteReview}
-            onSaveReview={handleSaveReviewEdit}
-            onAddReview={handleSubmitReview}
-          />
-        )}
       </Suspense>
 
       {/* Owner Live Order / Quote Alert Banner (visible on any page while signed in) */}
@@ -2481,7 +2513,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setIsOwnerModalOpen(true);
+                handleOpenOwner(ownerAlertBanner.kind === 'quote' ? 'quotes' : 'orders');
                 setOwnerAlertBanner(null);
               }}
               className="px-3 py-1.5 rounded-lg bg-[#EBC986] text-[#06281E] text-xs font-bold cursor-pointer hover:bg-[#f3d8a3]"

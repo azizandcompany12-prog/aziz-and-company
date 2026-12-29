@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone, Loader2 } from 'lucide-react';
 import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
@@ -1323,31 +1324,51 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     type="submit"
                     form="in-app-checkout-form"
                     disabled={!meetsMinimum || storeSettings.onlineOrderingPaused || paymentStage !== 'idle'}
-                    className={`flex-1 py-4 px-4 rounded-xl font-bold text-sm sm:text-base transition-colors flex items-center justify-center gap-2 shadow-md whitespace-nowrap ${
+                    className={`relative overflow-hidden flex-1 py-4 px-4 rounded-xl font-bold text-sm sm:text-base transition-colors flex items-center justify-center gap-2 shadow-md whitespace-nowrap ${
                       meetsMinimum && !storeSettings.onlineOrderingPaused && paymentStage === 'idle'
                         ? 'bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] cursor-pointer active:scale-[0.98]'
-                        : 'bg-stone-200 text-stone-600 cursor-not-allowed'
+                        : paymentStage !== 'idle'
+                          ? 'bg-[#06281E]/90 text-[#F5E1B5] cursor-wait'
+                          : 'bg-stone-200 text-stone-500 cursor-not-allowed'
                     }`}
                   >
-                    {paymentStage !== 'idle' ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-                        <span>
-                          {paymentStage === 'creating'
-                            ? 'Starting...'
-                            : paymentStage === 'opening'
-                            ? 'Opening...'
-                            : 'Verifying...'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-5 h-5 text-[#EBC986] shrink-0" />
-                        <span>
-                          {paymentMethod === 'cod' ? 'Place Order (COD)' : 'Pay Online'}
-                        </span>
-                      </>
+                    {paymentStage !== 'idle' && (
+                      <motion.span
+                        aria-hidden="true"
+                        initial={{ scaleX: 0.08 }}
+                        animate={{
+                          scaleX:
+                            paymentStage === 'creating'
+                              ? 0.38
+                              : paymentStage === 'opening'
+                                ? 0.68
+                                : 0.94,
+                        }}
+                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-700 via-emerald-600 to-[#C8A152]/70 origin-left"
+                      />
                     )}
+                    <span className="relative z-10 inline-flex items-center justify-center gap-2">
+                      {paymentStage !== 'idle' ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin shrink-0 text-[#F5E1B5]" />
+                          <span>
+                            {paymentStage === 'creating'
+                              ? 'Starting Order...'
+                              : paymentStage === 'opening'
+                                ? 'Opening Payment...'
+                                : 'Confirming Order...'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-5 h-5 text-[#EBC986] shrink-0" />
+                          <span>
+                            {paymentMethod === 'cod' ? 'Place Order (COD)' : 'Pay Online'}
+                          </span>
+                        </>
+                      )}
+                    </span>
                   </button>
                 )}
               </div>

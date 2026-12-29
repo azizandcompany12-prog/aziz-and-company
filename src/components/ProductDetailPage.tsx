@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Heart,
   Minus,
   Plus,
   ShoppingCart,
@@ -18,6 +17,7 @@ import {
   RotateCcw,
   Package
 } from 'lucide-react';
+import { LiquidHeartButton } from './MicroInteractions';
 import { Product, StoreSettings } from '../types';
 import { SHOP_INFO } from '../lib/deliveryZone';
 import { getProductFallbackDescription, getProductGallerySlides } from '../lib/productMedia';
@@ -306,19 +306,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                 </button>
               )}
 
-              {/* Wishlist heart */}
-              <button
-                type="button"
+              {/* Wishlist liquid heart */}
+              <LiquidHeartButton
+                active={isWishlisted}
                 onClick={() => onToggleWishlist(product.id)}
-                aria-label={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
-                className="absolute top-3 right-3 w-10 h-10 rounded-full bg-white border border-stone-200 shadow-sm flex items-center justify-center hover:bg-stone-50 cursor-pointer"
-              >
-                <Heart
-                  className={`w-5 h-5 ${
-                    isWishlisted ? 'text-rose-600 fill-rose-600' : 'text-rose-500'
-                  }`}
-                />
-              </button>
+                ariaLabel={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+                className="absolute top-3 right-3 w-10 h-10 rounded-full bg-white border border-stone-200 shadow-sm flex items-center justify-center hover:bg-stone-50"
+                iconClassName="w-5 h-5"
+              />
 
               {/* Top-left badge */}
               {activeSlide === 0 && (product.packBadge || discountPct > 0) && (

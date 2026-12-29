@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
     title: 'New Order on Aziz&co.',
     body: 'Open the Owner Dashboard to review and confirm this order.',
     tag: 'az-order-push',
-    url: '/?owner=orders',
+    url: '/owner?tab=orders',
   };
 
   if (event.data) {
@@ -58,16 +58,17 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = event.notification && event.notification.data && typeof event.notification.data.url === 'string'
     ? event.notification.data.url
-    : '/?owner=orders';
-  const targetUrl = rawUrl.startsWith('/') ? rawUrl : '/?owner=orders';
+    : '/owner?tab=orders';
+  const targetUrl = rawUrl.startsWith('/') ? rawUrl : '/owner?tab=orders';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
         try {
           const clientUrl = new URL(client.url);
+          const nextUrl = new URL(targetUrl, self.location.origin);
           if (clientUrl.origin === self.location.origin && 'focus' in client) {
-            if ('navigate' in client && clientUrl.search !== new URL(targetUrl, self.location.origin).search) {
+            if ('navigate' in client && (clientUrl.pathname !== nextUrl.pathname || clientUrl.search !== nextUrl.search)) {
               client.navigate(targetUrl).catch(() => {});
             }
             return client.focus();

@@ -4,7 +4,6 @@ import {
   ShoppingCart,
   ShieldCheck,
   Truck,
-  Heart,
   Plus,
   Minus,
   RotateCcw,
@@ -19,6 +18,7 @@ import {
   CalendarDays
 } from 'lucide-react';
 import { Order, Product } from '../types';
+import { MagneticWrapper, LiquidHeartButton } from './MicroInteractions';
 
 interface HeroProps {
   bestSellers: Product[];
@@ -176,14 +176,16 @@ const HeroBannerCarousel: React.FC<{
             </div>
 
             <div className="pt-1.5">
-              <button
-                type="button"
-                onClick={handleSlideAction}
-                className="inline-flex items-center gap-2 px-7 py-2.5 sm:py-3 rounded-full bg-gradient-to-b from-[#FAE4A8] via-[#F2CA6E] to-[#E1AF4A] hover:from-[#fcebb8] hover:to-[#e9bc5b] text-[#2B070D] text-sm sm:text-base font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-              >
-                <span>{currentSlide.cta}</span>
-                <ArrowRight className="w-4 h-4 stroke-[2.4]" />
-              </button>
+              <MagneticWrapper>
+                <button
+                  type="button"
+                  onClick={handleSlideAction}
+                  className="inline-flex items-center gap-2 px-7 py-2.5 sm:py-3 rounded-full bg-gradient-to-b from-[#FAE4A8] via-[#F2CA6E] to-[#E1AF4A] hover:from-[#fcebb8] hover:to-[#e9bc5b] text-[#2B070D] text-sm sm:text-base font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+                >
+                  <span>{currentSlide.cta}</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.4]" />
+                </button>
+              </MagneticWrapper>
             </div>
           </div>
         ) : (
@@ -202,14 +204,16 @@ const HeroBannerCarousel: React.FC<{
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
-              <button
-                type="button"
-                onClick={handleSlideAction}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm sm:text-[15px] font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-              >
-                <span>{currentSlide.cta}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <MagneticWrapper>
+                <button
+                  type="button"
+                  onClick={handleSlideAction}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#F6DDA0] to-[#DFB05C] hover:from-[#fae5b0] hover:to-[#e5ba6b] text-[#05231A] text-sm sm:text-[15px] font-bold shadow-md transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+                >
+                  <span>{currentSlide.cta}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </MagneticWrapper>
               <button
                 type="button"
                 onClick={onOpenScanner}
@@ -292,18 +296,13 @@ const HeroBestSellerCard: React.FC<{
               className="w-full h-full object-contain p-1.5"
             />
           </button>
-          <button
-            type="button"
+          <LiquidHeartButton
+            active={isWishlisted}
             onClick={() => onToggleWishlist(product.id)}
-            aria-label={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
-            className="absolute top-0.5 right-0.5 w-9 h-9 flex items-center justify-center rounded-full bg-white/95 border border-stone-100 hover:bg-stone-50 transition-colors cursor-pointer"
-          >
-            <Heart
-              className={`w-4 h-4 transition-colors ${
-                isWishlisted ? 'text-rose-600 fill-rose-600' : 'text-rose-500'
-              }`}
-            />
-          </button>
+            ariaLabel={isWishlisted ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+            className="absolute top-0.5 right-0.5 w-9 h-9 flex items-center justify-center rounded-full bg-white/95 border border-stone-100 hover:bg-stone-50"
+            iconClassName="w-4 h-4"
+          />
         </div>
 
         <button

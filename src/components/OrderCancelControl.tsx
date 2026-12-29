@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, XCircle, Loader2 } from 'lucide-react';
+import { Clock, XCircle } from 'lucide-react';
 import { Order } from '../types';
 import { formatCountdown, getCancelRemainingMs, SHOP_INFO } from '../lib/deliveryZone';
 import { CANCELLATION_REASONS } from '../data/starterReviews';
+import { HoldToConfirmButton } from './MicroInteractions';
 
 interface OrderCancelControlProps {
   order: Order;
@@ -189,15 +190,14 @@ export const OrderCancelControl: React.FC<OrderCancelControlProps> = React.memo(
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <button
-              type="button"
-              disabled={cancelling}
-              onClick={handleConfirmCancel}
-              className="px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              {cancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{cancelling ? 'Cancelling...' : 'Confirm Cancel'}</span>
-            </button>
+            <HoldToConfirmButton
+              onConfirm={handleConfirmCancel}
+              label="Hold to Cancel"
+              holdingLabel="Keep holding…"
+              busyLabel="Cancelling..."
+              busy={cancelling}
+              holdDurationMs={1100}
+            />
             <button
               type="button"
               disabled={cancelling}
