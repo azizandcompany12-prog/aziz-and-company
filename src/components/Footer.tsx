@@ -62,7 +62,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <div>
                   <strong className="text-white block">Retail Counter &amp; Store:</strong>
                   <span>19-3-543/1/14, Alinagar, Jahanuma Road, Hyderabad</span>
-                  <span className="block text-emerald-400 text-xs font-semibold mt-0.5">Free same-day delivery within 5 km</span>
+                  <span className="block text-emerald-400 text-xs font-semibold mt-0.5">Free ≤5 km · All Hyderabad delivery (charges after 5 km)</span>
                   <a
                     href={SHOP_INFO.googleMapsUrl}
                     target="_blank"
@@ -133,7 +133,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
                 <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-stone-200 block">Online Orders &amp; Delivery:</strong>
-                  <span className="text-stone-300">Minimum online order is ₹2,000. Free same-day delivery within 5 km of Alinagar, Jahanuma Road—no delivery beyond 5 km even paid. Store pickup available.</span>
+                  <span className="text-stone-300">Minimum online order is ₹2,000. Free delivery within 5 km of Alinagar, Jahanuma Road. Beyond 5 km, delivery is available all over Hyderabad with distance charges (₹10/extra km, min ₹30). Store pickup is always free.</span>
                 </div>
               </div>
 
@@ -162,7 +162,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
               </div>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>Free same-day delivery strictly within 5 km</span>
+                <span>Free ≤5 km · All-Hyderabad delivery after 5 km</span>
               </div>
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

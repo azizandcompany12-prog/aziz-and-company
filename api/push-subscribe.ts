@@ -183,6 +183,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.setHeader('Cache-Control', 'no-store');
     let tableReady = false;
     let subscriptionCount = 0;
+    let checkStatus: number | undefined;
+    let checkError: string | undefined;
+    let missingTable = false;
+    let invalidKey = false;
     if (configured) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -198,13 +202,43 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             signal: controller.signal,
           }
         );
+        checkStatus = chk.status;
         if (chk.ok) {
           tableReady = true;
           const rows = (await chk.json().catch(() => [])) as unknown;
           subscriptionCount = Array.isArray(rows) ? rows.length : 0;
+        } else {
+          const rawErr = await chk.text().catch(() => '');
+          let parsedMsg = rawErr;
+          let parsedCode = '';
+          try {
+            const j = JSON.parse(rawErr) as { message?: string; code?: string; hint?: string };
+            parsedMsg = String(j?.message || j?.hint || rawErr);
+            parsedCode = String(j?.code || '');
+          } catch {
+            // keep plain text
+          }
+          const lower = `${parsedCode} ${parsedMsg}`.toLowerCase();
+          if (
+            chk.status === 404 ||
+            parsedCode === 'PGRST205' ||
+            parsedCode === '42P01' ||
+            lower.includes('does not exist') ||
+            lower.includes('could not find the table')
+          ) {
+            missingTable = true;
+          } else if (chk.status === 401 || chk.status === 403 || lower.includes('invalid api key') || lower.includes('permission denied') || lower.includes('jwt')) {
+            invalidKey = true;
+          }
+          checkError = `${parsedCode ? `[${parsedCode}] ` : ''}${parsedMsg}`
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 180);
         }
-      } catch {
+      } catch (err) {
         tableReady = false;
+        checkStatus = 0;
+        checkError = err instanceof Error ? err.message.slice(0, 140) : 'Could not reach Supabase.';
       } finally {
         clearTimeout(timer);
       }
@@ -214,6 +248,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       configured,
       tableReady,
       subscriptionCount,
+      missingTable,
+      invalidKey,
+      checkStatus,
+      checkError,
       publicKey: configured ? publicKey : '',
       missing: {
         vapid: !(publicKey && privateKey),
@@ -324,15 +362,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
 
     if (!upsertRes.ok) {
-      const errText = (await upsertRes.text().catch(() => '')).toLowerCase();
-      if (errText.includes('owner_push_subscriptions') || upsertRes.status === 404) {
+      const rawText = await upsertRes.text().catch(() => '');
+      const errText = rawText.toLowerCase();
+      if (errText.includes('does not exist') || errText.includes('could not find the table') || upsertRes.status === 404) {
         sendJson(res, 503, {
           ok: false,
-          error: 'Run the updated Supabase SQL schema to create the owner_push_subscriptions table.',
+          error: 'Table owner_push_subscriptions not found. Run Copy Push SQL in Supabase SQL Editor.',
         });
         return;
       }
-      sendJson(res, 502, { ok: false, error: 'Could not save push subscription.' });
+      if (upsertRes.status === 401 || upsertRes.status === 403 || errText.includes('invalid api key') || errText.includes('permission denied')) {
+        sendJson(res, 503, {
+          ok: false,
+          error: 'SUPABASE_SERVICE_ROLE_KEY in Vercel is invalid or lacks permission (use the secret/service_role key, not the anon/publishable key), then redeploy.',
+        });
+        return;
+      }
+      sendJson(res, 502, { ok: false, error: `Could not save push subscription (HTTP ${upsertRes.status}).` });
       return;
     }
 

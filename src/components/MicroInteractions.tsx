@@ -157,60 +157,6 @@ export const LiquidHeartButton: React.FC<LiquidHeartButtonProps> = ({
 };
 
 /**
- * Magnetic Button Wrapper: subtly leans toward cursor on desktop fine pointers.
- * Completely static on touch / mobile devices.
- */
-interface MagneticWrapperProps {
-  children: React.ReactNode;
-  strength?: number;
-  className?: string;
-}
-
-export const MagneticWrapper: React.FC<MagneticWrapperProps> = ({
-  children,
-  strength = 0.16,
-  className = 'inline-block',
-}) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const finePointerRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    finePointerRef.current =
-      window.matchMedia('(pointer: fine)').matches &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }, []);
-
-  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!finePointerRef.current || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = Math.max(-7, Math.min(7, (e.clientX - cx) * strength));
-    const dy = Math.max(-5, Math.min(5, (e.clientY - cy) * strength));
-    setOffset({ x: dx, y: dy });
-  };
-
-  const handleLeave = () => {
-    if (offset.x !== 0 || offset.y !== 0) setOffset({ x: 0, y: 0 });
-  };
-
-  return (
-    <motion.div
-      ref={ref}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      animate={{ x: offset.x, y: offset.y }}
-      transition={{ type: 'spring', stiffness: 320, damping: 22, mass: 0.45 }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-};
-
-/**
  * Hold to Confirm: press and hold for ~1.1s to confirm a destructive action.
  * Releasing early drains the fill bar smoothly to prevent accidental cancellations.
  */

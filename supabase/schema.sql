@@ -752,6 +752,7 @@ create policy "Owner manages push subscriptions"
   with check (public.is_az_owner());
 
 revoke all on table public.owner_push_subscriptions from anon, authenticated;
+grant all on table public.owner_push_subscriptions to service_role;
 grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
 
 -- Enable live cross-device sync for product photos, prices & custom items
@@ -769,6 +770,8 @@ begin
   ) then
     alter publication supabase_realtime add table public.custom_products;
   end if;
+exception when others then
+  null;
 end $$;
 
 -- 18. Refresh PostgREST schema cache immediately

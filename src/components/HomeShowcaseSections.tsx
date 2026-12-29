@@ -516,7 +516,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                   Choose Pay &amp; Done
                 </p>
                 <p className="text-sm text-stone-600 mt-1 leading-snug">
-                  Cash on Delivery or Online Pay. Free ≤5 km (Events: anywhere in Hyderabad).
+                  Cash on Delivery or Online Pay. Free ≤5 km · All Hyderabad (charges after 5 km).
                 </p>
               </div>
             </div>

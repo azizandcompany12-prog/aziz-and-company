@@ -142,6 +142,28 @@ export function buildGoogleMapsPinUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
 }
 
+// Delivery pricing across Hyderabad:
+// Free within the configured radius (default 5 km). Beyond 5 km, delivery is available all over Hyderabad with distance charges.
+export const EXTRA_KM_RATE_RS = 10;
+export const MIN_OUTSIDE_DELIVERY_FEE_RS = 30;
+export const MAX_OUTSIDE_DELIVERY_FEE_RS = 300;
+export const MAX_HYDERABAD_RADIUS_KM = 45;
+
+export function calculateDeliveryFee(
+  distanceKm: number | null | undefined,
+  deliveryMode: 'delivery' | 'pickup',
+  freeRadiusKm = 5
+): number {
+  if (deliveryMode === 'pickup') return 0;
+  if (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm) || distanceKm <= freeRadiusKm) {
+    return 0;
+  }
+  const extraKm = Math.max(0, distanceKm - freeRadiusKm);
+  const raw = Math.ceil(extraKm) * EXTRA_KM_RATE_RS;
+  const rounded = Math.ceil(raw / 10) * 10;
+  return Math.max(MIN_OUTSIDE_DELIVERY_FEE_RS, Math.min(MAX_OUTSIDE_DELIVERY_FEE_RS, rounded));
+}
+
 const ZERO_GST_PULSE_IDS = new Set([
   'masoor-dal-1kg',
   'chana-dal-1kg',
@@ -317,7 +339,13 @@ export function formatOrderPlainTextSlip(order: Order): string {
     `Order ID: ${order.id}`,
     `Date: ${new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`,
     `Status: ${order.status}`,
-    `Mode: ${order.deliveryMode === 'pickup' ? 'Store Pickup (Free)' : 'Free Delivery (≤5 km)'}`,
+    `Mode: ${
+      order.deliveryMode === 'pickup'
+        ? 'Store Pickup (Free)'
+        : order.deliveryFee > 0
+          ? `Hyderabad Delivery (₹${order.deliveryFee.toLocaleString('en-IN')} charge after 5 km)`
+          : 'Free Delivery (≤5 km)'
+    }`,
     `Slot: ${order.deliverySlot}`,
     `Payment: ${formatPaymentLabel(order.paymentMethod)}`,
     '----------------------------------------',

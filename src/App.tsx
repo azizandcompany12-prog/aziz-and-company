@@ -2561,9 +2561,7 @@ export default function App() {
               </div>
               <div className="text-xs text-emerald-100/90 truncate">
                 {cartSubtotal >= storeRules.minOnlineOrder
-                  ? cartHasBulk
-                    ? 'Hyderabad bulk delivery unlocked'
-                    : `Free delivery ≤${storeRules.deliveryRadiusKm} km unlocked`
+                  ? `Free ≤${storeRules.deliveryRadiusKm} km · All Hyderabad`
                   : `Add ₹${(storeRules.minOnlineOrder - cartSubtotal).toLocaleString('en-IN')} for online order`}
               </div>
             </div>

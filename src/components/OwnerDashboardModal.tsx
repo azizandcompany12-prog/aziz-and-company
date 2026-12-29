@@ -2061,8 +2061,8 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         <div className="font-bold text-stone-900">
                           {selectedSlipOrder.deliveryMode === 'pickup'
                             ? 'Store Pickup (Free)'
-                            : selectedSlipOrder.items.some((it) => it.product.isBulk)
-                              ? 'Hyderabad Bulk Delivery (Free)'
+                            : selectedSlipOrder.deliveryFee > 0
+                              ? `Hyderabad Delivery (+₹${selectedSlipOrder.deliveryFee.toLocaleString('en-IN')})`
                               : `Free Delivery (≤${getEffectiveStoreRules(storeSettings).deliveryRadiusKm} km)`}
                         </div>
                         <div className="text-stone-700">{selectedSlipOrder.deliverySlot}</div>
@@ -2274,7 +2274,13 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                       Paid · Razorpay
                                     </span>
                                   )}
-                                  <span>{order.deliveryMode === 'pickup' ? '· Store Pickup' : '· Free ≤5 km'}</span>
+                                  <span>
+                                    {order.deliveryMode === 'pickup'
+                                      ? '· Store Pickup'
+                                      : order.deliveryFee > 0
+                                        ? `· Hyderabad Delivery (+₹${order.deliveryFee.toLocaleString('en-IN')})`
+                                        : '· Free ≤5 km'}
+                                  </span>
                                   {order.razorpayPaymentId && /^pay_[A-Za-z0-9]+$/.test(order.razorpayPaymentId) && (
                                     <span className="font-mono text-[10px] text-stone-600">
                                       ({order.razorpayPaymentId})
@@ -4202,7 +4208,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                         </span>
                         <SquashToggle
                           checked={pushState.subscribed}
-                          tone={notifPerm === 'denied' ? 'rose' : pushState.subscribed ? 'emerald' : 'amber'}
+                          tone={notifPerm === 'denied' || pushState.invalidKey ? 'rose' : pushState.subscribed ? 'emerald' : 'amber'}
                           onLabel="ACTIVE"
                           offLabel={
                             !pushState.supported
@@ -4211,27 +4217,51 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                 ? 'BLOCKED'
                                 : !pushState.serverConfigured
                                   ? 'SETUP'
-                                  : !pushState.tableReady
-                                    ? 'SQL NEEDED'
-                                    : 'ENABLE'
+                                  : pushState.invalidKey
+                                    ? 'KEY ERROR'
+                                    : !pushState.tableReady
+                                      ? 'SQL NEEDED'
+                                      : 'ENABLE'
                           }
                         />
                       </button>
                     </div>
 
                     {pushState.supported && pushState.serverConfigured && !pushState.tableReady && (
-                      <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-2.5">
-                        <div className="font-bold">One-time 10-second step to turn on Closed-Tab Push:</div>
-                        <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-amber-900">
-                          <li>Tap <strong>Copy Push SQL</strong> below.</li>
-                          <li>Open <strong>Supabase → SQL Editor → New query</strong>, paste, and press <strong>Run</strong>.</li>
-                          <li>Come back here, tap <strong>Re-check</strong>, then toggle <strong>Background Push</strong> ON.</li>
-                        </ol>
+                      <div className={`rounded-xl border-2 p-3.5 text-xs space-y-2.5 ${
+                        pushState.invalidKey
+                          ? 'border-rose-300 bg-rose-50 text-rose-950'
+                          : 'border-amber-300 bg-amber-50 text-amber-950'
+                      }`}>
+                        {pushState.invalidKey ? (
+                          <>
+                            <div className="font-bold">Vercel Key Fix Needed (Not a SQL problem):</div>
+                            <p className="text-[11px] leading-relaxed text-rose-900">
+                              Supabase rejected <strong>SUPABASE_SERVICE_ROLE_KEY</strong>. In <strong>Supabase → Project Settings → API</strong>, copy the secret <strong>service_role</strong> key (starts with <code>sb_secret_</code> or long JWT, <em>not</em> the anon/publishable key), update <strong>SUPABASE_SERVICE_ROLE_KEY</strong> in <strong>Vercel → Environment Variables</strong>, and <strong>Redeploy</strong>.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <div className="font-bold">One-time 10-second step to turn on Closed-Tab Push:</div>
+                            <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-amber-900">
+                              <li>Tap <strong>Copy Push SQL</strong> below.</li>
+                              <li>Open <strong>Supabase → SQL Editor → New query</strong>, paste, and press <strong>Run</strong> (make sure it says <em>Success</em>).</li>
+                              <li>Come back here, tap <strong>Re-check</strong>, then toggle <strong>Background Push</strong> ON.</li>
+                            </ol>
+                          </>
+                        )}
+                        {(pushState.checkStatus !== undefined || pushState.checkError) && (
+                          <div className="rounded-lg bg-white/80 border border-stone-300 px-2.5 py-1.5 font-mono text-[10px] text-stone-800 break-words">
+                            Server check: HTTP {pushState.checkStatus ?? '?'}
+                            {pushState.checkError ? ` — ${pushState.checkError}` : ''}
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const sql = `create table if not exists public.owner_push_subscriptions (
+                          {!pushState.invalidKey && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const sql = `create table if not exists public.owner_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   endpoint text unique not null check (length(endpoint) between 20 and 2000 and endpoint ~* '^https://'),
   p256dh text not null check (length(p256dh) between 20 and 256),
@@ -4240,14 +4270,18 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   created_at timestamptz not null default now()
 );
 alter table public.owner_push_subscriptions enable row level security;
-drop policy if exists "Owner manages push subscriptions" on public.owner_push_subscriptions;
-create policy "Owner manages push subscriptions"
-  on public.owner_push_subscriptions for all
-  to authenticated
-  using (public.is_az_owner())
-  with check (public.is_az_owner());
 revoke all on table public.owner_push_subscriptions from anon, authenticated;
+grant all on table public.owner_push_subscriptions to service_role;
 grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
+do $$
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'is_az_owner') then
+    drop policy if exists "Owner manages push subscriptions" on public.owner_push_subscriptions;
+    execute 'create policy "Owner manages push subscriptions" on public.owner_push_subscriptions for all to authenticated using (public.is_az_owner()) with check (public.is_az_owner())';
+  end if;
+exception when others then
+  null;
+end $$;
 do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'catalog_overrides') then
@@ -4256,24 +4290,27 @@ begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'custom_products') then
     alter publication supabase_realtime add table public.custom_products;
   end if;
+exception when others then
+  null;
 end $$;
 notify pgrst, 'reload schema';`;
-                              navigator.clipboard?.writeText(sql).then(
-                                () => {
-                                  setSqlCopied(true);
-                                  flashFeedback('Push SQL copied! Paste in Supabase SQL Editor');
-                                  window.setTimeout(() => setSqlCopied(false), 3000);
-                                },
-                                () => {
-                                  setPushMessage('Could not copy automatically — please run supabase/schema.sql in Supabase SQL Editor.');
-                                }
-                              );
-                            }}
-                            className="px-3.5 py-2 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            <span>{sqlCopied ? 'Copied!' : 'Copy Push SQL'}</span>
-                          </button>
+                                navigator.clipboard?.writeText(sql).then(
+                                  () => {
+                                    setSqlCopied(true);
+                                    flashFeedback('Push SQL copied! Paste in Supabase SQL Editor');
+                                    window.setTimeout(() => setSqlCopied(false), 3000);
+                                  },
+                                  () => {
+                                    setPushMessage('Could not copy automatically — please run supabase/schema.sql in Supabase SQL Editor.');
+                                  }
+                                );
+                              }}
+                              className="px-3.5 py-2 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              <span>{sqlCopied ? 'Copied!' : 'Copy Push SQL'}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={pushBusy}
@@ -4285,14 +4322,20 @@ notify pgrst, 'reload schema';`;
                                 setNotifPerm(refreshed.permission);
                                 if (refreshed.tableReady) {
                                   setPushMessage('Database table detected! Now tap Background Push above to turn it ON.');
+                                } else if (refreshed.invalidKey) {
+                                  setPushMessage(`Supabase key error (HTTP ${refreshed.checkStatus ?? '?'}): ${refreshed.checkError || 'Check SUPABASE_SERVICE_ROLE_KEY in Vercel and redeploy.'}`);
                                 } else {
-                                  setPushMessage('Still waiting for the SQL table — paste the copied SQL in Supabase SQL Editor and press Run.');
+                                  setPushMessage(`Not ready yet (HTTP ${refreshed.checkStatus ?? '?'}): ${refreshed.checkError || 'Paste the copied SQL in Supabase SQL Editor and press Run.'}`);
                                 }
                               } finally {
                                 setPushBusy(false);
                               }
                             }}
-                            className="px-3 py-2 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            className={`px-3 py-2 rounded-lg border bg-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                              pushState.invalidKey
+                                ? 'border-rose-400 hover:bg-rose-100 text-rose-950'
+                                : 'border-amber-400 hover:bg-amber-100 text-amber-950'
+                            }`}
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${pushBusy ? 'animate-spin' : ''}`} />
                             <span>Re-check</span>
@@ -4438,7 +4481,7 @@ notify pgrst, 'reload schema';`;
                           Delivery Rules &amp; Shop Map Pin
                         </h3>
                         <p className="text-xs text-stone-600 mt-0.5">
-                          Control the minimum online order bill and delivery radius for normal orders. <strong>Weddings &amp; Events</strong> bulk orders always deliver anywhere in Hyderabad.
+                          Delivery is <strong>FREE within the free radius (default 5 km)</strong>. Beyond that distance, orders are still delivered <strong>all over Hyderabad</strong> with automatic distance charges (<strong>₹10/extra km, min ₹30, max ₹300</strong>).
                         </p>
                       </div>
                     </div>
@@ -4461,7 +4504,7 @@ notify pgrst, 'reload schema';`;
                       </label>
 
                       <label className="space-y-1 text-xs">
-                        <span className="font-bold text-stone-800 block">Normal Delivery Radius (km)</span>
+                        <span className="font-bold text-stone-800 block">Free Delivery Radius (km)</span>
                         <input
                           type="number"
                           min={0.5}
@@ -4472,7 +4515,7 @@ notify pgrst, 'reload schema';`;
                           className="w-full px-3 py-2 text-sm font-mono bg-stone-50 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-800 focus:outline-none"
                         />
                         <span className="text-[11px] text-stone-500 block">
-                          Applies to retail orders only (not events).
+                          Beyond this distance, Hyderabad delivery charges apply automatically.
                         </span>
                       </label>
                     </div>

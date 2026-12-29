@@ -259,6 +259,10 @@ export interface BackgroundPushState {
   permission: NotificationPermission | 'unsupported';
   missingVapid?: boolean;
   missingServiceRole?: boolean;
+  missingTable?: boolean;
+  invalidKey?: boolean;
+  checkStatus?: number;
+  checkError?: string;
 }
 
 export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
@@ -280,6 +284,10 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
   let subscriptionCount = 0;
   let missingVapid = false;
   let missingServiceRole = false;
+  let missingTable = false;
+  let invalidKey = false;
+  let checkStatus: number | undefined;
+  let checkError: string | undefined;
   try {
     const cfgRes = await fetch('/api/push-subscribe', { method: 'GET', cache: 'no-store' });
     if (cfgRes.ok) {
@@ -287,6 +295,10 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
         configured?: boolean;
         tableReady?: boolean;
         subscriptionCount?: number;
+        missingTable?: boolean;
+        invalidKey?: boolean;
+        checkStatus?: number;
+        checkError?: string;
         missing?: { vapid?: boolean; supabaseServiceRole?: boolean };
       };
       serverConfigured = Boolean(cfg?.configured);
@@ -294,6 +306,10 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
       subscriptionCount = Number(cfg?.subscriptionCount || 0);
       missingVapid = Boolean(cfg?.missing?.vapid);
       missingServiceRole = Boolean(cfg?.missing?.supabaseServiceRole);
+      missingTable = Boolean(cfg?.missingTable);
+      invalidKey = Boolean(cfg?.invalidKey);
+      checkStatus = typeof cfg?.checkStatus === 'number' ? cfg.checkStatus : undefined;
+      checkError = typeof cfg?.checkError === 'string' ? cfg.checkError : undefined;
     }
   } catch {
     // ignore network check failure
@@ -320,6 +336,10 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
     permission,
     missingVapid,
     missingServiceRole,
+    missingTable,
+    invalidKey,
+    checkStatus,
+    checkError,
   };
 }
 

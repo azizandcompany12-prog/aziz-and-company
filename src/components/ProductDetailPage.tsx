@@ -602,9 +602,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = React.memo(({
                 <div>
                   <div className="font-bold text-stone-900">Same-Day Delivery</div>
                   <div className="text-stone-600 mt-0.5">
-                    {product.isBulk
-                      ? 'Delivery available anywhere in Hyderabad for Functions & Events orders.'
-                      : `Free ≤5 km only (min ₹${SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). No delivery beyond 5 km.`}
+                    {`Free ≤5 km (min ₹${SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}). All-Hyderabad delivery beyond 5 km (₹10/extra km, min ₹30).`}
                   </div>
                 </div>
               </div>

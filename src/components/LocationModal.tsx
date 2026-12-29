@@ -64,9 +64,9 @@ export const LocationModal: React.FC<LocationModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4">
           <div className="p-3.5 rounded-2xl bg-[#EBF3EE] border-2 border-emerald-900/15 text-sm text-emerald-950 leading-relaxed">
-            <strong className="block">Retail: Free Delivery ≤5 km Only · Min Order ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
+            <strong className="block">Free Delivery ≤5 km · All Hyderabad Delivery · Min ₹{SHOP_INFO.minOnlineOrder.toLocaleString('en-IN')}</strong>
             <span className="text-xs text-stone-700 block mt-0.5">
-              Regular retail orders deliver within 5 km of <strong>{SHOP_INFO.address}</strong>. <strong>Functions &amp; Events (bulk orders):</strong> delivery is available anywhere in Hyderabad.
+              FREE delivery within 5 km of <strong>{SHOP_INFO.address}</strong>. Beyond 5 km, we deliver anywhere in Hyderabad with distance charges (₹10/extra km, min ₹30).
             </span>
           </div>
 
@@ -95,21 +95,21 @@ export const LocationModal: React.FC<LocationModalProps> = ({
                 className={`p-3 rounded-xl border text-xs flex items-start gap-2 leading-snug ${
                   pinInZone
                     ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                    : 'bg-rose-50 border-rose-300 text-rose-900'
+                    : 'bg-amber-50 border-amber-300 text-amber-950'
                 }`}
               >
                 {pinInZone ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                     <span>
-                      <strong>{customPincode} is inside our free 5 km zone.</strong> Orders of ₹2,000+ qualify for free delivery.
+                      <strong>{customPincode} is inside our free 5 km zone.</strong> Orders of ₹2,000+ qualify for FREE delivery.
                     </span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>{customPincode} looks outside 5 km.</strong> No delivery beyond 5 km (even paid)—you can still place a ₹2,000+ order for <strong>Store Pickup</strong>.
+                      <strong>{customPincode} is beyond 5 km.</strong> Delivery is still available all over Hyderabad (₹10/extra km after 5 km, min ₹30) — or free <strong>Store Pickup</strong>.
                     </span>
                   </>
                 )}
@@ -121,7 +121,7 @@ export const LocationModal: React.FC<LocationModalProps> = ({
               disabled={!pinReady}
               className="w-full py-3.5 rounded-xl bg-[#06281E] hover:bg-[#093d2d] disabled:opacity-50 text-[#F5E1B5] text-sm font-bold transition-colors cursor-pointer shadow-sm"
             >
-              {pinReady && !pinInZone ? 'Save Area (Store Pickup Only)' : 'Set Delivery Pincode'}
+              Set Delivery Pincode
             </button>
           </form>
 

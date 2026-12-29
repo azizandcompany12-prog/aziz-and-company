@@ -9,7 +9,7 @@ import {
   APILoadingStatus,
 } from '@vis.gl/react-google-maps';
 import { Crosshair, MapPin, Loader2, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-react';
-import { buildGoogleMapsPinUrl, calculateDistanceKm } from '../lib/deliveryZone';
+import { buildGoogleMapsPinUrl, calculateDeliveryFee, calculateDistanceKm, MAX_HYDERABAD_RADIUS_KM } from '../lib/deliveryZone';
 
 const GOOGLE_MAPS_API_KEY = ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '').trim();
 
@@ -204,7 +204,9 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
   };
 
   const withinRadius = value ? value.distanceKm <= radiusKm : true;
-  const deliveryAllowed = isBulkOrder || withinRadius;
+  const outsideHyderabad = value ? value.distanceKm > MAX_HYDERABAD_RADIUS_KM : false;
+  const deliveryFee = value ? calculateDeliveryFee(value.distanceKm, 'delivery', radiusKm) : 0;
+  const deliveryAllowed = isBulkOrder ? !outsideHyderabad : !outsideHyderabad;
 
   return (
     <div className="space-y-2.5">
@@ -294,30 +296,38 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
       {value && mode === 'customer' && (
         <div
           className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 font-medium ${
-            deliveryAllowed
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-              : 'bg-rose-50 border-rose-300 text-rose-900'
+            !deliveryAllowed
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : withinRadius
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                : 'bg-amber-50 border-amber-300 text-amber-950'
           }`}
         >
-          {deliveryAllowed ? (
+          {!deliveryAllowed ? (
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          ) : withinRadius ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <MapPin className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
           )}
           <div className="leading-snug">
             <div>
               <strong>{value.distanceKm.toFixed(1)} km</strong> from Aziz&amp;co. shop ·{' '}
-              {isBulkOrder
-                ? 'Function & Event delivery available across Hyderabad'
+              {!deliveryAllowed
+                ? `Outside Hyderabad delivery range (${MAX_HYDERABAD_RADIUS_KM} km)`
                 : withinRadius
-                  ? `Inside our ${radiusKm} km delivery zone (Free delivery)`
-                  : `Outside our ${radiusKm} km delivery limit for normal orders`}
+                  ? `Inside our ${radiusKm} km zone — FREE delivery`
+                  : `All-Hyderabad delivery available (+₹${deliveryFee.toLocaleString('en-IN')} charge after ${radiusKm} km)`}
             </div>
-            {!deliveryAllowed && (
+            {!deliveryAllowed ? (
               <div className="text-[11px] font-normal mt-0.5">
-                Please switch to <strong>I Will Pick Up</strong>, or place a Function &amp; Event bulk order.
+                Please switch to <strong>I Will Pick Up</strong> or call our shop for special transport.
               </div>
-            )}
+            ) : !withinRadius ? (
+              <div className="text-[11px] font-normal mt-0.5">
+                Delivery fee is added automatically to your total. Or switch to <strong>I Will Pick Up</strong> for free.
+              </div>
+            ) : null}
           </div>
         </div>
       )}

@@ -116,9 +116,10 @@ export const LegalPage: React.FC<LegalPageProps> = React.memo(({
                   </h2>
                   <ul className="list-disc pl-5 space-y-1.5">
                     <li>
-                      <strong>Retail Shopping Orders:</strong> Free same-day delivery is strictly
-                      available within <strong>5 km</strong> of our store at {SHOP_INFO.address}. We
-                      do not deliver retail orders beyond 5 km.
+                      <strong>Retail Shopping Orders:</strong> Free same-day delivery is available
+                      within <strong>5 km</strong> of our store at {SHOP_INFO.address}. Beyond 5 km,
+                      delivery is available all over Hyderabad with distance charges (₹10 per extra km,
+                      min ₹30, max ₹300) calculated automatically from your map pin.
                     </li>
                     <li>
                       <strong>Functions &amp; Events Bulk Orders:</strong> Delivery is available{' '}
