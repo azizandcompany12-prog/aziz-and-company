@@ -98,6 +98,18 @@ function getSupabaseServerConfig() {
   return { url, serviceRoleKey, ownerEmail, publicKey, privateKey };
 }
 
+function buildSupabaseAdminHeaders(
+  serviceRoleKey: string,
+  extra?: Record<string, string>
+): Record<string, string> {
+  const headers: Record<string, string> = { apikey: serviceRoleKey, ...extra };
+  // Legacy JWT service_role keys (eyJ...) need Authorization: Bearer; new sb_secret_ keys must NOT be sent as Bearer JWTs.
+  if (serviceRoleKey.split('.').length === 3 && !serviceRoleKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return headers;
+}
+
 // Strict push-service host allowlist to prevent SSRF via arbitrary endpoints
 function isTrustedPushEndpoint(raw: string): boolean {
   if (!raw || raw.length < 20 || raw.length > 2000) return false;
@@ -195,10 +207,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           `${url}/rest/v1/owner_push_subscriptions?select=endpoint&limit=25`,
           {
             method: 'GET',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`,
-            },
+            headers: buildSupabaseAdminHeaders(serviceRoleKey),
             signal: controller.signal,
           }
         );
@@ -305,10 +314,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         `${url}/rest/v1/owner_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
         {
           method: 'DELETE',
-          headers: {
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
-          },
+          headers: buildSupabaseAdminHeaders(serviceRoleKey),
           signal: controller.signal,
         }
       );
@@ -346,12 +352,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const upsertRes = await fetch(`${url}/rest/v1/owner_push_subscriptions?on_conflict=endpoint`, {
       method: 'POST',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+      headers: buildSupabaseAdminHeaders(serviceRoleKey, {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal',
-      },
+      }),
       body: JSON.stringify({
         endpoint,
         p256dh,

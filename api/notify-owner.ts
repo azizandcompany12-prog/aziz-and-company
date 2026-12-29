@@ -257,6 +257,18 @@ interface PushSubscriptionRow {
   auth: string;
 }
 
+function buildSupabaseAdminHeaders(
+  serviceRoleKey: string,
+  extra?: Record<string, string>
+): Record<string, string> {
+  const headers: Record<string, string> = { apikey: serviceRoleKey, ...extra };
+  // Legacy JWT service_role keys (eyJ...) need Authorization: Bearer; new sb_secret_ keys must NOT be sent as Bearer JWTs.
+  if (serviceRoleKey.split('.').length === 3 && !serviceRoleKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return headers;
+}
+
 async function deleteStalePushEndpoint(
   supabaseUrl: string,
   serviceRoleKey: string,
@@ -267,10 +279,7 @@ async function deleteStalePushEndpoint(
       `${supabaseUrl}/rest/v1/owner_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
       {
         method: 'DELETE',
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
+        headers: buildSupabaseAdminHeaders(serviceRoleKey),
       }
     );
   } catch {
@@ -294,19 +303,16 @@ async function sendViaWebPush(
       `${supabaseUrl}/rest/v1/owner_push_subscriptions?select=endpoint,p256dh,auth&limit=25`,
       {
         method: 'GET',
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
+        headers: buildSupabaseAdminHeaders(serviceRoleKey),
         signal: controller.signal,
       }
     );
     if (!res.ok) {
       const errText = (await res.text().catch(() => '')).toLowerCase();
-      if (res.status === 404 || errText.includes('owner_push_subscriptions')) {
-        return { ok: false, detail: 'Run updated Supabase SQL schema first' };
+      if (res.status === 404 || errText.includes('does not exist') || errText.includes('could not find the table')) {
+        return { ok: false, detail: 'Run Copy Push SQL in Supabase SQL Editor first' };
       }
-      return { ok: false, detail: `Could not load push devices (${res.status})` };
+      return { ok: false, detail: `Could not load push devices (HTTP ${res.status})` };
     }
     const data = await res.json();
     rows = Array.isArray(data) ? (data as PushSubscriptionRow[]) : [];
