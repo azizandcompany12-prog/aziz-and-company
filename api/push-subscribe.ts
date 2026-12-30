@@ -199,6 +199,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     let checkError: string | undefined;
     let missingTable = false;
     let invalidKey = false;
+    let permissionDenied = false;
     if (configured) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -236,8 +237,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             lower.includes('could not find the table')
           ) {
             missingTable = true;
-          } else if (chk.status === 401 || chk.status === 403 || lower.includes('invalid api key') || lower.includes('permission denied') || lower.includes('jwt')) {
+          } else if (parsedCode === '42501' || lower.includes('permission denied for table')) {
+            permissionDenied = true;
+          } else if (chk.status === 401 || lower.includes('invalid api key') || lower.includes('jwt')) {
             invalidKey = true;
+          } else if (chk.status === 403) {
+            permissionDenied = true;
           }
           checkError = `${parsedCode ? `[${parsedCode}] ` : ''}${parsedMsg}`
             .replace(/\s+/g, ' ')
@@ -259,6 +264,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       subscriptionCount,
       missingTable,
       invalidKey,
+      permissionDenied,
       checkStatus,
       checkError,
       publicKey: configured ? publicKey : '',

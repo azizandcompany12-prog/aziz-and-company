@@ -4219,9 +4219,11 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                                   ? 'SETUP'
                                   : pushState.invalidKey
                                     ? 'KEY ERROR'
-                                    : !pushState.tableReady
-                                      ? 'SQL NEEDED'
-                                      : 'ENABLE'
+                                    : pushState.permissionDenied
+                                      ? 'GRANT NEEDED'
+                                      : !pushState.tableReady
+                                        ? 'SQL NEEDED'
+                                        : 'ENABLE'
                           }
                         />
                       </button>
@@ -4235,10 +4237,19 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                       }`}>
                         {pushState.invalidKey ? (
                           <>
-                            <div className="font-bold">Vercel Key Fix Needed (Not a SQL problem):</div>
+                            <div className="font-bold">Vercel Key Fix Needed:</div>
                             <p className="text-[11px] leading-relaxed text-rose-900">
-                              Supabase rejected <strong>SUPABASE_SERVICE_ROLE_KEY</strong>. In <strong>Supabase → Project Settings → API</strong>, copy the secret <strong>service_role</strong> key (starts with <code>sb_secret_</code> or long JWT, <em>not</em> the anon/publishable key), update <strong>SUPABASE_SERVICE_ROLE_KEY</strong> in <strong>Vercel → Environment Variables</strong>, and <strong>Redeploy</strong>.
+                              Supabase rejected <strong>SUPABASE_SERVICE_ROLE_KEY</strong>. In <strong>Supabase → Project Settings → API</strong>, copy the secret <strong>service_role</strong> key (<code>sb_secret_</code> or legacy JWT), update it in Vercel, and <strong>Redeploy</strong>.
                             </p>
+                          </>
+                        ) : pushState.permissionDenied ? (
+                          <>
+                            <div className="font-bold">Your Vercel keys are VALID! One tiny SQL permission line left:</div>
+                            <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-amber-900">
+                              <li>Tap <strong>Copy Grant SQL</strong> below.</li>
+                              <li>Open <strong>Supabase → SQL Editor → New query</strong>, paste, and press <strong>Run</strong>.</li>
+                              <li>Come back here, tap <strong>Re-check</strong>, then toggle <strong>Background Push</strong> ON.</li>
+                            </ol>
                           </>
                         ) : (
                           <>
@@ -4261,7 +4272,9 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                const sql = `create table if not exists public.owner_push_subscriptions (
+                                const sql = pushState.permissionDenied
+                                  ? `grant usage on schema public to service_role;\ngrant all on table public.owner_push_subscriptions to service_role;\nnotify pgrst, 'reload schema';`
+                                  : `create table if not exists public.owner_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   endpoint text unique not null check (length(endpoint) between 20 and 2000 and endpoint ~* '^https://'),
   p256dh text not null check (length(p256dh) between 20 and 256),
@@ -4271,6 +4284,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
 );
 alter table public.owner_push_subscriptions enable row level security;
 revoke all on table public.owner_push_subscriptions from anon, authenticated;
+grant usage on schema public to service_role;
 grant all on table public.owner_push_subscriptions to service_role;
 grant select, insert, update, delete on table public.owner_push_subscriptions to authenticated;
 do $$
@@ -4282,33 +4296,22 @@ begin
 exception when others then
   null;
 end $$;
-do $$
-begin
-  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'catalog_overrides') then
-    alter publication supabase_realtime add table public.catalog_overrides;
-  end if;
-  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'custom_products') then
-    alter publication supabase_realtime add table public.custom_products;
-  end if;
-exception when others then
-  null;
-end $$;
 notify pgrst, 'reload schema';`;
                                 navigator.clipboard?.writeText(sql).then(
                                   () => {
                                     setSqlCopied(true);
-                                    flashFeedback('Push SQL copied! Paste in Supabase SQL Editor');
+                                    flashFeedback(pushState.permissionDenied ? 'Grant SQL copied! Paste in Supabase SQL Editor' : 'Push SQL copied! Paste in Supabase SQL Editor');
                                     window.setTimeout(() => setSqlCopied(false), 3000);
                                   },
                                   () => {
-                                    setPushMessage('Could not copy automatically — please run supabase/schema.sql in Supabase SQL Editor.');
+                                    setPushMessage('Could not copy automatically — please run the grant SQL in Supabase SQL Editor.');
                                   }
                                 );
                               }}
                               className="px-3.5 py-2 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                              <span>{sqlCopied ? 'Copied!' : 'Copy Push SQL'}</span>
+                              <span>{sqlCopied ? 'Copied!' : pushState.permissionDenied ? 'Copy Grant SQL' : 'Copy Push SQL'}</span>
                             </button>
                           )}
                           <button
@@ -4321,7 +4324,9 @@ notify pgrst, 'reload schema';`;
                                 setPushState(refreshed);
                                 setNotifPerm(refreshed.permission);
                                 if (refreshed.tableReady) {
-                                  setPushMessage('Database table detected! Now tap Background Push above to turn it ON.');
+                                  setPushMessage('Database ready! Now tap Background Push above to turn it ON.');
+                                } else if (refreshed.permissionDenied) {
+                                  setPushMessage('Your Vercel key works — just run the 3-line Grant SQL in Supabase SQL Editor, then tap Re-check.');
                                 } else if (refreshed.invalidKey) {
                                   setPushMessage(`Supabase key error (HTTP ${refreshed.checkStatus ?? '?'}): ${refreshed.checkError || 'Check SUPABASE_SERVICE_ROLE_KEY in Vercel and redeploy.'}`);
                                 } else {
@@ -4350,9 +4355,14 @@ notify pgrst, 'reload schema';`;
                       </div>
                     )}
 
-                    <p className="text-[11px] leading-relaxed text-stone-500">
-                      <strong>How sound works:</strong> When the site is open in Chrome, you hear both the <strong>shop bell</strong> and the <strong>spoken voice</strong>. When Chrome is completely closed, Android/Windows plays your device&apos;s notification sound &amp; vibration (browsers do not allow custom voice while closed). For a loud ringtone anytime, keep <strong>Telegram Bot</strong> alerts turned on too.
-                    </p>
+                    <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 text-[11px] leading-relaxed text-stone-600 space-y-1">
+                      <p>
+                        <strong>How sound works:</strong> When a tab is open in Chrome, you hear the loud <strong>shop bell + spoken voice</strong>. When Chrome is completely closed, Android/Windows plays your <strong>device notification sound</strong> (browsers block custom bell/voice while closed).
+                      </p>
+                      <p>
+                        <strong>Not hearing sound?</strong> Check <strong>Windows Settings → System → Notifications → Google Chrome → Play a sound</strong> (turn Focus/Do Not Disturb OFF), or on Android check <strong>App info → Chrome → Notifications → Sound ON</strong>. For a loud ringtone anytime, keep <strong>Telegram</strong> alerts turned on too.
+                      </p>
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button

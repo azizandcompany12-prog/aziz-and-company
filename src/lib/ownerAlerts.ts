@@ -80,48 +80,66 @@ export function unlockOwnerAlertAudio(): void {
   }
 }
 
+function scheduleChimeNotes(ctx: AudioContext, variant: 'order' | 'quote' | 'cancel'): void {
+  const now = ctx.currentTime + 0.02;
+  const notes =
+    variant === 'cancel'
+      ? [
+          { freq: 523.25, start: 0, dur: 0.18, gain: 0.55 },
+          { freq: 392.0, start: 0.18, dur: 0.32, gain: 0.55 },
+        ]
+      : variant === 'quote'
+        ? [
+            { freq: 587.33, start: 0, dur: 0.18, gain: 0.55 },
+            { freq: 880.0, start: 0.18, dur: 0.32, gain: 0.6 },
+          ]
+        : [
+            // Loud, bright double retail shop-bell chime (clear even in a busy kirana shop)
+            { freq: 659.25, start: 0, dur: 0.15, gain: 0.65 },
+            { freq: 880.0, start: 0.14, dur: 0.15, gain: 0.65 },
+            { freq: 1174.66, start: 0.28, dur: 0.38, gain: 0.7 },
+            { freq: 659.25, start: 0.78, dur: 0.15, gain: 0.6 },
+            { freq: 880.0, start: 0.92, dur: 0.15, gain: 0.65 },
+            { freq: 1174.66, start: 1.06, dur: 0.45, gain: 0.7 },
+          ];
+
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-10, now);
+  compressor.knee.setValueAtTime(12, now);
+  compressor.ratio.setValueAtTime(6, now);
+  compressor.connect(ctx.destination);
+
+  for (const note of notes) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = variant === 'cancel' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(note.freq, now + note.start);
+    gain.gain.setValueAtTime(0.0001, now + note.start);
+    gain.gain.exponentialRampToValueAtTime(note.gain, now + note.start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.dur);
+    osc.connect(gain);
+    gain.connect(compressor);
+    osc.start(now + note.start);
+    osc.stop(now + note.start + note.dur + 0.03);
+  }
+}
+
 export function playOrderAlertChime(variant: 'order' | 'quote' | 'cancel' = 'order'): void {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
 
-    const now = ctx.currentTime;
-    const notes =
-      variant === 'cancel'
-        ? [
-            { freq: 523.25, start: 0, dur: 0.16, gain: 0.18 },
-            { freq: 392.0, start: 0.18, dur: 0.28, gain: 0.18 },
-          ]
-        : variant === 'quote'
-          ? [
-              { freq: 587.33, start: 0, dur: 0.15, gain: 0.18 },
-              { freq: 783.99, start: 0.16, dur: 0.26, gain: 0.2 },
-            ]
-          : [
-              // Bright 3-note retail shop bell chime (audible even in a busy store)
-              { freq: 659.25, start: 0, dur: 0.14, gain: 0.22 },
-              { freq: 880.0, start: 0.14, dur: 0.14, gain: 0.22 },
-              { freq: 1174.66, start: 0.28, dur: 0.34, gain: 0.24 },
-              { freq: 880.0, start: 0.68, dur: 0.14, gain: 0.18 },
-              { freq: 1174.66, start: 0.82, dur: 0.38, gain: 0.22 },
-            ];
-
-    for (const note of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = variant === 'cancel' ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(note.freq, now + note.start);
-      gain.gain.setValueAtTime(0.0001, now + note.start);
-      gain.gain.exponentialRampToValueAtTime(note.gain, now + note.start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + note.start);
-      osc.stop(now + note.start + note.dur + 0.02);
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => scheduleChimeNotes(ctx, variant))
+        .catch(() => {});
+    } else {
+      scheduleChimeNotes(ctx, variant);
     }
 
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(variant === 'order' ? [180, 90, 220] : [140]);
+      navigator.vibrate(variant === 'order' ? [260, 120, 280, 120, 320] : [180]);
     }
   } catch {
     // ignore Web Audio failures on restricted browsers
@@ -139,22 +157,29 @@ export function speakOrderAlert(text: string): boolean {
   try {
     const synth = window.speechSynthesis;
     synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.rate = 0.98;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    const voices = synth.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('en-')) ||
-      null;
-    if (preferred) {
-      utterance.voice = preferred;
-      utterance.lang = preferred.lang;
-    } else {
-      utterance.lang = 'en-IN';
-    }
-    synth.speak(utterance);
+    const speakNow = () => {
+      try {
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.rate = 0.96;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+        const voices = synth.getVoices();
+        const preferred =
+          voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en-')) ||
+          null;
+        if (preferred) {
+          utterance.voice = preferred;
+          utterance.lang = preferred.lang;
+        } else {
+          utterance.lang = 'en-IN';
+        }
+        synth.speak(utterance);
+      } catch {
+        // ignore speech synthesis errors
+      }
+    };
+    window.setTimeout(speakNow, 60);
     return true;
   } catch {
     return false;
@@ -178,14 +203,15 @@ export function sendBrowserOrderNotification(
           body,
           tag,
           requireInteraction: true,
+          silent: false,
           icon: '/favicon-192x192.png',
           badge: '/favicon-48x48.png',
-          data: { url: '/?owner=orders' },
+          data: { url: '/owner?tab=orders' },
         });
       })
       .catch(() => {
         try {
-          new Notification(title, { body, tag, requireInteraction: true, icon: '/favicon-192x192.png' });
+          new Notification(title, { body, tag, requireInteraction: true, silent: false, icon: '/favicon-192x192.png' });
         } catch {
           // ignore
         }
@@ -198,6 +224,7 @@ export function sendBrowserOrderNotification(
       body,
       tag,
       requireInteraction: true,
+      silent: false,
       icon: '/favicon-192x192.png',
     });
     n.onclick = () => {
@@ -261,6 +288,7 @@ export interface BackgroundPushState {
   missingServiceRole?: boolean;
   missingTable?: boolean;
   invalidKey?: boolean;
+  permissionDenied?: boolean;
   checkStatus?: number;
   checkError?: string;
 }
@@ -286,6 +314,7 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
   let missingServiceRole = false;
   let missingTable = false;
   let invalidKey = false;
+  let permissionDenied = false;
   let checkStatus: number | undefined;
   let checkError: string | undefined;
   try {
@@ -297,6 +326,7 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
         subscriptionCount?: number;
         missingTable?: boolean;
         invalidKey?: boolean;
+        permissionDenied?: boolean;
         checkStatus?: number;
         checkError?: string;
         missing?: { vapid?: boolean; supabaseServiceRole?: boolean };
@@ -308,6 +338,7 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
       missingServiceRole = Boolean(cfg?.missing?.supabaseServiceRole);
       missingTable = Boolean(cfg?.missingTable);
       invalidKey = Boolean(cfg?.invalidKey);
+      permissionDenied = Boolean(cfg?.permissionDenied);
       checkStatus = typeof cfg?.checkStatus === 'number' ? cfg.checkStatus : undefined;
       checkError = typeof cfg?.checkError === 'string' ? cfg.checkError : undefined;
     }
@@ -338,6 +369,7 @@ export async function getBackgroundPushStatus(): Promise<BackgroundPushState> {
     missingServiceRole,
     missingTable,
     invalidKey,
+    permissionDenied,
     checkStatus,
     checkError,
   };

@@ -686,6 +686,37 @@ export default function App() {
     [showToast]
   );
 
+  // When a background push arrives while any tab is open, immediately play loud bell + voice
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; title?: string; body?: string; tag?: string; url?: string } | null;
+      if (!data || data.type !== 'AZ_PUSH_ORDER_ALERT') return;
+      const tag = String(data.tag || `push-${Date.now()}`);
+      if (seenOwnerAlertIdsRef.current.has(tag)) return;
+      seenOwnerAlertIdsRef.current.add(tag);
+      const prefs = readOwnerAlertPrefs();
+      const kind: 'order' | 'quote' | 'cancel' = tag.startsWith('quote-')
+        ? 'quote'
+        : tag.startsWith('cancel-')
+          ? 'cancel'
+          : 'order';
+      if (prefs.soundEnabled) {
+        playOrderAlertChime(kind);
+      }
+      if (prefs.voiceEnabled && data.title) {
+        const spoken = `${data.title}. ${String(data.body || '')}`.replace(/₹/g, 'rupees ').replace(/·/g, ', ');
+        window.setTimeout(() => {
+          speakOrderAlert(spoken);
+        }, prefs.soundEnabled ? 1100 : 0);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage);
+    };
+  }, []);
+
   // Blink browser tab title when owner has an unread live order alert
   useEffect(() => {
     if (!ownerAlertBanner) return;

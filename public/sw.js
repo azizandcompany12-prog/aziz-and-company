@@ -42,7 +42,8 @@ self.addEventListener('push', (event) => {
     tag: payload.tag,
     renotify: true,
     requireInteraction: true,
-    vibrate: [260, 120, 260, 120, 360],
+    silent: false,
+    vibrate: [300, 120, 300, 120, 420],
     data: { url: payload.url },
     actions: [
       { action: 'open', title: 'View Order' },
@@ -50,7 +51,24 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, notificationOptions)
+    Promise.all([
+      self.registration.showNotification(payload.title, notificationOptions),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+        for (const client of windowClients) {
+          try {
+            client.postMessage({
+              type: 'AZ_PUSH_ORDER_ALERT',
+              title: payload.title,
+              body: payload.body,
+              tag: payload.tag,
+              url: payload.url,
+            });
+          } catch {
+            // ignore client messaging errors
+          }
+        }
+      }),
+    ])
   );
 });
 
