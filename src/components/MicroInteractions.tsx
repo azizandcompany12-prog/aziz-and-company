@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
 
 /**
@@ -60,19 +59,11 @@ export const SquashToggle: React.FC<SquashToggleProps> = ({
         aria-hidden="true"
         className={`relative inline-flex items-center rounded-full transition-colors duration-200 ${trackSize} ${trackBg}`}
       >
-        <motion.span
-          animate={{
-            x: translateX,
-            scaleX: squashing ? 1.32 : 1,
-            scaleY: squashing ? 0.82 : 1,
+        <span
+          style={{
+            transform: `translate3d(${translateX}px, 0, 0) scaleX(${squashing ? 1.32 : 1}) scaleY(${squashing ? 0.82 : 1})`,
           }}
-          transition={{
-            type: 'spring',
-            stiffness: 520,
-            damping: 26,
-            mass: 0.7,
-          }}
-          className={`block rounded-full bg-white shadow-sm ${knobBase}`}
+          className={`block rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${knobBase}`}
         />
       </span>
     </span>
@@ -250,15 +241,14 @@ export const HoldToConfirmButton: React.FC<HoldToConfirmButtonProps> = ({
       aria-label={`${label} (press and hold to confirm)`}
       className={`relative overflow-hidden select-none touch-none px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${className}`}
     >
-      <motion.span
+      <span
         aria-hidden="true"
-        initial={false}
-        animate={{ scaleX: holding ? 1 : 0 }}
-        transition={{
-          duration: holding ? holdDurationMs / 1000 : 0.22,
-          ease: holding ? 'linear' : 'easeOut',
+        style={{
+          transform: `scaleX(${holding ? 1 : 0})`,
+          transitionDuration: holding ? `${holdDurationMs}ms` : '220ms',
+          transitionTimingFunction: holding ? 'linear' : 'cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className="pointer-events-none absolute inset-0 bg-rose-950/65 origin-left"
+        className="pointer-events-none absolute inset-0 bg-rose-950/65 origin-left transition-transform"
       />
       <span className="relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap">
         {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

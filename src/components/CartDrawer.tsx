@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, Truck, CreditCard, Clock, User, Phone, MapPin, AlertTriangle, Banknote, Smartphone, Loader2 } from 'lucide-react';
 import { CartItem, CustomerProfile, Order, StoreSettings } from '../types';
 import {
@@ -20,7 +19,11 @@ import {
 import { startRazorpayPayment } from '../lib/razorpay';
 
 import { OrderCancelControl } from './OrderCancelControl';
-import { DeliveryMapPicker, SelectedDeliveryPin } from './DeliveryMapPicker';
+import type { SelectedDeliveryPin } from './DeliveryMapPicker';
+
+const DeliveryMapPicker = lazy(() =>
+  import('./DeliveryMapPicker').then((m) => ({ default: m.DeliveryMapPicker }))
+);
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -865,17 +868,25 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <MapPin className="w-3.5 h-3.5 text-[#06281E]" />
                           <span>Exact Delivery Pin (Required) *</span>
                         </label>
-                        <DeliveryMapPicker
-                          shopLat={rules.shopLat}
-                          shopLng={rules.shopLng}
-                          radiusKm={DELIVERY_RADIUS_KM}
-                          isBulkOrder={containsBulk}
-                          value={deliveryPin}
-                          onChange={(pin) => {
-                            setDeliveryPin(pin);
-                            setValidationError(null);
-                          }}
-                        />
+                        <Suspense
+                          fallback={
+                            <div className="h-44 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-center text-xs text-stone-500">
+                              Loading map picker…
+                            </div>
+                          }
+                        >
+                          <DeliveryMapPicker
+                            shopLat={rules.shopLat}
+                            shopLng={rules.shopLng}
+                            radiusKm={DELIVERY_RADIUS_KM}
+                            isBulkOrder={containsBulk}
+                            value={deliveryPin}
+                            onChange={(pin) => {
+                              setDeliveryPin(pin);
+                              setValidationError(null);
+                            }}
+                          />
+                        </Suspense>
                       </div>
 
                       <div className="space-y-1">
@@ -1340,19 +1351,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     }`}
                   >
                     {paymentStage !== 'idle' && (
-                      <motion.span
+                      <span
                         aria-hidden="true"
-                        initial={{ scaleX: 0.08 }}
-                        animate={{
-                          scaleX:
+                        style={{
+                          transform: `scaleX(${
                             paymentStage === 'creating'
                               ? 0.38
                               : paymentStage === 'opening'
                                 ? 0.68
-                                : 0.94,
+                                : 0.94
+                          })`,
                         }}
-                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-700 via-emerald-600 to-[#C8A152]/70 origin-left"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-700 via-emerald-600 to-[#C8A152]/70 origin-left transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       />
                     )}
                     <span className="relative z-10 inline-flex items-center justify-center gap-2">

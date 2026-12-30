@@ -277,7 +277,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
             </GoogleMap>
           </APIProvider>
           <div className="pointer-events-none absolute top-2 left-2 right-2 flex justify-center">
-            <span className="bg-white/95 backdrop-blur-xs text-[10px] font-semibold text-stone-800 px-2.5 py-1 rounded-full border border-stone-200 shadow-xs">
+            <span className="bg-white/95 text-[10px] font-semibold text-stone-800 px-2.5 py-1 rounded-full border border-stone-200 shadow-xs">
               {mode === 'shop'
                 ? 'Tap map or drag pin to Aziz&co. shop door'
                 : 'Tap map or drag gold pin to your exact doorstep'}

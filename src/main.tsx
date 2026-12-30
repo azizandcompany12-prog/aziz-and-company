@@ -5,9 +5,16 @@ import {initAnalytics} from './lib/analytics';
 import {registerPushServiceWorker} from './lib/ownerAlerts';
 
 initAnalytics();
-void registerPushServiceWorker();
 
 if (typeof window !== 'undefined') {
+  const scheduleSw = () => {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+    if (ric) ric(() => void registerPushServiceWorker(), { timeout: 3000 });
+    else window.setTimeout(() => void registerPushServiceWorker(), 1500);
+  };
+  if (document.readyState === 'complete') scheduleSw();
+  else window.addEventListener('load', scheduleSw, { once: true });
+
   (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   };
@@ -19,15 +26,6 @@ if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
     }
   };
-}
-
-if (typeof document !== 'undefined') {
-  const fontHref =
-    'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = fontHref;
-  document.head.appendChild(link);
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

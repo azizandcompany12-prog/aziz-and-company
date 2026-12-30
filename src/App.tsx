@@ -9,14 +9,6 @@ import { Hero } from './components/Hero';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { CustomerReviewsSection } from './components/CustomerReviewsSection';
 import { DailyNeedsGrid } from './components/DailyNeedsGrid';
-import { WeddingBulkSection } from './components/WeddingBulkSection';
-import { WeddingQuoteForm } from './components/WeddingQuoteForm';
-import { ProductDetailPage } from './components/ProductDetailPage';
-import { ContactPage } from './components/ContactPage';
-import { LegalPage } from './components/LegalPage';
-import { CartDrawer } from './components/CartDrawer';
-import { OfferPopupModal } from './components/OfferPopupModal';
-import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { MobileBottomNav, MobileTab } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { PRODUCTS } from './data/products';
@@ -55,6 +47,15 @@ import {
 import { PackageCheck, Check, ShoppingBag, X, Bell } from 'lucide-react';
 import { PageSkeleton } from './components/MicroInteractions';
 
+const loadCartDrawer = () => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }));
+const CartDrawer = lazy(loadCartDrawer);
+const WeddingBulkSection = lazy(() => import('./components/WeddingBulkSection').then((m) => ({ default: m.WeddingBulkSection })));
+const WeddingQuoteForm = lazy(() => import('./components/WeddingQuoteForm').then((m) => ({ default: m.WeddingQuoteForm })));
+const ProductDetailPage = lazy(() => import('./components/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })));
+const ContactPage = lazy(() => import('./components/ContactPage').then((m) => ({ default: m.ContactPage })));
+const LegalPage = lazy(() => import('./components/LegalPage').then((m) => ({ default: m.LegalPage })));
+const OfferPopupModal = lazy(() => import('./components/OfferPopupModal').then((m) => ({ default: m.OfferPopupModal })));
+const NotificationsDrawer = lazy(() => import('./components/NotificationsDrawer').then((m) => ({ default: m.NotificationsDrawer })));
 const OrdersModal = lazy(() => import('./components/OrdersModal').then((m) => ({ default: m.OrdersModal })));
 const LocationModal = lazy(() => import('./components/LocationModal').then((m) => ({ default: m.LocationModal })));
 const AccountModal = lazy(() => import('./components/AccountModal').then((m) => ({ default: m.AccountModal })));
@@ -253,6 +254,10 @@ export default function App() {
 
   // Modal / drawer state
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [hasOpenedCart, setHasOpenedCart] = useState(false);
+  useEffect(() => {
+    if (isCartOpen) setHasOpenedCart(true);
+  }, [isCartOpen]);
   const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
   const [ordersModalTab, setOrdersModalTab] = useState<'orders' | 'quotes'>('orders');
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -1165,6 +1170,7 @@ export default function App() {
       return [...prev, { product, quantity }];
     });
 
+    void loadCartDrawer();
     showToast(`Added ${quantity} ${product.unit}(s) of ${product.shortName || product.name}`);
   }, [showToast]);
 
@@ -2314,16 +2320,18 @@ export default function App() {
         )}
 
         {activePage === 'functions' && (
-          <WeddingBulkSection
-            products={allProducts}
-            cartQuantities={cartQtyMap}
-            storeSettings={storeSettings}
-            onAddToCart={handleAddToCart}
-            onUpdateQuantity={handleUpdateQuantity}
-            onSelectForQuote={handleSelectProductForQuote}
-            onOpenQuote={handleScrollToQuote}
-            onOpenProduct={handleOpenProduct}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <WeddingBulkSection
+              products={allProducts}
+              cartQuantities={cartQtyMap}
+              storeSettings={storeSettings}
+              onAddToCart={handleAddToCart}
+              onUpdateQuantity={handleUpdateQuantity}
+              onSelectForQuote={handleSelectProductForQuote}
+              onOpenQuote={handleScrollToQuote}
+              onOpenProduct={handleOpenProduct}
+            />
+          </Suspense>
         )}
 
         {activePage === 'budget' && (
@@ -2339,49 +2347,57 @@ export default function App() {
         )}
 
         {activePage === 'quote' && (
-          <WeddingQuoteForm
-            initialText={quotePrefillText}
-            initialGuests={quotePrefillGuests}
-            initialMenu={quotePrefillMenu}
-            initialPhoto={quotePrefillPhoto}
-            customerProfile={customerProfile}
-            onSubmitQuote={handleSaveQuote}
-            onViewQuotes={handleOpenQuotes}
-            onOpenScanner={handleOpenScanner}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <WeddingQuoteForm
+              initialText={quotePrefillText}
+              initialGuests={quotePrefillGuests}
+              initialMenu={quotePrefillMenu}
+              initialPhoto={quotePrefillPhoto}
+              customerProfile={customerProfile}
+              onSubmitQuote={handleSaveQuote}
+              onViewQuotes={handleOpenQuotes}
+              onOpenScanner={handleOpenScanner}
+            />
+          </Suspense>
         )}
 
         {activePage === 'contact' && (
-          <ContactPage
-            onShopDaily={handleShopDaily}
-            onRequestQuote={handleScrollToQuote}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <ContactPage
+              onShopDaily={handleShopDaily}
+              onRequestQuote={handleScrollToQuote}
+            />
+          </Suspense>
         )}
 
         {(activePage === 'terms' || activePage === 'privacy') && (
-          <LegalPage
-            section={activePage}
-            onSwitchSection={(nextSection) => navigateToPage(nextSection)}
-            onBackHome={handleOpenHome}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <LegalPage
+              section={activePage}
+              onSwitchSection={(nextSection) => navigateToPage(nextSection)}
+              onBackHome={handleOpenHome}
+            />
+          </Suspense>
         )}
 
         {activePage === 'product' && selectedProduct && (
-          <ProductDetailPage
-            product={selectedProduct}
-            variantOptions={selectedProductVariants}
-            relatedProducts={relatedProducts}
-            isWishlisted={wishlist.includes(selectedProduct.id)}
-            qtyInCart={cartQtyMap[selectedProduct.id] || 0}
-            storeSettings={storeSettings}
-            onBack={handleBackFromProduct}
-            onSelectProduct={handleOpenProduct}
-            onToggleWishlist={handleToggleWishlist}
-            onAddToCart={handleAddToCart}
-            onBuyNow={handleBuyNow}
-            onUpdateQuantity={handleUpdateQuantity}
-            onRequestQuote={handleSelectProductForQuote}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <ProductDetailPage
+              product={selectedProduct}
+              variantOptions={selectedProductVariants}
+              relatedProducts={relatedProducts}
+              isWishlisted={wishlist.includes(selectedProduct.id)}
+              qtyInCart={cartQtyMap[selectedProduct.id] || 0}
+              storeSettings={storeSettings}
+              onBack={handleBackFromProduct}
+              onSelectProduct={handleOpenProduct}
+              onToggleWishlist={handleToggleWishlist}
+              onAddToCart={handleAddToCart}
+              onBuyNow={handleBuyNow}
+              onUpdateQuantity={handleUpdateQuantity}
+              onRequestQuote={handleSelectProductForQuote}
+            />
+          </Suspense>
         )}
 
         {activePage === 'product' && !selectedProduct && (
@@ -2419,41 +2435,46 @@ export default function App() {
         ordersCount={visibleOrders.length}
       />
 
-      {/* Shopping Cart Drawer (100% In-App Checkout) */}
-      <CartDrawer
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        cart={cart}
-        deliveryLocation={deliveryLocation}
-        storeSettings={storeSettings}
-        customerProfile={customerProfile}
-        onUpdateQuantity={handleUpdateQuantity}
-        onRemoveItem={handleRemoveItem}
-        onClearCart={handleClearCart}
-        onPlaceOrder={handlePlaceOrder}
-        onCancelOrder={handleCancelOrder}
-        onViewOrders={() => openOrdersModal('orders')}
-      />
+      <Suspense fallback={null}>
+        {(hasOpenedCart || isCartOpen) && (
+          <CartDrawer
+            isOpen={isCartOpen}
+            onClose={() => setIsCartOpen(false)}
+            cart={cart}
+            deliveryLocation={deliveryLocation}
+            storeSettings={storeSettings}
+            customerProfile={customerProfile}
+            onUpdateQuantity={handleUpdateQuantity}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={handleClearCart}
+            onPlaceOrder={handlePlaceOrder}
+            onCancelOrder={handleCancelOrder}
+            onViewOrders={() => openOrdersModal('orders')}
+          />
+        )}
 
-      {/* Owner-Uploaded Offer Popup Poster (easy X close) */}
-      <OfferPopupModal
-        isOpen={isOfferPopupOpen && Boolean(storeSettings.offerPopupEnabled && storeSettings.offerPopupImage)}
-        imageSrc={storeSettings.offerPopupImage || ''}
-        title={storeSettings.offerPopupTitle}
-        linkPage={storeSettings.offerPopupLinkPage}
-        onClose={handleCloseOfferPopup}
-        onAction={(page) => navigateToPage(page)}
-      />
+        {isOfferPopupOpen && Boolean(storeSettings.offerPopupEnabled && storeSettings.offerPopupImage) && (
+          <OfferPopupModal
+            isOpen
+            imageSrc={storeSettings.offerPopupImage || ''}
+            title={storeSettings.offerPopupTitle}
+            linkPage={storeSettings.offerPopupLinkPage}
+            onClose={handleCloseOfferPopup}
+            onAction={(page) => navigateToPage(page)}
+          />
+        )}
 
-      {/* Calm Store Updates & Order Notifications Drawer */}
-      <NotificationsDrawer
-        isOpen={isNotificationsOpen}
-        onClose={() => setIsNotificationsOpen(false)}
-        storeSettings={storeSettings}
-        orders={visibleOrders}
-        onOpenOfferPopup={() => setIsOfferPopupOpen(true)}
-        onOpenOrders={() => openOrdersModal('orders')}
-      />
+        {isNotificationsOpen && (
+          <NotificationsDrawer
+            isOpen
+            onClose={() => setIsNotificationsOpen(false)}
+            storeSettings={storeSettings}
+            orders={visibleOrders}
+            onOpenOfferPopup={() => setIsOfferPopupOpen(true)}
+            onOpenOrders={() => openOrdersModal('orders')}
+          />
+        )}
+      </Suspense>
 
       {/* Lazy-loaded Modals (zero startup cost, loaded only when opened) */}
       <Suspense fallback={null}>

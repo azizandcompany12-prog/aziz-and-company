@@ -73,13 +73,21 @@ const HeroBannerCarousel: React.FC<{
   onOpenScanner: () => void;
 }> = React.memo(({ onShopDaily, onRequestQuote, onOpenScanner }) => {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [mountAllSlides, setMountAllSlides] = useState(false);
 
   useEffect(() => {
+    const idleTimer = window.setTimeout(() => {
+      setMountAllSlides(true);
+    }, 3500);
     const timer = setInterval(() => {
       if (document.hidden) return;
+      setMountAllSlides(true);
       setActiveSlide((prev) => (prev + 1) % SLIDES.length);
     }, 6500);
-    return () => clearInterval(timer);
+    return () => {
+      window.clearTimeout(idleTimer);
+      clearInterval(timer);
+    };
   }, []);
 
   const currentSlide = SLIDES[activeSlide];
@@ -97,33 +105,36 @@ const HeroBannerCarousel: React.FC<{
           isEventsSlide ? 'bg-[#3D0B14]' : 'bg-[#042118]'
         }`}
       >
-        {SLIDES.map((slide, idx) => (
-          <img
-            key={slide.id}
-            src={slide.image}
-            alt={slide.title}
-            fetchPriority={idx === 0 ? 'high' : 'low'}
-            loading={idx === 0 ? 'eager' : 'lazy'}
-            decoding="async"
-            width={1200}
-            height={675}
-            referrerPolicy="no-referrer"
-            aria-hidden={idx !== activeSlide}
-            className={`absolute inset-0 w-full h-full object-cover object-right transition-opacity duration-500 ${
-              idx === activeSlide ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
-            onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              if (!target.dataset.fallback) {
-                target.dataset.fallback = 'true';
-                target.src =
-                  slide.id === 'events'
-                    ? '/images/wedding_bulk_supplies.jpg'
-                    : '/images/hero_grocery_store.jpg';
-              }
-            }}
-          />
-        ))}
+        {SLIDES.map((slide, idx) => {
+          if (!mountAllSlides && idx !== activeSlide) return null;
+          return (
+            <img
+              key={slide.id}
+              src={slide.image}
+              alt={slide.title}
+              fetchPriority={idx === 0 ? 'high' : 'low'}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              width={1200}
+              height={675}
+              referrerPolicy="no-referrer"
+              aria-hidden={idx !== activeSlide}
+              className={`absolute inset-0 w-full h-full object-cover object-right transition-opacity duration-500 ${
+                idx === activeSlide ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                if (!target.dataset.fallback) {
+                  target.dataset.fallback = 'true';
+                  target.src =
+                    slide.id === 'events'
+                      ? '/images/wedding_bulk_supplies.jpg'
+                      : '/images/hero_grocery_store.jpg';
+                }
+              }}
+            />
+          );
+        })}
 
         <div
           aria-hidden="true"

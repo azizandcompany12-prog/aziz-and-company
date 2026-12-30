@@ -16,7 +16,7 @@ export const Footer: React.FC<FooterProps> = React.memo(({ onOpenOrders, onShopD
   };
 
   return (
-    <footer id="store-contact" className="cv-auto bg-stone-950 text-stone-300 pt-16 pb-36 lg:pb-24 border-t border-stone-800">
+    <footer id="store-contact" className="bg-stone-950 text-stone-300 pt-16 pb-36 lg:pb-24 border-t border-stone-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid */}
