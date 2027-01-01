@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
+import { applyRateLimitHeaders, checkRateLimit, getClientIp } from './_rateLimit';
 
 interface ApiRequest extends IncomingMessage {
   body?: unknown;
@@ -16,25 +17,6 @@ const MAX_BODY_BYTES = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 30;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function getClientIp(req: ApiRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
-  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
-}
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBuckets.get(ip);
-  if (!entry || now > entry.resetAt) {
-    if (rateBuckets.size > 5000) rateBuckets.clear();
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_MAX_REQUESTS;
-}
 
 function sendJson(res: ApiResponse, statusCode: number, payload: unknown) {
   if (typeof res.status === 'function' && typeof res.json === 'function') {
@@ -362,7 +344,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  if (isRateLimited(getClientIp(req))) {
+  const rl = await checkRateLimit('ai-call-order', getClientIp(req), RATE_MAX_REQUESTS, RATE_WINDOW_MS);
+  applyRateLimitHeaders(res, rl);
+  if (!rl.allowed) {
     sendJson(res, 429, { ok: false, error: 'Too many requests' });
     return;
   }

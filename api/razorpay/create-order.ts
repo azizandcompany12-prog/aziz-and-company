@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { applyRateLimitHeaders, checkRateLimit, getClientIp } from '../_rateLimit';
 
 interface ApiRequest extends IncomingMessage {
   body?: unknown;
@@ -17,29 +18,10 @@ const UPSTREAM_TIMEOUT_MS = 10_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
 const IDEMPOTENCY_TTL_MS = 10 * 60_000;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const idempotencyCache = new Map<
   string,
   { expiresAt: number; payload: { orderId: string; amount: number; currency: string; keyId: string } }
 >();
-
-function getClientIp(req: ApiRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
-  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
-}
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBuckets.get(ip);
-  if (!entry || now > entry.resetAt) {
-    if (rateBuckets.size > 5000) rateBuckets.clear();
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_MAX_REQUESTS;
-}
 
 function isAllowedOrigin(req: ApiRequest): boolean {
   const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
@@ -137,7 +119,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  if (isRateLimited(getClientIp(req))) {
+  const rl = await checkRateLimit('razorpay-create', getClientIp(req), RATE_MAX_REQUESTS, RATE_WINDOW_MS);
+  applyRateLimitHeaders(res, rl);
+  if (!rl.allowed) {
     sendJson(res, 429, { error: 'Too many payment requests. Please wait a minute and try again.' });
     return;
   }

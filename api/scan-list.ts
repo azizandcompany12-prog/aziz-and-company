@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { GoogleGenAI } from '@google/genai';
+import { applyRateLimitHeaders, checkRateLimit, getClientIp } from './_rateLimit';
 
 interface ApiRequest extends IncomingMessage {
   body?: unknown;
@@ -17,7 +18,6 @@ const PROVIDER_DEADLINE_MS = 28_000;
 const MODELS_DISCOVERY_TIMEOUT_MS = 4_500;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 15;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const cachedWorkingModel = new Map<string, string>();
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -37,23 +37,7 @@ const SCAN_PROMPT = [
   'If the image has no readable text at all, return empty typedText, empty items array, and explain briefly in summary.',
 ].join('\n');
 
-function getClientIp(req: ApiRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const first = Array.isArray(fwd) ? fwd[0] : typeof fwd === 'string' ? fwd.split(',')[0] : '';
-  return (first || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
-}
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateBuckets.get(ip);
-  if (!entry || now > entry.resetAt) {
-    if (rateBuckets.size > 5000) rateBuckets.clear();
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_MAX_REQUESTS;
-}
 
 function isAllowedOrigin(req: ApiRequest): boolean {
   const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
@@ -616,7 +600,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const clientIp = getClientIp(req);
-  if (isRateLimited(clientIp)) {
+  const rl = await checkRateLimit('scan-list', clientIp, RATE_MAX_REQUESTS, RATE_WINDOW_MS);
+  applyRateLimitHeaders(res, rl);
+  if (!rl.allowed) {
     sendJson(res, 429, { error: 'Too many scans right now. Please wait a minute and try again.' });
     return;
   }

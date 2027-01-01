@@ -658,6 +658,41 @@ export async function fetchPublicCatalogState(options?: {
   }
 
   const run = async (): Promise<PublicCatalogState> => {
+    // Prefer the edge-cached /api/catalog endpoint on normal loads to absorb traffic spikes cleanly
+    if (!options?.forceRefresh && typeof window !== 'undefined') {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 4500);
+      try {
+        const res = await fetch('/api/catalog', {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            ready?: boolean;
+            overrides?: Record<string, Partial<Product>>;
+            customProducts?: Product[];
+            settingsRow?: PublicStoreSettingsRow | null;
+          };
+          if (payload?.ready) {
+            const result: PublicCatalogState = {
+              overrides: payload.overrides && typeof payload.overrides === 'object' ? payload.overrides : {},
+              customProducts: Array.isArray(payload.customProducts) ? payload.customProducts : [],
+              settingsPatch: payload.settingsRow ? rowToSettingsPatch(payload.settingsRow) : null,
+              ready: true,
+            };
+            writeCatalogCache(result);
+            return result;
+          }
+        }
+      } catch {
+        // Circuit breaker fallback: query Supabase directly below
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
     const [ovRes, cpRes, stRes] = await Promise.all([
       supabase!.from('catalog_overrides').select('product_id, patch'),
       supabase!.from('custom_products').select('id, data').order('created_at', { ascending: false }),
