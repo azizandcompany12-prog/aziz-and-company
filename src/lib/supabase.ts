@@ -1,4 +1,4 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import { CustomerProfile, Order, OrderStatus, Product, ReelVideoItem, StoreReview, StoreSettings, WeddingQuoteRecord } from '../types';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
@@ -10,22 +10,56 @@ export const OWNER_EMAIL =
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 
+export const AUTH_STORAGE_KEY = 'az_supabase_auth_v1';
+const AUTH_RETURN_PATH_KEY = 'az_auth_return_path_v1';
+
+// Cache keys that can grow large (e.g. inline base64 photos) and may be evicted if localStorage hits quota
+const EVICTABLE_CACHE_KEYS = [
+  'az_quotes',
+  'az_orders',
+  'az_custom_products',
+  'az_catalog_overrides',
+  'az_store_reviews_v1',
+  'az_seen_update_key',
+];
+
+const memoryAuthStore = new Map<string, string>();
+
 const safeAuthStorage = {
   getItem: (key: string): string | null => {
     try {
-      return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+      if (typeof window !== 'undefined') {
+        const stored = window.localStorage.getItem(key);
+        if (stored !== null) {
+          memoryAuthStore.set(key, stored);
+          return stored;
+        }
+      }
     } catch {
-      return null;
+      // ignore private mode / storage access restrictions
     }
+    return memoryAuthStore.get(key) ?? null;
   },
   setItem: (key: string, value: string): void => {
+    memoryAuthStore.set(key, value);
+    if (typeof window === 'undefined') return;
     try {
-      if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+      window.localStorage.setItem(key, value);
     } catch {
-      // ignore storage quota / private mode restrictions
+      // If localStorage is full (common on mobile Safari/Chrome), evict bulky non-auth caches so login persists
+      for (const cacheKey of EVICTABLE_CACHE_KEYS) {
+        try {
+          window.localStorage.removeItem(cacheKey);
+          window.localStorage.setItem(key, value);
+          return;
+        } catch {
+          // keep trying remaining evictable keys
+        }
+      }
     }
   },
   removeItem: (key: string): void => {
+    memoryAuthStore.delete(key);
     try {
       if (typeof window !== 'undefined') window.localStorage.removeItem(key);
     } catch {
@@ -34,13 +68,94 @@ const safeAuthStorage = {
   },
 };
 
+function readStoredAuthSession(): { user?: User | null; refresh_token?: string | null; access_token?: string | null } | null {
+  const raw = safeAuthStorage.getItem(AUTH_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as {
+      user?: User | null;
+      refresh_token?: string | null;
+      access_token?: string | null;
+      currentSession?: {
+        user?: User | null;
+        refresh_token?: string | null;
+        access_token?: string | null;
+      } | null;
+    } | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.currentSession && typeof parsed.currentSession === 'object') {
+      return parsed.currentSession;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredSupabaseUser(): User | null {
+  const session = readStoredAuthSession();
+  if (!session?.user?.id) return null;
+  if (!session.refresh_token && !session.access_token) return null;
+  return session.user;
+}
+
+export function hasStoredSupabaseRefreshToken(): boolean {
+  const session = readStoredAuthSession();
+  return Boolean(session?.refresh_token && typeof session.refresh_token === 'string');
+}
+
+const AUTH_RETURN_TTL_MS = 10 * 60 * 1000;
+
+export function saveAuthReturnPath(path?: string): void {
+  if (typeof window === 'undefined') return;
+  const target = (path ?? `${window.location.pathname}${window.location.search}`).trim();
+  if (!target.startsWith('/') || target.startsWith('//')) return;
+  const payload = JSON.stringify({ path: target, ts: Date.now() });
+  try {
+    window.localStorage.setItem(AUTH_RETURN_PATH_KEY, payload);
+  } catch {
+    memoryAuthStore.set(AUTH_RETURN_PATH_KEY, payload);
+  }
+}
+
+export function consumeAuthReturnPath(): string | null {
+  let raw: string | null = memoryAuthStore.get(AUTH_RETURN_PATH_KEY) ?? null;
+  memoryAuthStore.delete(AUTH_RETURN_PATH_KEY);
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(AUTH_RETURN_PATH_KEY);
+      if (stored) raw = stored;
+      window.localStorage.removeItem(AUTH_RETURN_PATH_KEY);
+    }
+  } catch {
+    // ignore
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { path?: string; ts?: number };
+    if (
+      parsed &&
+      typeof parsed.path === 'string' &&
+      parsed.path.startsWith('/') &&
+      !parsed.path.startsWith('//') &&
+      typeof parsed.ts === 'number' &&
+      Date.now() - parsed.ts <= AUTH_RETURN_TTL_MS
+    ) {
+      return parsed.path;
+    }
+  } catch {
+    if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+  }
+  return null;
+}
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storageKey: 'az_supabase_auth_v1',
+        storageKey: AUTH_STORAGE_KEY,
         storage: safeAuthStorage,
       },
     })

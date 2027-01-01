@@ -78,6 +78,7 @@ import {
   isOwnerEmail,
   isSupabaseConfigured,
   sanitizeVideoUrl,
+  saveAuthReturnPath,
   supabase,
   uploadStoreImageBlob,
   uploadStoreReelVideo
@@ -272,6 +273,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string>('');
   const [sqlCopied, setSqlCopied] = useState(false);
+  const [aiCopyTarget, setAiCopyTarget] = useState<'url' | 'script' | null>(null);
   const [testingAlerts, setTestingAlerts] = useState(false);
   const [testAlertStatus, setTestAlertStatus] = useState<{
     push?: { status: string; detail: string };
@@ -733,6 +735,7 @@ export const OwnerDashboardModal: React.FC<OwnerDashboardModalProps> = ({
     if (!supabase) return;
     setAuthError('');
     setAuthLoading(true);
+    saveAuthReturnPath(`/owner${activeTab && activeTab !== 'overview' ? `?tab=${activeTab}` : ''}`);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -4478,6 +4481,80 @@ notify pgrst, 'reload schema';`;
                         )}
                       </div>
                     )}
+                  </div>
+
+                  {/* Real AI Phone Call Setup Card (Bolna / Vapi / Retell) */}
+                  <div className="bg-white rounded-xl border-2 border-[#C8A152]/35 p-5 space-y-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-[#06281E] flex items-center justify-center shrink-0">
+                          <Phone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="font-serif text-base font-bold text-stone-900">
+                            Real AI Phone Call Agent (Bolna / Vapi / Retell)
+                          </h3>
+                          <p className="text-xs text-stone-600 mt-0.5">
+                            Connect a real <strong>+91</strong> AI phone number so customers tap <strong>AI Call to Order</strong>, talk in their phone dialer, and their order lands straight in your <strong>Quotes</strong> tab + Telegram alert.
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${
+                          import.meta.env.VITE_AI_ORDER_PHONE
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {import.meta.env.VITE_AI_ORDER_PHONE ? 'Connected' : 'Setup Needed'}
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg bg-stone-50 border border-stone-200 p-3 text-xs text-stone-700 space-y-1.5">
+                      <div><strong>1.</strong> Rent an Indian <strong>+91</strong> number &amp; agent in <strong>Bolna</strong> (with Exotel/Plivo) or <strong>Vapi</strong>.</div>
+                      <div><strong>2.</strong> Paste the <strong>Call Script</strong> and <strong>Webhook URL</strong> below into your agent settings.</div>
+                      <div><strong>3.</strong> Paste that phone number in Vercel as <code>VITE_AI_ORDER_PHONE</code> and redeploy.</div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = `${window.location.origin}/api/ai-call-order`;
+                          navigator.clipboard?.writeText(url).then(() => {
+                            setAiCopyTarget('url');
+                            window.setTimeout(() => setAiCopyTarget(null), 2000);
+                          }).catch(() => {});
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-[#06281E] hover:bg-[#0b3e2f] text-[#F5E1B5] text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        {aiCopyTarget === 'url' ? 'Copied Webhook URL!' : 'Copy Webhook URL'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const script = [
+                            'You are the polite phone order assistant for Aziz&co. (Alinagar, Jahanuma Road, Hyderabad, since 1977). Speak naturally in English, Hindi, or Urdu matching the caller.',
+                            'Follow these steps strictly in order:',
+                            '1. Greet warmly: "Assalamu Alaikum! Welcome to Aziz&co. What items would you like to order today?"',
+                            '2. Collect every item and quantity clearly (confirm weights/packs).',
+                            '3. Ask: "May I have your good name please?"',
+                            '4. Ask: "Which area or location should we deliver to? (Free delivery within 5 km; charges apply after 5 km all over Hyderabad. Store pickup is also available.)"',
+                            '5. Ask: "Till what time do you need this order?"',
+                            '6. Ask: "Would you like Cash on Delivery or Online Payment?"',
+                            '7. Call the webhook URL POST https://www.azizco.store/api/ai-call-order with JSON: { customerName, customerPhone, areaLabel, deliverySlot, deliveryMode, paymentMethod, items }.',
+                            '8. Finish warmly: "Thank you! Please open the Aziz&co. website, review your items in the cart, and tap Confirm Order to place your order. Assalamu Alaikum!"',
+                          ].join('\n');
+                          navigator.clipboard?.writeText(script).then(() => {
+                            setAiCopyTarget('script');
+                            window.setTimeout(() => setAiCopyTarget(null), 2000);
+                          }).catch(() => {});
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        {aiCopyTarget === 'script' ? 'Copied AI Call Script!' : 'Copy AI Call Script'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Delivery Rules & Shop Map Pin Card */}

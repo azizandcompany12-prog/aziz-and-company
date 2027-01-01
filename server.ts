@@ -8,6 +8,7 @@ import scanListHandler from './api/scan-list.ts';
 import cleanListHandler from './api/clean-list.ts';
 import notifyOwnerHandler from './api/notify-owner.ts';
 import pushSubscribeHandler from './api/push-subscribe.ts';
+import aiCallOrderHandler from './api/ai-call-order.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -67,6 +68,10 @@ async function startServer() {
 
   app.all('/api/push-subscribe', (req, res) => {
     void pushSubscribeHandler(req, res);
+  });
+
+  app.all('/api/ai-call-order', (req, res) => {
+    void aiCallOrderHandler(req, res);
   });
 
   const port = Number(process.env.PORT) || 3000;

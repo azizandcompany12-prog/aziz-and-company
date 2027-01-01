@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { CustomerProfile, Order, Product, WeddingQuoteRecord } from '../types';
-import { isOwnerEmail, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isOwnerEmail, isSupabaseConfigured, saveAuthReturnPath, supabase } from '../lib/supabase';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -36,6 +36,7 @@ interface AccountModalProps {
   onOpenOrders: (tab: 'orders' | 'quotes') => void;
   onOpenOwner?: () => void;
   currentUser: User | null;
+  authChecking?: boolean;
   customerProfile: CustomerProfile | null;
   accountSyncReady: boolean;
   passwordRecoveryMode: boolean;
@@ -80,6 +81,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onOpenOrders,
   onOpenOwner,
   currentUser,
+  authChecking = false,
   customerProfile,
   accountSyncReady,
   passwordRecoveryMode,
@@ -198,6 +200,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     setAuthError('');
     setAuthSuccess('');
     setGoogleLoading(true);
+    saveAuthReturnPath();
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -568,8 +571,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     )}
                   </div>
                 </div>
+              ) : isSupabaseConfigured && authChecking ? (
+                <div className="p-6 rounded-2xl border border-stone-200 bg-[#FAF9F5] text-center space-y-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#06281E] mx-auto" />
+                  <p className="text-sm font-bold text-stone-900">Restoring your login…</p>
+                  <p className="text-xs text-stone-500">Checking your saved account session on this device.</p>
+                </div>
               ) : isSupabaseConfigured ? (
                 <div className="p-4 rounded-2xl border border-stone-200 bg-[#FAF9F5] space-y-3.5">
+                  {typeof navigator !== 'undefined' &&
+                    /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Snapchat/i.test(navigator.userAgent || '') && (
+                      <p className="text-[11px] leading-snug text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-medium">
+                        You are inside an app browser (WhatsApp / Instagram), which clears logins when closed. Tap <strong>⋮ → Open in Chrome / Safari</strong> to stay signed in.
+                      </p>
+                    )}
                   <div className="flex p-1 rounded-xl bg-stone-200/70">
                     <button
                       type="button"

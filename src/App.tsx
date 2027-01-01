@@ -25,9 +25,13 @@ import {
 } from './lib/ownerAlerts';
 import type { User } from '@supabase/supabase-js';
 import {
+  AUTH_STORAGE_KEY,
   supabase,
   isSupabaseConfigured,
   isOwnerEmail,
+  readStoredSupabaseUser,
+  hasStoredSupabaseRefreshToken,
+  consumeAuthReturnPath,
   fetchPublicCatalogState,
   clearPublicCatalogCache,
   fetchCustomerAccountData,
@@ -67,6 +71,35 @@ type PageView = HeaderPage;
 
 function isSupabaseAuthHash(hash: string): boolean {
   return /access_token=|refresh_token=|type=recovery|error_description=/i.test(hash);
+}
+
+function stripLargeDataUrlsForCache(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value, (_key, val) => {
+      if (typeof val === 'string' && val.startsWith('data:') && val.length > 4096) {
+        return undefined;
+      }
+      return val;
+    })
+  );
+}
+
+function safeCacheSetItem(key: string, value: unknown): void {
+  try {
+    const json = JSON.stringify(value);
+    if (json.length > 350_000) {
+      // Avoid crowding out the Supabase auth session inside the 5 MB mobile localStorage quota
+      localStorage.setItem(key, JSON.stringify(stripLargeDataUrlsForCache(value)));
+      return;
+    }
+    localStorage.setItem(key, json);
+  } catch {
+    try {
+      localStorage.setItem(key, JSON.stringify(stripLargeDataUrlsForCache(value)));
+    } catch {
+      // Ignore quota errors on non-critical offline caches; auth session always gets priority
+    }
+  }
 }
 
 function normalizeRouteSlug(rawSlug: string): { page: PageView; productId: string | null } {
@@ -233,8 +266,12 @@ export default function App() {
   const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   // Supabase cloud sync, customer account & owner auth state
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [authChecking, setAuthChecking] = useState<boolean>(Boolean(supabase));
+  const [currentUser, setCurrentUser] = useState<User | null>(() =>
+    supabase ? readStoredSupabaseUser() : null
+  );
+  const [authChecking, setAuthChecking] = useState<boolean>(() =>
+    Boolean(supabase)
+  );
   const ownerEmail = currentUser?.email || null;
   const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
@@ -351,35 +388,19 @@ export default function App() {
   }, [deliveryLocation]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('az_orders', JSON.stringify(orders));
-    } catch (e) {
-      console.error('Could not save orders', e);
-    }
+    safeCacheSetItem('az_orders', orders);
   }, [orders]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('az_quotes', JSON.stringify(quotes));
-    } catch (e) {
-      console.error('Could not save quotes', e);
-    }
+    safeCacheSetItem('az_quotes', quotes);
   }, [quotes]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('az_catalog_overrides', JSON.stringify(catalogOverrides));
-    } catch (e) {
-      console.error('Could not save catalog overrides', e);
-    }
+    safeCacheSetItem('az_catalog_overrides', catalogOverrides);
   }, [catalogOverrides]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('az_custom_products', JSON.stringify(customProducts));
-    } catch (e) {
-      console.error('Could not save custom products', e);
-    }
+    safeCacheSetItem('az_custom_products', customProducts);
   }, [customProducts]);
 
   useEffect(() => {
@@ -469,60 +490,103 @@ export default function App() {
       // ignore URL parse issues
     }
 
+    const restoreOAuthReturnPath = () => {
+      const returnPath = consumeAuthReturnPath();
+      if (!returnPath) return;
+      try {
+        const nextUrl = new URL(returnPath, window.location.origin);
+        const route = normalizeRouteSlug(nextUrl.pathname);
+        const tabParam = nextUrl.searchParams.get('tab');
+        if (route.page === 'owner' && (tabParam === 'orders' || tabParam === 'quotes' || tabParam === 'settings' || tabParam === 'overview')) {
+          setOwnerInitialTab(tabParam);
+        }
+        setActivePage(route.page);
+        setSelectedProductId(route.productId);
+        window.history.replaceState({}, '', `${nextUrl.pathname}${nextUrl.search}`);
+      } catch {
+        // ignore malformed saved return path
+      }
+    };
+
+    const syncSessionState = (session: { user?: User } | null, options?: { error?: unknown; explicitSignOut?: boolean }) => {
+      if (!active) return;
+      if (session?.user) {
+        setCurrentUser(session.user);
+        setAuthChecking(false);
+        return;
+      }
+      if (options?.explicitSignOut) {
+        setCurrentUser(null);
+        setAuthChecking(false);
+        return;
+      }
+      // Never log the user out on transient network/offline errors or while a refresh token still exists
+      if (!options?.error && !hasStoredSupabaseRefreshToken()) {
+        setCurrentUser(null);
+      }
+      setAuthChecking(false);
+    };
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        setCurrentUser(data.session?.user || null);
-        setAuthChecking(false);
+      .then(({ data, error }) => {
+        syncSessionState(data.session, { error });
+        if (data.session?.user) {
+          restoreOAuthReturnPath();
+        }
       })
-      .catch(() => {
-        if (active) setAuthChecking(false);
+      .catch((error) => {
+        syncSessionState(null, { error });
       });
 
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      setCurrentUser(session?.user || null);
-      setAuthChecking(false);
+      if (event === 'SIGNED_OUT') {
+        syncSessionState(null, { explicitSignOut: true });
+        return;
+      }
+      if (event === 'SIGNED_IN' && session?.user) {
+        syncSessionState(session);
+        restoreOAuthReturnPath();
+        return;
+      }
+      syncSessionState(session);
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryMode(true);
         setIsAccountModalOpen(true);
       }
     });
 
-    // Keep session token refreshed when returning from phone background or bfcache
-    const syncSessionOnResume = () => {
+    // Keep session token refreshed when returning from phone background, bfcache, or offline state
+    const refreshSessionOnResume = () => {
       if (!active || !supabase) return;
-      if (document.visibilityState === 'visible') {
-        supabase.auth.startAutoRefresh();
-        supabase.auth
-          .getSession()
-          .then(({ data }) => {
-            if (!active) return;
-            if (data.session?.user) {
-              setCurrentUser(data.session.user);
-            }
-          })
-          .catch(() => {});
-      } else {
-        supabase.auth.stopAutoRefresh();
-      }
-    };
-    const handlePageShow = () => {
-      if (!active || !supabase) return;
+      if (document.visibilityState === 'hidden') return;
       supabase.auth.startAutoRefresh();
       supabase.auth
         .getSession()
-        .then(({ data }) => {
-          if (active && data.session?.user) setCurrentUser(data.session.user);
+        .then(({ data, error }) => {
+          syncSessionState(data.session, { error });
         })
-        .catch(() => {});
+        .catch(() => {
+          // Keep current session on transient network wakeup failure
+        });
     };
-    if (document.visibilityState === 'visible') {
-      supabase.auth.startAutoRefresh();
-    }
-    document.addEventListener('visibilitychange', syncSessionOnResume);
-    window.addEventListener('pageshow', handlePageShow);
+    const handleStorageSync = (event: StorageEvent) => {
+      if (!active || event.key !== AUTH_STORAGE_KEY) return;
+      const syncedUser = readStoredSupabaseUser();
+      if (syncedUser) {
+        setCurrentUser(syncedUser);
+        setAuthChecking(false);
+      } else if (!event.newValue) {
+        setCurrentUser(null);
+        setAuthChecking(false);
+      }
+    };
+    supabase.auth.startAutoRefresh();
+    document.addEventListener('visibilitychange', refreshSessionOnResume);
+    window.addEventListener('pageshow', refreshSessionOnResume);
+    window.addEventListener('online', refreshSessionOnResume);
+    window.addEventListener('storage', handleStorageSync);
 
     const settingsChannel = supabase
       .channel('az-public-settings')
@@ -591,8 +655,10 @@ export default function App() {
 
     return () => {
       active = false;
-      document.removeEventListener('visibilitychange', syncSessionOnResume);
-      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('visibilitychange', refreshSessionOnResume);
+      window.removeEventListener('pageshow', refreshSessionOnResume);
+      window.removeEventListener('online', refreshSessionOnResume);
+      window.removeEventListener('storage', handleStorageSync);
       authSub.subscription.unsubscribe();
       supabase?.removeChannel(settingsChannel);
     };
@@ -2523,6 +2589,7 @@ export default function App() {
               handleOpenOwner('overview');
             }}
             currentUser={currentUser}
+            authChecking={authChecking}
             customerProfile={customerProfile}
             accountSyncReady={accountSyncReady}
             passwordRecoveryMode={passwordRecoveryMode}

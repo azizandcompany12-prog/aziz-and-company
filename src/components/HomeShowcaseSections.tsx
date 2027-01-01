@@ -136,7 +136,7 @@ export const HomeShowcaseSections: React.FC<HomeShowcaseSectionsProps> = React.m
                 AI Call to Order
               </h2>
               <p className="text-xs sm:text-sm text-emerald-50/90 mt-1 leading-snug max-w-xl">
-                Tap to open your phone call app and order by voice. Give your items, payment mode &amp; address — then review your cart and confirm to place your order.
+                Tap to open your phone call app and order by voice. Give your items, payment mode &amp; address — we confirm and pack your order right away.
               </p>
             </div>
           </div>
